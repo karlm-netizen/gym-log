@@ -99,7 +99,7 @@ var SPLASH_HOECHSTENS = 5000;
    aber genau dann zu sehen, wenn das noch nicht gelaufen ist. Deshalb hier oben, und
    Problemmeldungen lesen dieselbe Zahl.
    ⚠️ mit der Cacheversion in sw.js gleichziehen */
-var APP_FASSUNG = 'v0.127';
+var APP_FASSUNG = 'v0.128';
 function splashFassung(){ return 'Beta-Version · ' + APP_FASSUNG; }
 var NEUE_FASSUNG_KEY = 'gymlog:neue-fassung';
 var NEUE_FASSUNG = false;
@@ -2486,7 +2486,10 @@ function besteWochenSerie(){
   const w=[...new Set(sessions.map(s=>wochenStart(s.date)))].sort((a,b)=>a-b);
   const WOCHE=604800000;
   let best=0, lauf=0, vor=null;
-  w.forEach(x=>{ lauf = (vor!==null && x-vor===WOCHE) ? lauf+1 : 1; vor=x; best=Math.max(best,lauf); });
+  /* 🔴 v0.128 (26.11.2026): vorher `x-vor===WOCHE`. Ueber die Zeitumstellung liegen zwischen zwei
+     Montagen 169 bzw. 167 Stunden, dann riss die Serie (Ende Okt./Ende Maerz). Gerundet wie in
+     besteWochenSerieJoker(). Aufgefallen, weil die Pruefung seit Ende Oktober ueber den 25.10. reicht. */
+  w.forEach(x=>{ lauf = (vor!==null && Math.round((x-vor)/WOCHE)===1) ? lauf+1 : 1; vor=x; best=Math.max(best,lauf); });
   return best;
 }
 /* ---------- Dieselbe Serie, aber eine Luecke wird verziehen (27.08.2026) ----------
@@ -2624,8 +2627,8 @@ const ERFOLGE = [
   /* ➡️ 15.09.2026, Karls Wahl „Weg B": Dranbleiben staerker belohnen ueber MEHR STUFEN, nicht
      ueber einen laufenden Bonus je Einheit. Kein neuer Mechanismus -- dieselbe Zaehlung wie
      „Acht Wochen" (eine ausgefallene Woche wird verziehen, zwei reissen ab).
-     ⚠️ Die XP (1500 / 2000) sind MEIN Vorschlag in der Reihe 400 -> 1000, nicht Karls Zahl --
-     er hat die Erfolgs-XP am 14.09. selbst gesetzt und entscheidet auch diese.
+     ✅ Die XP (1500 / 2000) waren mein Vorschlag in der Reihe 400 -> 1000; Karl hat sie am
+     26.11.2026 abgenommen („Passen so").
      ⚠️ `ist` wird ohne Argument aufgerufen (`e.ist()`), `besteWochenSerieJoker()` faellt dann
      auf eine erlaubte Luecke zurueck -- genau wie bei d3. */
   { id:'d4',  gr:'Dranbleiben', svg:'pokal', xp:1500, name:'Zwölf Wochen',    text:'12 Wochen am Stück — eine Woche darf ausfallen', ziel:12, ist:besteWochenSerieJoker },
@@ -3724,9 +3727,9 @@ function renderProgs(){
     <div class="fab-row">
       <button class="btn" data-act="ob:start">Bauen lassen</button>
       <button class="btn" data-act="newprog">Leer anlegen</button>
-      <button class="btn" data-act="pdf:waehlen">Aus PDF</button></div>
+      ${PDF_AN?'<button class="btn" data-act="pdf:waehlen">Aus PDF</button>':''}</div>
     <div class="tiny muted" style="text-align:center;margin-top:8px">„Bauen lassen" fragt nach Tagen und Volumen und stellt die Trainings zusammen.
-      „Aus PDF" liest einen Trainingsplan aus einer PDF-Datei.</div>`;
+      ${PDF_AN?'„Aus PDF" liest einen Trainingsplan aus einer PDF-Datei.':''}</div>`;
   app.innerHTML=h;
 }
 
@@ -4832,7 +4835,8 @@ const KOB_SAY = [
    motivierend gemeint: „Probe" für eine Woche ist ehrlicher als „Starter-Paket",
    und wer 60 Tage wählt, baut tatsächlich um. */
 /* 🔴 21.09.2026, zweite Runde — Karl: „ich habe dir ja das mit den Klammern gesagt das kann
-   bleiben aber die Texte darunter wieder alle weg." Das Wort bleibt, der Satz ist raus. */
+   bleiben aber die Texte darunter wieder alle weg." Das Wort bleibt, der Satz ist raus.
+   ✅ Die vier Woerter hat Karl am 26.11.2026 abgenommen („Passen so"). */
 const KOB_TAGE = [
   { n:60, wort:'Umbau' },
   { n:30, wort:'Routine' },
@@ -8595,11 +8599,16 @@ function importierePlan(){
    Editor einen Zufallsnamen, und das spaetere Umbenennen aendert die Adresse nicht (24.10.2026).
    Im Dashboard steht sie als „plan-aus-pdf". */
 const PDF_FUNKTION = SUPA_URL + '/functions/v1/quick-task';
+/* ➡️ v0.128, 26.11.2026 — Karl: „Ausblenden". Seit dem 06.11. gibt es keinen API-Schluessel mehr,
+   der Knopf meldete nur noch „nicht eingerichtet". Der Code bleibt; mit einem Schluessel bei
+   Supabase hier wieder `true` setzen, dann ist der Knopf zurueck. */
+var PDF_AN = false;   // var: renderAllPlans() liest es weiter oben, ein const stuende dort noch in der TDZ
 const PDF_MAX_MB = 5;
 let pdfImport = null;      // {name, hinweis, p:[{n, d, e:[[name, saetze, wdh]]}], neu}
 let pdfLaeuft = false;
 
 function pdfWaehlen(){
+  if(!PDF_AN) return;
   if(!session){ toast('Dafür musst du angemeldet sein'); return; }
   if(!navigator.onLine){ toast('Dafür brauchst du Internet'); return; }
   if(pdfLaeuft) return;

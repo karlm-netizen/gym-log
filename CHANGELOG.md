@@ -2,6 +2,27 @@
 
 Neueste zuerst. Jede Zeile nennt den Commit, damit man zurückfindet.
 
+## 2026-11-26
+
+### v0.128 — PDF-Knopf ausgeblendet
+
+Seit dem 06.11. gibt es keinen API-Schlüssel mehr für den PDF-Import, der Knopf „Aus PDF" meldete
+nur noch „nicht eingerichtet". **Karl: „Ausblenden".** Knopf und Hinweistext unter „Neuer
+Trainingsplan" sind weg, `pdfWaehlen()` tut nichts mehr. Der Code bleibt: mit einem Schlüssel bei
+Supabase `PDF_AN = true` setzen, dann ist der Knopf zurück. Die Datenschutzerklärung bleibt
+unverändert (sie beschreibt, was beim Import passieren würde).
+
+**Fehler behoben: Wochen-Serie über die Zeitumstellung.** `besteWochenSerie()` (Erfolg „Vier am
+Stück") verlangte zwischen zwei Montagen genau 7 × 24 Stunden. Über die Umstellung Ende Oktober sind
+es 169, Ende März 167 Stunden, dann riss die Serie, obwohl keine Woche fehlte. Jetzt gerundet wie in
+der Joker-Fassung („Acht Wochen" usw.), die das schon richtig machte. Aufgefallen, weil die Prüfung
+„Eine ausgefallene Woche reisst die Serie nicht ab" seit Ende Oktober rot war (ihr Zeitraum reicht
+seitdem über den 25.10.). Wer eine solche Serie hat, bekommt den Erfolg jetzt beim nächsten Öffnen.
+
+Außerdem abgenommen, ohne Änderung am Verhalten: die XP der Erfolge „Zwölf Wochen" (1.500) und
+„Sechzehn Wochen" (2.000) und die vier Zeitraum-Wörter im Kalorien-Assistenten (Umbau, Routine,
+Anlauf, Probe). Nur die Kommentare im Code sagen das jetzt.
+
 ## 2026-10-24
 
 ### v0.127 — PDF-Import: die richtige Adresse
