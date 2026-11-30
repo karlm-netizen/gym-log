@@ -2,6 +2,38 @@
 
 Neueste zuerst. Jede Zeile nennt den Commit, damit man zurückfindet.
 
+## 2026-11-30
+
+### v0.129 — Aufgeräumt und Glas-Look
+
+**Karl:** *„lass mal die gym app heute abschließen ich will das disign komplett überarbeiten und
+paar sachen rauscutten damit die app cleaner wirkt"*.
+
+**Raus:**
+- **Essen-Reiter komplett** (Kalorien, Mahlzeiten, Suche, Barcode, Foto-KI). Die Leiste hat jetzt
+  vier Reiter: Home, Training, Erfolge, Profil. Die Erinnerung „Essen eintragen" und die
+  Tagesaufgabe „Mahlzeit" (10 XP, Tagesdeckel jetzt 125 statt 135) sind mit raus. Schon
+  verdiente XP bleiben; ein alter Mahlzeit-Haken von einem anderen Gerät zählt beim Abgleich
+  weiter seine 10 XP. Der Code dahinter liegt still, gespeicherte Essensdaten bleiben unangetastet.
+- **Freunde und Bestenliste**, samt den Schaltern in den Einstellungen. Die App schreibt keine
+  Zeile mehr in die Bestenliste. Was dort schon steht, bleibt vorerst stehen (Löschen ist eine
+  eigene Entscheidung).
+- **Datenschutzerklärung** (Karl: *„das kann auch erstmal völlig raus die app ist für privaten
+  gebrauch"*) samt Link bei der Registrierung und den drei Prüfskripten. Der Knopf
+  „Meine Daten herunterladen" ist in die Einstellungen umgezogen.
+- Ein alter KI-Schlüssel fürs Essens-Foto lässt sich in den Einstellungen noch entfernen, die
+  Karte erscheint nur, solange einer im Gerät liegt.
+
+**Gewicht & Schritte** stehen jetzt als eigene Seite im Profil (Wiegen, Kurve, Schritte gestern,
+Schritt-Kurve). Die Widgets „Heute wiegen" und „Schritte gestern" auf Home bleiben.
+
+**Glas-Look** nach Entwurf K, gemischt mit dem bisherigen Aufbau (Karl: *„mischung aus den
+beiden"*): fast schwarzer Grund, dunkle Glaskarten mit hellem Rand und Licht von oben, Türkis
+(#30D5C8) für Hauptknopf, Haken, Schalter und den aktiven Reiter, Kapsel-Knöpfe, schwebende
+Glas-Leiste. Gilt für „Schlicht Dunkel"; „Schlicht Hell" bekommt dieselben Kanten in hell, die
+anderen Designs behalten ihre Farben. **Brocks Rang-Karte bleibt beim alten Look** samt Aura
+(Karl: *„der soll so bleiben wie er war"*).
+
 ## 2026-11-26
 
 ### v0.128 — PDF-Knopf ausgeblendet

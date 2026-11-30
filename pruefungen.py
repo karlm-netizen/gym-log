@@ -1362,28 +1362,7 @@ window.addEventListener('error', e => {
       || 'wandert in die Cloud';
   }));
 
-  // ================================================================ Datenschutzerklaerung
-  /* Am 24.08.2026 stand sie auf dem Stand vom 6. August, waehrend Schritte, Push und der
-     Melde-Knopf laengst drin waren. Ein falscher Satz in dieser Erklaerung war schon am
-     05.08.2026 einer der sechs Fehler, die erst beim Benutzen auffielen. */
-  const datenschutzText = () => {
-    const v = view, inhalt = app.innerHTML;
-    try { renderPrivacy(); return app.innerHTML; }
-    finally { view = v; app.innerHTML = inhalt; }
-  };
-  t('Der Discord-Weg steht drin', () =>
-    datenschutzText().indexOf('Discord') >= 0 || 'Discord wird nicht genannt');
-  t('Dass die Meldung die EU verlaesst, steht drin', () => {
-    const h = datenschutzText();
-    return /Discord[\s\S]{0,400}EU/.test(h) || 'kein Hinweis beim Discord-Absatz';
-  });
-  t('Die Schritte stehen in der Datenliste', () =>
-    datenschutzText().indexOf('Schritte') >= 0 || 'Schritte fehlen');
-  t('Die Push-Kennung steht drin', () =>
-    datenschutzText().indexOf('Benachrichtigungen') >= 0 || 'Push fehlt');
-  // Ein Stand, der aelter ist als die Funktionen darunter, ist schlimmer als keiner.
-  t('Der Stand ist nicht mehr der 6. August', () =>
-    (PRIVACY_STAND.indexOf('6. August') < 0) || 'Stand nicht hochgezogen');
+  // 🗑️ v0.129: Die Pruefungen zur Datenschutzerklaerung sind mit ihr raus.
 
   // ================================================================ Selber Tag
   t('Morgens und abends ist derselbe Tag', () =>
@@ -2260,7 +2239,7 @@ window.addEventListener('error', e => {
      Knoepfe darf beim Zuruecksstufen verschwunden sein**, sie sollen nur leiser sein. */
   t('Die zurueckgestuften Knoepfe sind weiterhin da, nur leiser', () => {
     return vollesHaus(h => {
-      for (const k of ['data-act="resume"', 'data-startplan=', 'data-act="addweight"', 'data-nav="body"'])
+      for (const k of ['data-act="resume"', 'data-startplan=', 'data-act="addweight"'])
         if (!h.includes(k)) return 'weg statt leise: ' + k;
       return true;
     }, 'beide');
@@ -2524,30 +2503,6 @@ window.addEventListener('error', e => {
       view = V.view; render();
     }
   });
-  t('Einstellungen zeigen den Bestenlisten-Schalter und er schaltet um', () => {
-    const V = { view, bl: profile.bestenliste, bliste: bestenliste, session };
-    try {
-      session = {user:{id:'test'}, expires_at: Date.now()+3600e3, access_token:'x'};
-      profile.bestenliste = {an:true, ts:1};
-      view = 'settings'; render();
-      const k = document.querySelector('[data-act="bestenliste:aus"]');
-      if (!k) return 'kein Schalter in den Einstellungen';
-      const aufV = bestenlisteAuffrischen; bestenlisteAuffrischen = async () => {};
-      try { k.click(); } finally { bestenlisteAuffrischen = aufV; }
-      if (bestenlisteAn()) return 'nach dem Klick weiter an';
-      if (!document.querySelector('[data-act="bestenliste:an"]')) return 'Schalter zeigt den neuen Stand nicht';
-      // Der zweite Schalter ist unabhaengig: er steht noch auf an und laesst sich einzeln umlegen.
-      const f = document.querySelector('[data-act="blfreunde:aus"]');
-      if (!f) return 'kein Schalter fuer Freunde';
-      const aufV2 = bestenlisteAuffrischen; bestenlisteAuffrischen = async () => {};
-      try { f.click(); } finally { bestenlisteAuffrischen = aufV2; }
-      if (freundeZeigenAn()) return 'Freunde-Schalter nach dem Klick weiter an';
-      return bestenlisteAn() === false || 'der Freunde-Schalter hat den oeffentlichen verstellt';
-    } finally {
-      profile.bestenliste = V.bl; bestenliste = V.bliste; session = V.session;
-      save(); view = V.view; render();
-    }
-  });
 
   await tA('Abmelden waehrend des Auffrischens schreibt nichts zurueck', async () => {
     const sV = session, bV = bestenliste, zV = bestenlisteZuletzt;
@@ -2614,14 +2569,6 @@ window.addEventListener('error', e => {
       return (roh > Date.now() - 60000 && bestenlisteStand === roh) || 'Zeitpunkt: ' + roh + ' / ' + bestenlisteStand;
     } finally { zurueck(); }
   }));
-  t('Bestenliste: aelter als ein Tag -> "Stand" steht unter der Liste', () => mitBestenStand((zurueck) => {
-    try {
-      bestenliste = [{user_id:'standtest', name:'Ich', xp:40}];
-      bestenlisteStand = Date.now() - 2*86400000;
-      const txt = erfolgeText();
-      return /^Stand: \d\d\.\d\d\., \d\d:\d\d$/.test(txt) || 'steht dort: "' + txt + '"';
-    } finally { zurueck(); }
-  }));
   t('Bestenliste: frische Liste zeigt keinen Stand', () => mitBestenStand((zurueck) => {
     try {
       bestenliste = [{user_id:'standtest', name:'Ich', xp:40}];
@@ -2634,13 +2581,6 @@ window.addEventListener('error', e => {
       bestenliste = [{user_id:'standtest', name:'Ich', xp:40}];
       bestenlisteStand = 0;
       return eq(erfolgeText(), '');
-    } finally { zurueck(); }
-  }));
-  t('Bestenliste: auch "Noch niemand drin" zeigt sein Alter', () => mitBestenStand((zurueck) => {
-    try {
-      bestenliste = [];
-      bestenlisteStand = Date.now() - 3*86400000;
-      return /^Stand: /.test(erfolgeText()) || 'kein Stand bei leerer Liste';
     } finally { zurueck(); }
   }));
   t('Abmelden raeumt den Zeitpunkt mit der Liste', () => mitBestenStand((zurueck) => {
@@ -3274,35 +3214,6 @@ window.addEventListener('error', e => {
     foodBusy = bV; view = vV; session = sV; render();
     return fn(h);
   };
-  t('Die Essens-Suche zeigt Platzhalter in Listenform', () => {
-    // ⚠️ Die Flagge setzt sonst die Suche selbst -- hier von Hand, genauso wie sie es tut.
-    const lV = foodBusyListe;
-    foodBusyListe = true;
-    const r = foodMitBusy('Suche „Quark" in der Lebensmittel-Datenbank …', h => {
-      if (!h.includes('class="skel')) return 'kein Platzhalter';
-      return h.includes('aria-busy="true"') || 'der Ladezustand ist nicht angesagt';
-    });
-    foodBusyListe = lV;
-    return r;
-  });
-  /* 🔴 Beim Foto kommt am Ende EIN Entwurf, keine Liste. Drei Platzhalterzeilen waeren
-     dort ein Versprechen, das die App nicht einloest. */
-  /* 🔴 Vom Fund-Sucher am 06.09.2026 gefunden, bevor v0.074 draussen war: die Platzhalter
-     wurden zuerst am ANZEIGETEXT festgemacht (`/Datenbank/`). Barcode und Textsuche melden
-     aber beide "Suche ... in der Lebensmittel-Datenbank" -- nur endet der Barcode in EINEM
-     Entwurf. Er versprach damit drei Zeilen, die nie kamen.
-     ⚠️ Der Merkposten ist groesser als der Fehler: eine Anzeige darf nicht davon abhaengen,
-     was in einem anderen Anzeigetext steht. Der Text ist zum Lesen da, nicht zum Auswerten. */
-  t('Die Barcode-Suche zeigt KEINE Listen-Platzhalter', () => {
-    const lV = foodBusyListe;
-    foodBusyListe = false;
-    const r = foodMitBusy('Suche 4001724819998 in der Lebensmittel-Datenbank …', h => {
-      if (h.includes('class="skel')) return 'Listen-Platzhalter, obwohl EIN Entwurf kommt';
-      return h.includes('ladebalken') || 'gar keine Anzeige, dass etwas laeuft';
-    });
-    foodBusyListe = lV;
-    return r;
-  });
   // ⚠️ Und der Einbau: die Unterscheidung darf nicht wieder am Text haengen.
   t('Die Platzhalter haengen an einer Flagge, nicht an einem Anzeigetext', () => {
     const q = window.APP_QUELLE;
@@ -3432,23 +3343,6 @@ window.addEventListener('error', e => {
     return true;
   });
 
-  // ---- Erinnerung ans Essen (Karls Ansage 29.08.2026) ----
-  t('Startseite erinnert ans Essen, solange heute nichts eingetragen ist', () => {
-    const mV = kcalInit().meals, eV = profile.erinnerungen, sV = session;
-    session = {user:{id:'test'}, expires_at: Date.now()+3600e3, access_token:'x'};
-    kcalInit().meals = [];
-    profile.erinnerungen = {wiegen:false, essen:true, ts:Date.now()};
-    view = 'home'; render();
-    const h = app.innerHTML;
-    kcalInit().meals = mV; profile.erinnerungen = eV; session = sV;
-    if (!h.includes('Essen eintragen')) return 'keine Erinnerung';
-    /* ⚠️ Seit dem 03.09.2026 fuehrt der Knopf zu den Mahlzeiten statt direkt ins
-       Eintragen -- eingetragen wird nur noch ueber einen Mahlzeiten-Knopf, und ein
-       Weg daran vorbei haette die Zuordnung wieder geraten. */
-    if (!h.includes('data-nav="body"')) return 'kein Weg zu den Mahlzeiten';
-    if (h.includes('data-act="food:start"')) return 'der alte Weg am Mahlzeiten-Block vorbei steht noch da';
-    return true;
-  });
   t('Nach einer Mahlzeit ist die Essens-Erinnerung weg', () => {
     const mV = kcalInit().meals, eV = profile.erinnerungen, sV = session;
     session = {user:{id:'test'}, expires_at: Date.now()+3600e3, access_token:'x'};
@@ -3475,20 +3369,20 @@ window.addEventListener('error', e => {
   // WUERDE, nicht was IST.
   // ✅ 11.09.2026: aus zwei Schaltern sind DREI geworden -- "Schritte gestern" ist
   // dazugekommen (Karls Ansage: "genau wie die anderen 2 Widgets ... entfernen koennen").
-  t('Alle drei Erinnerungen haben einen echten Schalter, keinen Knopf mit Text', () => {
+  t('Beide Erinnerungen haben einen echten Schalter, keinen Knopf mit Text', () => {
     const eV = profile.erinnerungen, sV = session;
     session = {user:{id:'test'}, expires_at: Date.now()+3600e3, access_token:'x'};
-    profile.erinnerungen = {wiegen:true, essen:false, schritte:true, ts:Date.now()};
+    profile.erinnerungen = {wiegen:true, schritte:false, ts:Date.now()};
     view = 'settings'; render();
     const alle = [...document.querySelectorAll('[data-act^="erinn:"]')];
     const h = app.innerHTML;
     profile.erinnerungen = eV; session = sV;
-    if (alle.length !== 3) return 'erwartet 3 Schalter, gefunden ' + alle.length;
+    if (alle.length !== 2) return 'erwartet 2 Schalter, gefunden ' + alle.length;
     const keinSchalter = alle.filter(b => b.getAttribute('role') !== 'switch');
     if (keinSchalter.length) return keinSchalter.length + ' ohne role="switch"';
     // aria-checked muss den ZUSTAND spiegeln, nicht die Absicht des Klicks.
     const anZustand = alle.map(b => b.getAttribute('aria-checked')).join(',');
-    if (anZustand !== 'true,false,true') return 'aria-checked: ' + anZustand;
+    if (anZustand !== 'true,false') return 'aria-checked: ' + anZustand;
     if (h.includes('Ausschalten') || h.includes('Einschalten')) return 'der alte Text-Knopf ist zurueck';
     return true;
   });
@@ -3500,10 +3394,10 @@ window.addEventListener('error', e => {
   t('Der Knopf des Schalters sitzt an und aus wirklich woanders', () => {
     const eV = profile.erinnerungen, sV = session;
     session = {user:{id:'test'}, expires_at: Date.now()+3600e3, access_token:'x'};
-    profile.erinnerungen = {wiegen:true, essen:false, ts:Date.now()};
+    profile.erinnerungen = {wiegen:true, schritte:false, ts:Date.now()};
     view = 'settings'; render();
     const anS  = document.querySelector('[data-act="erinn:wiegen:aus"]');   // steht auf AN
-    const ausS = document.querySelector('[data-act="erinn:essen:an"]');     // steht auf AUS
+    const ausS = document.querySelector('[data-act="erinn:schritte:an"]');     // steht auf AUS
     if (!anS || !ausS) { profile.erinnerungen = eV; session = sV; return 'Schalter nicht gefunden'; }
     const versatz = el => {
       const knopf = el.querySelector('i');
@@ -3767,7 +3661,7 @@ window.addEventListener('error', e => {
     const k = kcalInit(); k.setup = true; k.goal = 2000;
     profile.weights = [{date:new Date(2026,7,1).getTime(), kg:80},
                        {date:new Date(2026,7,20).getTime(), kg:77}];
-    view = 'body'; render();
+    view = 'koerper'; render();
     const h = app.innerHTML;
     profile.weights = wVorher; session = sVorher; kobErzwingen = ezVorher;
     view = 'home'; render();
@@ -3815,38 +3709,7 @@ window.addEventListener('error', e => {
     return m[1] === '\u2022' || 'da steht ' + JSON.stringify(m[1]);
   });
 
-  /* 🔴 Karls Fund: „Es gibt 2 Zurückpfeile bei Ernährung eintragen."
-     ⚠️ Gezaehlt wird auf dem SCHIRM, nicht im Quelltext -- dort stehen die Aufrufe voellig
-     zu Recht mehrfach. Es kommt darauf an, wie viele davon gleichzeitig gezeichnet werden;
-     genau dieser Unterschied ist sechs Tage lang niemandem aufgefallen. */
-  t('Beim Essen-Eintragen steht genau EIN Zurueckpfeil', () => {
-    const sVorher = session, ezVorher = kobErzwingen, stepVorher = foodStep;
-    session = {user:{id:'test'}, expires_at: Date.now() + 3600e3, access_token:'x'};
-    kobErzwingen = false;
-    const k = kcalInit(); k.setup = true; k.goal = 2000;
-    foodStep = 'list'; view = 'food'; render();
-    const liste = (app.innerHTML.match(/class="zurueck"/g) || []).length;
-    // Gegenprobe: der Mengen-Schritt hat keine Kopfzeile, dort MUSS einer stehen.
-    foodStep = 'menge'; foodDraft = leerDraft(); render();
-    const menge = (app.innerHTML.match(/class="zurueck"/g) || []).length;
-    foodStep = stepVorher; foodDraft = null; session = sVorher; kobErzwingen = ezVorher;
-    view = 'home'; render();
-    if (liste !== 1) return 'Listen-Schritt: ' + liste + ' Pfeile statt 1';
-    if (menge !== 1) return 'Mengen-Schritt: ' + menge + ' Pfeile statt 1';
-    return true;
-  });
 
-  t('Neben der Ueberschrift Ernaehrung steht keine Zahl mehr', () => {
-    const sVorher = session, ezVorher = kobErzwingen;
-    session = {user:{id:'test'}, expires_at: Date.now() + 3600e3, access_token:'x'};
-    kobErzwingen = false;
-    const k = kcalInit(); k.setup = true; k.goal = 2000; k.meals = [];
-    view = 'body'; render();
-    const h = app.innerHTML;
-    session = sVorher; kobErzwingen = ezVorher; view = 'home'; render();
-    if (h.includes('0 Eintr\u00e4ge')) return 'die Zahl steht noch da';
-    return h.includes('Ern\u00e4hrung') || 'die Ueberschrift ist mitgegangen';
-  });
 
   /* 🔴 Karls Ansage: „Wiegen darf nur 1mal am Tag zu den Erfolgen gezählt werden."
      Die Gegenprobe ist der Kern: zwei Eintraege am SELBEN Tag muessen eins ergeben.
@@ -3892,7 +3755,7 @@ window.addEventListener('error', e => {
     const wV=profile.weights, sV=session;
     session={user:{id:'test'}, expires_at:Date.now()+3600e3, access_token:'x'};
     profile.weights=[{date:gwTage(200),kg:84},{date:gwTage(2),kg:79}];
-    view='body'; render();
+    view='koerper'; render();
     const h=app.innerHTML;
     profile.weights=wV; session=sV; view='home'; render();
     if(!h.includes('kg seit Start')) return 'die Differenz sagt nicht, worauf sie sich bezieht';
@@ -4255,36 +4118,6 @@ window.addEventListener('error', e => {
     if(knopf) return 'unter Favoriten steht die Datenbank-Suche';
     return JSON.stringify(r)===JSON.stringify(['Quark']) || 'Treffer: ' + r.join(', ');
   });
-  /* ⚠️ Und der Grund, warum der Suchtext in `foodQ` liegt statt nur im Feld: das Feld wird
-     beim Reiter-Wechsel neu gebaut. Ohne die Variable waere der Text nach einem Blick in
-     die Favoriten weg. */
-  /* 🔴 Diese Pruefung hat bis zum Abend des 04.09. keinen Reiter gewechselt: sie setzte
-     `foodQ` und las das Feld aus. Damit bewies sie nur, dass `renderFood()` `value=` setzt --
-     und waere gruen geblieben, wenn genau das kaputtginge, was ihr Name behauptet. Jetzt
-     wird wirklich geklickt: erst tippen, dann auf „Favoriten", dann zurueck auf „Suchen". */
-  t('Der Suchtext ueberlebt den Wechsel des Reiters', () => {
-    const sicher=JSON.stringify(profile.kcal), vS=view, tS=foodTab, qS=foodQ,
-          mS=foodMz, stS=foodStep, seS=session;
-    const auf = () => { view=vS; foodTab=tS; foodQ=qS; foodMz=mS; foodStep=stS;
-      session=seS; profile.kcal=JSON.parse(sicher); };
-    session={user:{id:'test'}, expires_at:Date.now()+3600e3, access_token:'x'};
-    profile.kcal={goal:2000, meals:[], foods:[
-      {id:'a', name:'Quark', kcal:68, p:12, c:4, f:0, basis:'g100'}]};
-    foodMz='f'; foodStep='list'; foodTab='suchen'; foodQ=''; view='food'; render();
-    const feld=document.getElementById('foodSearch');
-    if(!feld){ auf(); return 'kein Suchfeld'; }
-    feld.value='qua'; feld.dispatchEvent(new Event('input',{bubbles:true}));
-    const favKnopf=app.querySelector('[data-act="foodtab:fav"]');
-    if(!favKnopf){ auf(); return 'kein Favoriten-Reiter'; }
-    favKnopf.click();                                   // das Feld wird hier neu gebaut
-    const suchKnopf=app.querySelector('[data-act="foodtab:suchen"]');
-    if(!suchKnopf){ auf(); return 'kein Such-Reiter'; }
-    suchKnopf.click();
-    const wieder=document.getElementById('foodSearch');
-    const wert=wieder?wieder.value:null;
-    auf();
-    return wert==='qua' || 'nach dem Hin und Her steht im Feld: ' + wert;
-  });
   /* ---------- Die Mahlzeiten-Leiste ist weg (15.09.2026, Karls Ansage) ----------
      *„das alle, fruehstueck und so kann da weg braucht man fuer nichts"*. Hier standen drei
      Pruefungen fuer die Leiste (da, aendert das Ziel nicht, filtert nach Herkunft).
@@ -4339,23 +4172,6 @@ window.addEventListener('error', e => {
      Alle sieben liefen durch 834 gruene Pruefungen. Diese hier sind die Gegenproben --
      jede faellt, wenn man die zugehoerige Reparatur zuruecknimmt. */
 
-  /* 🔴 Fund 1. Der Fehlerkasten wurde im Listen-Schritt weggeworfen (`h =` statt `h +=`).
-     Die sechs bestehenden Fehler-Pruefungen lasen alle die VARIABLE `foodFehler` -- keine
-     sah auf den Bildschirm. Deshalb prueft diese den DOM. */
-  t('Ein Fehler ist auch in der Liste zu sehen, nicht nur in der Variablen', () => {
-    const sicher=JSON.stringify(profile.kcal), vS=view, stS=foodStep, feS=foodFehler, seS=session;
-    const auf=()=>{ view=vS; foodStep=stS; foodFehler=feS; session=seS;
-      profile.kcal=JSON.parse(sicher); };
-    session={user:{id:'test'}, expires_at:Date.now()+3600e3, access_token:'x'};
-    profile.kcal={goal:2000, foods:[], meals:[]};
-    foodFehler='Auf dem Bild war kein Essen zu erkennen.';
-    foodStep='list'; foodMz='f'; view='food'; render();
-    const zusehen = app.textContent.indexOf('Auf dem Bild war kein Essen') > -1;
-    const kasten  = app.textContent.indexOf('Hat nicht geklappt') > -1;
-    auf();
-    if(!kasten) return 'die Ueberschrift des Fehlerkastens fehlt';
-    return zusehen || 'der Fehlertext steht nirgends auf dem Bildschirm';
-  });
 
   /* 🔴 Fund 2. Der Loeschknopf war beim Umbau verschwunden, der Handler wartete weiter --
      zu `delfood` gab es keine einzige Pruefung. */
@@ -4767,12 +4583,12 @@ window.addEventListener('error', e => {
   /* ➡️ 35 -> 135 am 16.09.2026, Karls Ansage: „Schritte zaehlen ab jetzt in xp rein ein
      festes Ziel 10k Schritte am Tag gibt 100xp." Fuenfte Aufgabe, und mit Abstand die
      groesste -- deshalb steht die Zahl hier weiter einzeln. */
-  t('Aufgaben bringen hoechstens 135 XP am Tag', () => eq(AUFGABEN_MAX, 135));
-  t('Die fuenf Aufgaben tragen Karls Werte', () => {
-    const soll = { auf:5, mahlzeit:10, gewicht:5, train:15, schritte:100 };
+  t('Aufgaben bringen hoechstens 125 XP am Tag', () => eq(AUFGABEN_MAX, 125));   // Mahlzeit (10) seit v0.129 raus
+  t('Die vier Aufgaben tragen Karls Werte', () => {
+    const soll = { auf:5, gewicht:5, train:15, schritte:100 };   // Mahlzeit seit v0.129 raus
     const ist = {}; AUFGABEN.forEach(a => ist[a.id] = a.xp);
     for(const k in soll) if(ist[k] !== soll[k]) return k + ' gibt ' + ist[k] + ' statt ' + soll[k];
-    return AUFGABEN.length === 5 || AUFGABEN.length + ' Aufgaben statt fuenf';
+    return AUFGABEN.length === 4 || AUFGABEN.length + ' Aufgaben statt vier';
   });
   /* 🔴 Die Aufgabe fuers Oeffnen war vom 29.08. bis 03.09.2026 draussen und ist auf Karls
      Ansage zurueck. Geprueft wird nicht nur, dass sie in der Liste steht -- sondern dass
@@ -4833,14 +4649,14 @@ window.addEventListener('error', e => {
     const d = document.createElement('div'); d.innerHTML = h;
     if (d.querySelector('b')) return 'da ist noch etwas fett: ' + d.querySelector('b').textContent;
     if (d.querySelectorAll('.tiny.muted').length !== 1) return d.querySelectorAll('.tiny.muted').length + ' kleine graue Texte statt nur der Ueberschrift';
-    const namen = ['Heute wiegen', 'Essen eintragen', 'Schritte gestern'].filter(n => h.indexOf(n) < 0);
+    const namen = ['Heute wiegen', 'Schritte gestern'].filter(n => h.indexOf(n) < 0);
     return namen.length === 0 || 'es fehlt: ' + namen.join(', ');
   });
   /* ⚠️ Mit den Saetzen darf nicht der Schalter gehen -- er haengt am selben Stueck. */
-  t('Alle drei Widget-Schalter sind noch da', () => {
+  t('Beide Widget-Schalter sind noch da', () => {
     const h = widgetBlock(); if (h === null) return 'kein Widget-Kasten';
     const d = document.createElement('div'); d.innerHTML = h;
-    return eq(d.querySelectorAll('[role="switch"]').length, 3);
+    return eq(d.querySelectorAll('[role="switch"]').length, 2);
   });
 
   /* ================= Die Seite „Wofuer es XP gibt" (12.09.2026) =================
@@ -4938,10 +4754,11 @@ window.addEventListener('error', e => {
   /* 🔴 Die Gegenprobe zur Aufteilung vom 03.09.2026: „Mahlzeit" und „Gewicht" sind zwei
      eigene Aufgaben, und die eine abzuhaken laesst die andere offen. Vorher war es eine
      Aufgabe, die beides abdeckte -- wer wog, sah nicht mehr, dass das Essen fehlt. */
-  t('Mahlzeit und Gewicht sind getrennte Aufgaben', () => {
+  t('Sammel-Aufgabe und Mahlzeit sind raus, Gewicht bleibt', () => {
     const ids = AUFGABEN.map(a=>a.id);
     if(ids.indexOf('ein') >= 0) return 'die alte Sammel-Aufgabe steht noch da';
-    return (ids.indexOf('mahlzeit')>=0 && ids.indexOf('gewicht')>=0) || 'ids: ' + ids.join(',');
+    if(ids.indexOf('mahlzeit') >= 0) return 'die Mahlzeit-Aufgabe steht noch da (Essen ist seit v0.129 raus)';
+    return ids.indexOf('gewicht')>=0 || 'ids: ' + ids.join(',');
   });
   /* 🔴 12.09.2026, Karls Ansage: „Und Gewicht und Mahlzeit tauschen bei den Daily
      Aufgaben." Die Reihenfolge in AUFGABEN IST die Reihenfolge auf dem Bildschirm --
@@ -4954,7 +4771,7 @@ window.addEventListener('error', e => {
      unveraendert Karls Entscheidung vom 12.09. -- der Platz der fuenften ist MEINE
      Begruendung (die Liste steigt nach Wert), nicht seine Ansage. */
   t('Die Tagesaufgaben stehen in Karls Reihenfolge', () => {
-    return eq(AUFGABEN.map(a=>a.id).join(','), 'auf,gewicht,mahlzeit,train,schritte');
+    return eq(AUFGABEN.map(a=>a.id).join(','), 'auf,gewicht,train,schritte');
   });
   /* Und dass die Karte sie WIRKLICH in dieser Folge zeichnet -- die Liste allein waere
      das Teil, nicht der Einbau.
@@ -4964,17 +4781,18 @@ window.addEventListener('error', e => {
   t('Die Karte Heute zeichnet sie in derselben Folge', () => {
     const v = view; view = 'erfolge'; renderErfolge(); const h = app.innerHTML; view = v;
     const pos = n => h.indexOf('>' + n + '<');
-    const g = pos('Gewicht'), m = pos('Mahlzeit');
-    if (g < 0 || m < 0) return 'Gewicht oder Mahlzeit steht nicht auf der Karte';
-    return g < m || 'Mahlzeit steht vor Gewicht';
+    const g = pos('Gewicht'), m = pos('Trainiert');
+    if (g < 0 || m < 0) return 'Gewicht oder Trainiert steht nicht auf der Karte';
+    if (pos('Mahlzeit') >= 0) return 'Mahlzeit steht noch auf der Karte';
+    return g < m || 'Trainiert steht vor Gewicht';
   });
-  t('Gewicht eintragen laesst die Mahlzeit-Aufgabe offen', () => {
+  t('Gewicht eintragen laesst die Trainings-Aufgabe offen', () => {
     const aV = profile.aufgaben, xV = profile.xp;
     profile.aufgaben = { tag:'', fertig:{} };
     aufgabeErledigen('gewicht');
-    const mOffen = !aufgabeFertig('mahlzeit'), gFertig = aufgabeFertig('gewicht');
+    const mOffen = !aufgabeFertig('train'), gFertig = aufgabeFertig('gewicht');
     profile.aufgaben = aV; profile.xp = xV;
-    return (mOffen && gFertig) || 'Mahlzeit offen=' + mOffen + ' Gewicht fertig=' + gFertig;
+    return (mOffen && gFertig) || 'Training offen=' + mOffen + ' Gewicht fertig=' + gFertig;
   });
   /* ➡️ Diese Pruefung stand vom 29.08. bis zum 03.09.2026 andersherum da: sie verlangte,
      dass es KEINE Aufgabe fuers blosse Oeffnen gibt (Karls Ansage damals). Am 03.09. hat
@@ -5007,12 +4825,12 @@ window.addEventListener('error', e => {
      mahlzeit = 20 XP). Die Schwelle 5x bleibt unveraendert.
      ➡️ Und eine zweite Pruefung kommt dazu, die es vorher nicht brauchte: in einer
      TRAININGS-App muss Training mehr wert sein als Gehen. */
-  const AUFG_OHNE_LEISTUNG = ['auf','gewicht','mahlzeit'];
+  const AUFG_OHNE_LEISTUNG = ['auf','gewicht'];   // 'mahlzeit' seit v0.129 raus
   t('Eine Einheit ist ein Vielfaches der XP fuers blosse Eintragen wert', () => {
     const einheit = sessXP(einheitMit(12, 100, 2, 2), 2);
     const gratis = AUFGABEN.filter(a => AUFG_OHNE_LEISTUNG.includes(a.id))
                            .reduce((n,a) => n + a.xp, 0);
-    if (gratis !== 20) return 'die Gratis-Aufgaben geben ' + gratis + ' statt 20 XP';
+    if (gratis !== 10) return 'die Gratis-Aufgaben geben ' + gratis + ' statt 10 XP';
     return einheit >= gratis * 5
       || 'Einheit ' + einheit + ' XP gegen ' + gratis + ' XP ohne Leistung - zu nah beieinander';
   });
@@ -5025,19 +4843,19 @@ window.addEventListener('error', e => {
   t('Eine erledigte Aufgabe gibt ihre XP', () => {
     profile.aufgaben = { tag:'', fertig:{} };
     const vorher = profile.xp;
-    const gab = aufgabeErledigen('mahlzeit');
+    const gab = aufgabeErledigen('gewicht');
     const delta = profile.xp - vorher;
     profile.aufgaben = { tag:'', fertig:{} }; profile.xp = vorher;
-    return (gab && delta === 10) || 'gab=' + gab + ' delta=' + delta;
+    return (gab && delta === 5) || 'gab=' + gab + ' delta=' + delta;
   });
   t('Dieselbe Aufgabe zweimal am Tag zaehlt nur einmal', () => {
     profile.aufgaben = { tag:'', fertig:{} };
     const vorher = profile.xp;
-    aufgabeErledigen('mahlzeit');
-    const nochmal = aufgabeErledigen('mahlzeit');
+    aufgabeErledigen('gewicht');
+    const nochmal = aufgabeErledigen('gewicht');
     const delta = profile.xp - vorher;
     profile.aufgaben = { tag:'', fertig:{} }; profile.xp = vorher;
-    return (nochmal === false && delta === 10) || 'nochmal=' + nochmal + ' delta=' + delta;
+    return (nochmal === false && delta === 5) || 'nochmal=' + nochmal + ' delta=' + delta;
   });
   // Der Tageswechsel wird beim LESEN geprueft, nicht per Timer - ein Timer um Mitternacht
   // liefe nur, solange die App offen ist, und die ist sie nachts nie.
@@ -5349,19 +5167,6 @@ window.addEventListener('error', e => {
     return eq(n, 0);
   });
 
-  /* ---- Karls Ansagen vom 03.09.2026 an der Erfolgs-Seite ---- */
-  t('Die Bestenliste steht ganz unten, hinter dem Katalog', () => {
-    const merkV = view; view = 'erfolge'; renderErfolge();
-    const h = app.innerHTML;
-    view = merkV;
-    const pBeste = h.indexOf('Bestenliste');
-    /* Der Katalog wird ueber seine Gruppen gefunden -- „Körper" ist die letzte davon
-       (Reihenfolge steht in ERFOLGE) und muss VOR der Bestenliste stehen. */
-    const pKatalog = h.lastIndexOf('Körper');
-    if(pBeste < 0) return 'keine Bestenliste';
-    if(pKatalog < 0) return 'kein Katalog gefunden';
-    return pBeste > pKatalog || 'die Bestenliste steht noch vor dem Katalog';
-  });
   t('Der Erfolg fuer 100 Wiegungen ist da und zaehlt Wiegungen', () => {
     const e = ERFOLGE.find(x => x.id === 'k3');
     if(!e) return 'kein Erfolg k3';
@@ -5583,6 +5388,16 @@ window.addEventListener('error', e => {
        ALTE_AUFGABEN waere der Haken da und die Punkte still weg. */
     return r.blob.profile.xp === 10 || 'xp=' + r.blob.profile.xp + ' statt 10';
   });
+  /* ➡️ v0.129 (30.11.2026): Dasselbe fuer „Mahlzeit". Ein Geraet mit der alten Fassung kann
+     heute noch eine Mahlzeit abhaken -- beim Abgleich muessen die 10 XP mitkommen. */
+  t('Die abgeschaffte Aufgabe mahlzeit zaehlt weiter ihre 10 XP', () => {
+    const heute = (() => { const d=new Date();
+      return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); })();
+    const b = blobMit({ xp:0, aufgaben:{ tag:heute, fertig:{} } });
+    const d = blobMit({ xp:0, aufgaben:{ tag:heute, fertig:{ mahlzeit:true } } });
+    const r = blobsZusammen(b, d);
+    return r.blob.profile.xp === 10 || 'xp=' + r.blob.profile.xp + ' statt 10';
+  });
   t('Dieselbe Mahlzeit kommt nicht zweimal', () => {
     const m = {id:'a', date:Date.now(), kcal:500};
     const r = blobsZusammen(blobMit({ kcal:{foods:[], meals:[m]} }), blobMit({ kcal:{foods:[], meals:[m]} }));
@@ -5676,7 +5491,7 @@ window.addEventListener('error', e => {
   t('Nach rechts wechseln kommt von rechts herein', () => {
     const mV = view, mS = session;
     if(!session) session = { access_token:'t' };
-    view = 'home'; reiterZeigen('body');
+    view = 'home'; reiterZeigen('training');
     const kl = document.getElementById('app').className;
     view = mV; session = mS; render();
     return /rein-r/.test(kl) || 'Klassen: ' + kl;
@@ -6125,18 +5940,6 @@ window.addEventListener('error', e => {
     const quelle = document.documentElement.innerHTML;
     return /stand\.textContent = an \? 'An' : 'Aus'/.test(quelle)
       || 'der Zustand wird nicht mehr gesetzt';
-  });
-  /* 🔴 Der Hinweis, WAS mit einer Meldung mitgeht, stand auf der Meldeseite und ist
-     gestrichen. Mitgeschickt wird es weiterhin -- also muss es auf der Datenschutz-Seite
-     stehen bleiben. Sonst waere aus einem gekuerzten Text eine verschwiegene Uebertragung
-     geworden, und das ist etwas ganz anderes. */
-  t('Was mit einer Meldung mitgeht, steht weiter im Datenschutz', () => {
-    const mV = view; view = 'privacy'; renderPrivacy();
-    const txt = document.getElementById('app').textContent;
-    view = mV;
-    const noetig = ['Fassung der App', 'Kennung deines Browsers', 'Bildschirmgröße'];
-    const fehlt = noetig.filter(n => txt.indexOf(n) === -1);
-    return fehlt.length === 0 || 'fehlt auf der Datenschutz-Seite: ' + fehlt.join(', ');
   });
   /* ➡️ Umgedreht am 03.09.2026 (Karls Ansage: den Zaehler entfernen). Bis dahin verlangte
      diese Pruefung genau den Satz, der jetzt weg soll -- sie haette den Umbau rot gemeldet.
@@ -6641,7 +6444,7 @@ window.addEventListener('error', e => {
      hat sie an einem Tag dreimal geaendert, und jedes Mal war die Reihenfolge die Ansage. */
   t('Die Reiter stehen in Karls Reihenfolge', () => {
     const reihe = [...document.querySelectorAll('#nav button')].map(b => b.dataset.nav);
-    return eq(reihe.join('|'), 'home|training|body|erfolge|profil');
+    return eq(reihe.join('|'), 'home|training|erfolge|profil');   // Essen seit v0.129 raus
   });
   // ⚠️ renderErfolge() direkt, nicht ueber render(): das prueft `session` und springt ohne
   // Anmeldung ins Login-Fenster. Im Prueframen ist niemand angemeldet.
@@ -6667,9 +6470,9 @@ window.addEventListener('error', e => {
   // ============================== Fuenf Symbole, kein Text, Profil rechts (11.09.2026)
   /* Karls Entscheidung vom 10.09.2026 im Wortlaut: "Fuenf Symbole, kein Text,
      Profil rechts." */
-  t('Die Leiste hat fuenf Knoepfe', () => {
+  t('Die Leiste hat vier Knoepfe (Essen seit v0.129 raus)', () => {
     const n = document.querySelectorAll('#nav button').length;
-    return n === 5 || 'es sind ' + n;
+    return n === 4 || 'es sind ' + n;
   });
   /* 🔴 Und ausdruecklich: das Zahnrad ist WEG. Ohne diese Pruefung koennte es bei einem
      spaeteren Umbau zurueckkommen, ohne dass jemand es merkt -- die Zahl der Knoepfe oben
@@ -6956,7 +6759,7 @@ window.addEventListener('error', e => {
     const k2 = document.createElement('button'); app.appendChild(k2);
     wisch(k2, 120);
     if (amRand !== 'profil') return 'am rechten Rand trotzdem gewechselt: ' + amRand;
-    return view === 'body' || 'vom Knopf aus nicht gewechselt, view=' + view;
+    return view === 'training' || 'vom Knopf aus nicht gewechselt, view=' + view;
   }));
   t('Ein Wisch ueber die untere Leiste zieht die Seite nicht weg', () => mitWischen(() => {
     view = 'erfolge'; render();
@@ -7274,44 +7077,10 @@ window.addEventListener('error', e => {
     return fn(h);
   };
 
-  t('Ein Fehlschlag beim Hochschreiben steht auf der Erfolge-Seite', () => {
-    return mitSchiebFehler({status:403, meldung:'new row violates row-level security policy'},
-      false, h => h.includes('konnte nicht in die Bestenliste geschrieben werden')
-        || 'auf der Seite steht nichts davon');
-  });
-  /* \u26a0\ufe0f Der Status muss MIT dran stehen. "Hat nicht geklappt" haette man auch vorher
-     gewusst -- die Zahl ist das, woran sich der Fehler ueberhaupt finden laesst. */
-  t('Der Fehlschlag nennt den Status und den Text des Servers', () => {
-    return mitSchiebFehler({status:403, meldung:'new row violates row-level security policy'},
-      false, h => {
-        if (h.indexOf('403') < 0) return 'der Status fehlt';
-        return h.indexOf('row-level security') >= 0 || 'der Text vom Server fehlt';
-      });
-  });
-  /* \U0001f534 Der wichtigste Satz auf der Karte. Ohne ihn liest sich eine rote Karte an
-     dieser Stelle wie "deine Daten sind weg" -- und das waere schlicht falsch. */
-  t('Die Karte sagt, dass die Trainingsdaten nicht betroffen sind', () => {
-    return mitSchiebFehler({status:403, meldung:''}, false,
-      h => h.includes('Trainingsdaten sind davon nicht betroffen')
-        || 'die Beruhigung fehlt -- das liest sich wie Datenverlust');
-  });
   t('Ohne Fehlschlag steht dort nichts', () => {
     return mitSchiebFehler(null, false,
       h => !h.includes('konnte nicht in die Bestenliste geschrieben werden')
         || 'die Warnung steht ohne Anlass da');
-  });
-  /* \U0001f534 UMGEDREHT am 11.09.2026 abends, nicht geloescht. Hier stand "Als Admin kommt
-     keine Schreib-Warnung", mit der Begruendung, ein Admin loesche seine Zeile ja mit
-     Absicht. Karls Ansage am selben Abend: *"mach es bitte so wie vorher ganz einfach das
-     man alle xp sieht Hauptsache es geht wieder."*
-     \u27a1\ufe0f Ein Admin schreibt seine Zeile ab jetzt wie jeder andere -- **also muss er auch
-     erfahren, wenn es schiefgeht.** Waere die Pruefung geloescht worden statt umgedreht,
-     koennte der Riegel `!devAdmin` stillschweigend zurueckkommen und genau den Nutzer
-     stumm schalten, der die Fehlermeldung am ehesten gebrauchen kann. */
-  t('Auch Admins bekommen die Schreib-Warnung', () => {
-    return mitSchiebFehler({status:403, meldung:'egal'}, true,
-      h => h.includes('konnte nicht in die Bestenliste geschrieben werden')
-        || 'Admins sehen die Warnung nicht');
   });
 
   /* \U0001f534 Und jetzt das FESTHALTEN selbst, nicht nur die Anzeige. Die fuenf Pruefungen
@@ -7463,17 +7232,6 @@ window.addEventListener('error', e => {
     const meiner = r.find(z => z.ich);
     if (!meiner) return 'ich stehe gar nicht drin';
     return meiner.xp === 4242 || 'meine Zahl kommt vom Server (' + meiner.xp + ') statt vom Geraet';
-  });
-  t('Vom Profil aus kommt man zu den Freunden', () => {
-    renderProfil();
-    return document.getElementById('app').innerHTML.indexOf('data-nav="freunde"') >= 0
-      || 'kein Weg zu den Freunden im Profil';
-  });
-  t('Die Freunde-Ansicht markiert den Profil-Reiter', () => {
-    const merk = view; view = 'freunde'; setNav();
-    const an = [...document.querySelectorAll('#nav button.on')].map(b => b.dataset.nav);
-    view = merk; setNav();
-    return eq(an.join(','), 'profil');
   });
   /* ---- Der Code kommt mit einer Nachricht (15.09.2026, Karls Ansage) ---- */
   t('Die Freundes-Nachricht traegt Code in eigener Zeile, Weg und Link', () => {
@@ -7837,74 +7595,6 @@ window.addEventListener('error', e => {
     return schlecht.length === 0 || schlecht.map(e => e.name).join(', ');
   });
 
-  // 🔴 Drei Zustaende, drei Anzeigen. Der wichtigste ist `false`: solange das SQL nicht
-  // ausgefuehrt ist, antwortet Supabase mit einem Fehler -- und der darf nicht wie ein
-  // Absturz aussehen, sondern muss sagen, was zu tun ist.
-  t('Ohne eingerichtete Tabelle sagt die Seite, was fehlt', () => {
-    const e = erfolgeSeite();
-    const h = e.zeichne(false);
-    e.zurueck();
-    return (h.includes('noch nicht eingerichtet') && h.includes('supabase-bestenliste.sql'))
-      || 'kein Hinweis auf das fehlende SQL';
-  });
-  /* 06.09.2026: der Ladehinweis war ein Satz ("Wird geladen …") und ist jetzt ein
-     Platzhalter in der Form der Liste. ⚠️ Die Absicht der Pruefung bleibt Wort fuer Wort
-     dieselbe -- "ungeladen" darf nicht wie "leer" aussehen. Nur woran man den Ladezustand
-     erkennt, hat sich geaendert. */
-  t('Vor dem Laden steht ein Platzhalter, nicht "niemand drin"', () => {
-    const e = erfolgeSeite();
-    const h = e.zeichne(null);
-    e.zurueck();
-    if (h.includes('Noch niemand drin')) return 'leer und ungeladen werden verwechselt';
-    if (!h.includes('aria-busy="true"')) return 'der Ladezustand ist nicht angesagt';
-    return h.includes('class="skel') || 'kein Platzhalter';
-  });
-  t('Eine leere Liste sagt "Noch niemand drin"', () => {
-    const e = erfolgeSeite();
-    const h = e.zeichne([]);
-    e.zurueck();
-    return h.includes('Noch niemand drin') || 'keine Leer-Anzeige';
-  });
-  t('Die Bestenliste zeigt Platz, Name und XP', () => {
-    const e = erfolgeSeite();
-    const h = e.zeichne([{user_id:'a', name:'tibo', xp:42000},
-                         {user_id:'ich', name:'karl', xp:8000},
-                         {user_id:'c', name:'georg', xp:150}]);
-    e.zurueck();
-    if (!h.includes('tibo')) return 'Name fehlt';
-    if (!h.includes('42.000')) return 'XP nicht als Zahl formatiert';
-    if (h.indexOf('tibo') > h.indexOf('georg')) return 'nicht nach XP sortiert angezeigt';
-    return true;
-  });
-  // Damit man sich in einer Liste von zehn Namen selbst wiederfindet.
-  t('Die eigene Zeile ist markiert', () => {
-    const e = erfolgeSeite();
-    const h = e.zeichne([{user_id:'a', name:'tibo', xp:42000},
-                         {user_id:'ich', name:'karl', xp:8000}]);
-    e.zurueck();
-    return h.includes('· du') || 'eigene Zeile nicht erkennbar';
-  });
-  /* 🗑️ Hier stand eine Pruefung darauf, dass auf der Seite steht, woher die Zahlen
-     kommen. Karl hat den Satz am 29.08.2026 streichen lassen -- damit faellt auch die
-     Pruefung. ⚠️ Festgehalten, weil es eine Zusicherung war, die ICH eingebaut hatte und
-     nicht er: die Zahlen kommen weiterhin vom Geraet, es steht nur nicht mehr in der App.
-     Der Hinweis lebt im Kopf von `supabase-bestenliste.sql` weiter. */
-  /* ⚠️ Namen mit spitzen Klammern duerfen die Seite nicht umbauen -- sie kommen von anderen
-     Nutzern und sind damit fremder Text, nicht eigener.
-     🔴 Der Koeder ist bewusst HARMLOS (`<i>`, kein `onerror`). Beim ersten Versuch stand
-     hier `<img src=x onerror=alert(1)>`. Das ist als Gegenprobe verlockend, weil es den
-     Einbruch wirklich vorfuehrt -- aber genau deshalb unbrauchbar: ohne esc() FEUERT es, und
-     ein alert() haelt den Pruef-Browser an, bis die Zeitgrenze zuschlaegt. Die Gegenprobe
-     wurde damit nicht rot, sondern hing 180 Sekunden und lieferte gar kein Ergebnis.
-     ➡️ Eine Pruefung, die im Fehlerfall haengt statt rot zu werden, ist keine Pruefung.
-     `<i>` beweist dasselbe: entschaerft steht `&lt;i&gt;` in der Seite, roh ein echtes Tag. */
-  t('Ein Name mit HTML darin wird entschaerft', () => {
-    const e = erfolgeSeite();
-    const h = e.zeichne([{user_id:'a', name:'<i>fremd</i>', xp:1}]);
-    e.zurueck();
-    if (h.includes('<i>fremd</i>')) return 'fremder Name landet als echtes HTML in der Seite';
-    return h.includes('&lt;i&gt;fremd') || 'der Name steht gar nicht da';
-  });
   /* 🔴 Die Pruefung, die es wirklich wert ist: was VERLAESST das Geraet.
      Am 24.08. gab `email_for_username` E-Mail-Adressen heraus. Eine Bestenliste ist genau
      dieselbe Bauform -- etwas ueber andere Leute, fuer alle lesbar. Hier wird deshalb der
@@ -8851,16 +8541,6 @@ window.addEventListener('error', e => {
     view = v; session = seV;
     return h;
   };
-  t('Heisst ueberall „Essen per KI tracken"', () => {
-    const stellen = [];
-    kobFrisch(); kobBauen(); kobStep = 4; renderKcalOb();
-    stellen.push(['Assistent', app.innerHTML]);
-    stellen.push(['Einstellungen', einstellungenHTML()]);
-    const alt = stellen.filter(([,txt]) => /Essen per Foto/.test(txt));
-    if(alt.length) return 'alter Name in: ' + alt.map(x=>x[0]).join(',');
-    const neu = stellen.filter(([,txt]) => !/Essen per KI tracken/.test(txt));
-    return neu.length === 0 ? true : 'neuer Name fehlt in: ' + neu.map(x=>x[0]).join(',');
-  });
   /* 🔴 „auf der seite mit dem Ki schlüssel sollte statt weiter überspringen stehn" */
   t('Ohne Schluessel heisst der Knopf „Ueberspringen"', () => {
     try { localStorage.removeItem('gym.aikey'); } catch(e){}
@@ -9262,14 +8942,15 @@ window.addEventListener('error', e => {
      Satz stillschweigend wieder auftauchen koennte. */
   t('Die Karte sagt selbst, was Schritte bewirken', () => {
     schFrisch();
-    const v = view; view = 'body'; renderBody(); const h = app.innerHTML; view = v;
+    const v = view; view = 'koerper'; renderKoerper(); const h = app.innerHTML; view = v;
     const schnitt = h.indexOf('Schritte gestern');
     if (schnitt < 0) return 'die Karte fehlt';
     // ⚠️ Derselbe Schnitt wie eine Pruefung hoeher, aus demselben Grund (12.09.2026).
     const ende = h.indexOf('<h2', schnitt);
     const karte = ende < 0 ? h.slice(schnitt) : h.slice(schnitt, ende);
     if (karte.includes('noch in XP')) return 'der alte Satz behauptet weiter, XP gaebe es nicht';
-    if (!karte.includes('Kalorien-Tagesziel')) return 'der Satz zum Kalorienziel fehlt';
+    // ➡️ v0.129: Essen ist raus -- der Satz zum Kalorienziel darf NICHT mehr dastehen.
+    if (karte.includes('Kalorien')) return 'der Satz zum Kalorienziel steht noch da';
     return karte.includes('100 XP') || 'die Karte sagt nicht, dass es XP gibt';
   });
 
@@ -9312,7 +8993,7 @@ window.addEventListener('error', e => {
     if (schritteZielPruefen()) return 'die Schritte von heute haben gezahlt';
     return eq(profile.xp, 0);
   });
-  t('Der Tagesdeckel aller Aufgaben ist 135 XP', () => eq(AUFGABEN_MAX, 135));
+  t('Der Tagesdeckel aller Aufgaben ist 125 XP', () => eq(AUFGABEN_MAX, 125));
   /* 🔴 Der EINBAU, nicht nur das Teil. Alle Pruefungen darueber rufen `schritteZielPruefen()`
      selbst auf -- sie waeren gruen, auch wenn die App die Funktion nirgends benutzt und
      niemand je 100 XP bekaeme. Genau diese Luecke ist in diesem Projekt schon mehrfach
@@ -9550,7 +9231,7 @@ window.addEventListener('error', e => {
     schSetzen([{date:schTage(40), n:5000},{date:schTage(1), n:9000}]);
     profile.weights = [{date:schTage(40), kg:80},{date:schTage(1), kg:79}];
     gwFenster = 'max'; schFenster = 'max';
-    view = 'body'; render();
+    view = 'koerper'; render();
     /* ⚠️ Echte Knoepfe aus der Seite, kein Aufruf der Weiche von Hand: so faellt auch auf,
        wenn ein Knopf gar nicht erst gezeichnet wird. Eine Weiche, die richtig schaltet,
        nuetzt nichts, wenn niemand sie erreicht. */
@@ -10864,72 +10545,10 @@ print(txt.encode(enc, errors='replace').decode(enc, errors='replace'))
 js_ok = ', 0 fehlgeschlagen' in txt
 
 # ---------------------------------------------------------------------------
-# Datenschutz: Pruefung + Gegenprobe, angehaengt am 09.09.2026.
-#
-# 🔴 WARUM SIE HIER HAENGEN: der Fund-Sucher hat am 09.09.2026 gemeldet, dass
-# `datenschutz-gegenprobe.py` **nirgends verdrahtet** war - obwohl sie das
-# Einzige ist, was die zeichenketten-abhaengigen Pruefungen absichert. Ein
-# Pruefwerkzeug, das niemand aufruft, ist kein Pruefwerkzeug, sondern eine
-# Datei. Dieselbe Bauform wie alles andere, was dieses Projekt jagt.
-#
-# Sie laufen NACH den JS-Pruefungen, damit deren Ergebnis oben stehen bleibt,
-# und gehen in denselben Rueckgabewert ein: wer hier rot ist, pusht nicht.
+# 🗑️ 30.11.2026 (v0.129): Hier liefen die Datenschutz-Pruefung, ihre Gegenprobe, die
+# Arbeitsbaum-Probe und die Hook-Gegenprobe aus dem Vault. Die Datenschutzerklaerung ist
+# raus, Karls Ansage: „ne fick den datenschutz das kann auch erstmal völlig raus die app ist
+# für privaten gebrauch". Ohne Erklaerung gibt es nichts mehr, wogegen geprueft wird.
 ds_ok = True
-for skript, was in [('datenschutz-pruefen.py', 'Datenschutz-Pruefung'),
-                    ('datenschutz-gegenprobe.py', 'Gegenprobe dazu'),
-                    ('datenschutz-arbeitsbaum-probe.py', 'Arbeitsbaum-Probe')]:
-    pfad = SRC / skript          # SRC steht ganz oben in dieser Datei
-    if not pfad.is_file():
-        # 🔴 ROT, nicht uebersprungen (Fund-Sucher, Nachlauf 10.09.2026).
-        # Vorher blieb ds_ok True und der Prueftstand meldete weiter "0
-        # fehlgeschlagen" - eine Zeile Text in ~900 Zeilen Ausgabe ist kein
-        # Alarm. Damit haette das Umbenennen oder Loeschen einer der beiden
-        # Dateien die ganze Datenschutz-Pruefung still abgeschaltet.
-        # Derselbe Bau wie "die Gegenprobe ist nirgends verdrahtet": verdrahtet
-        # schon, aber mit einem Schalter, der sich von selbst umlegt.
-        ds_ok = False
-        print(f'=== {was}: {skript} FEHLT ===')
-        print('    Solange die Datei fehlt, prueft nichts mehr die')
-        print('    Datenschutzerklaerung gegen den Code.')
-        continue
-    lauf = subprocess.run([sys.executable, str(pfad), '--kurz'] if 'pruefen' in skript
-                          else [sys.executable, str(pfad)],
-                          cwd=str(pfad.parent), capture_output=True, text=True,
-                          encoding='utf-8', errors='replace', timeout=300)
-    if lauf.returncode == 0:
-        print(f'{was}: ok')
-    else:
-        ds_ok = False
-        print(f'=== {was}: FEHLGESCHLAGEN ===')
-        ausgabe = (lauf.stdout or '') + (lauf.stderr or '')
-        print(ausgabe.encode(enc, errors='replace').decode(enc, errors='replace'))
-
-# ---------------------------------------------------------------------------
-# Die Hook-Gegenprobe im Vault mitlaufen lassen.
-#
-# 🔴 WARUM (Fund-Sucher, 10.09.2026): `datenschutz-hook-gegenprobe.py` wurde von
-# NIEMANDEM gestartet - kein Hook, kein Skript, kein Prueftstand. Sie ist das
-# Einzige, was den Hook absichert, der wiederum die Datenschutzpruefung ausloest.
-# Genau dieselbe Bauform wie "die Gegenprobe ist nirgends verdrahtet" vom 09.09.,
-# einen Stock tiefer.
-#
-# ⚠️ Der Vault liegt ausserhalb dieses Repos. Fehlt er (fremder Rechner, anderer
-# Pfad), wird uebersprungen MIT Hinweis - aber nicht rot: das waere ein
-# Fehlalarm, der niemandem hilft. Ist die Datei da und faellt durch, ist es rot.
-VAULT_GEGENPROBE = SRC.parent / 'ki-os-2' / 'werkzeuge' / 'datenschutz-hook-gegenprobe.py'
-if VAULT_GEGENPROBE.is_file():
-    lauf = subprocess.run([sys.executable, str(VAULT_GEGENPROBE)],
-                          cwd=str(VAULT_GEGENPROBE.parent), capture_output=True,
-                          text=True, encoding='utf-8', errors='replace', timeout=300)
-    if lauf.returncode == 0:
-        print('Hook-Gegenprobe (Vault): ok')
-    else:
-        ds_ok = False
-        print('=== Hook-Gegenprobe (Vault): FEHLGESCHLAGEN ===')
-        ausgabe = (lauf.stdout or '') + (lauf.stderr or '')
-        print(ausgabe.encode(enc, errors='replace').decode(enc, errors='replace'))
-else:
-    print(f'Hook-Gegenprobe: {VAULT_GEGENPROBE.name} nicht gefunden - uebersprungen')
-    print(f'    (gesucht unter {VAULT_GEGENPROBE})')
 
 sys.exit(0 if (js_ok and ds_ok) else 1)

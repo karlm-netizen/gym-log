@@ -99,7 +99,7 @@ var SPLASH_HOECHSTENS = 5000;
    aber genau dann zu sehen, wenn das noch nicht gelaufen ist. Deshalb hier oben, und
    Problemmeldungen lesen dieselbe Zahl.
    ⚠️ mit der Cacheversion in sw.js gleichziehen */
-var APP_FASSUNG = 'v0.128';
+var APP_FASSUNG = 'v0.129';
 function splashFassung(){ return 'Beta-Version · ' + APP_FASSUNG; }
 var NEUE_FASSUNG_KEY = 'gymlog:neue-fassung';
 var NEUE_FASSUNG = false;
@@ -153,8 +153,8 @@ setTimeout(function(){
 </script>
 <style>
   :root{
-    --bg:#0f1115; --card:#181b22; --card2:#222630; --line:#2b303b;
-    --txt:#eef1f6; --muted:#8b93a4; --accent:#e6e9ef; --accent-ink:#12141a; --ok:#3ecf8e;
+    --bg:#050607; --card:#16191d; --card2:#1f2328; --line:#2a2f35;
+    --txt:#f2f4f7; --muted:#8f96a0; --accent:#30d5c8; --accent-ink:#032b28; --ok:#30d5c8;
     --danger:#ff5d5d; --r:16px; --sp:16px;
     /* Gold fuer neu freigeschaltete Erfolge (27.08.2026). Zwei Werte, weil eins nicht
        reicht: `--gold` ist die FLAECHE (darauf liegt dunkle Schrift, das traegt auf
@@ -1089,6 +1089,69 @@ setTimeout(function(){
   .chart-y.einer{justify-content:flex-end}
   .chart-x{grid-column:2; display:flex; justify-content:space-between; margin-top:5px;
     font-size:10px; line-height:12px; color:var(--muted); white-space:nowrap}
+
+  /* ---------- Glas-Look (30.11.2026, v0.129) ----------
+     Karls Ansage: „ich will das disign komplett überarbeiten … damit die app cleaner wirkt",
+     nach vier Entwurfsrunden „mischung aus den beiden": der Aufbau der App bleibt, das
+     Aussehen kommt aus Entwurf K (fast schwarzer Grund, dunkle Glaskarten mit hellem Rand,
+     Tuerkis fuer Hauptknopf, Haken und den aktiven Reiter).
+     ⚠️ Steht bewusst am ENDE: es ueberschreibt die Regeln darueber, statt sie umzubauen.
+     ⚠️ `color-mix` steht nur in Zeilen, die eine einfache Vorgabe darueber haben -- ein
+     Browser, der es nicht kennt, verwirft nur die Zeile und behaelt die schlichte Flaeche.
+     ⚠️ KEIN backdrop-filter auf den Karten: sie sind fast deckend, die Unschaerfe saehe man
+     nicht -- sie kostet aber auf dem iPhone je Karte Rechenzeit und macht jede Karte zum
+     Bezugsrahmen fuer `position:fixed` darin. Das Glas ist hier Kante, Licht und Verlauf.
+     Nur die Leiste schwebt wirklich ueber Inhalt, nur sie behaelt die Unschaerfe. */
+  :root{--r:22px; --glas-rand:rgba(255,255,255,.09); --glas-licht:rgba(255,255,255,.08);
+    --glas-schatten:0 16px 36px rgba(0,0,0,.5), 0 2px 6px rgba(0,0,0,.3)}
+  /* Hell: dunkler Rand, weisses Licht, leiser Schatten. Gesetzt von applyTheme(). */
+  :root[data-hell]{--glas-rand:rgba(15,20,30,.09); --glas-licht:rgba(255,255,255,.95);
+    --glas-schatten:0 10px 28px rgba(20,30,50,.10), 0 1px 3px rgba(20,30,50,.08)}
+  /* 🔴 `:not(.rankcard)`: Karl am selben Abend: *„er hat brok angefasst das gefällt mir nicht
+     der soll so bleiben wie er war"*. Die Glas-Regel hatte den Aura-Schein der Rang-Karte
+     (`.aura-1` bis `.aura-4`, Schatten und Rand in der Rangfarbe) ueberschrieben -- dieselbe
+     Eigenschaft, spaeter im Quelltext. Die Rang-Karte bleibt deshalb ganz beim alten Look. */
+  .card:not(.rankcard){padding:18px; border-color:var(--glas-rand);
+    background:linear-gradient(160deg, color-mix(in srgb, var(--txt) 7%, var(--card)) 0%, var(--card) 42%, color-mix(in srgb, var(--bg) 40%, var(--card)) 100%);
+    box-shadow:inset 0 1px 0 var(--glas-licht), var(--glas-schatten)}
+  h2{letter-spacing:-.2px}
+  .card h2{font-size:18px}
+  .btn{border-radius:16px; border-color:var(--glas-rand);
+    background:linear-gradient(180deg, color-mix(in srgb, var(--txt) 9%, var(--card2)), var(--card2));
+    box-shadow:inset 0 1px 0 var(--glas-licht)}
+  .btn.ghost{background:transparent; box-shadow:none}
+  .btn.gross{border-radius:20px}
+  .btn.sm{border-radius:999px}
+  .btn.primary, .btn.primary.gross{border-radius:999px; border-color:transparent; font-weight:700;
+    background:linear-gradient(180deg, color-mix(in srgb, #fff 22%, var(--accent)), var(--accent) 65%);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.35), 0 8px 24px color-mix(in srgb, var(--accent) 26%, transparent)}
+  .field input, .set input{border-color:var(--glas-rand);
+    background:color-mix(in srgb, var(--bg) 55%, var(--card2));
+    box-shadow:inset 0 1px 3px rgba(0,0,0,.35)}
+  .field input{border-radius:14px}
+  :root[data-hell] .field input, :root[data-hell] .set input{box-shadow:inset 0 1px 2px rgba(20,30,50,.08)}
+  .chip, .seg, .schalter, .theme-cell{border-color:var(--glas-rand)}
+  .chip{background:linear-gradient(180deg, color-mix(in srgb, var(--txt) 8%, var(--card2)), var(--card2))}
+  .chip.on{background:var(--accent); border-color:var(--accent)}
+  .seg{border-radius:999px} .seg > button{border-radius:999px}
+  .theme-cell{border-radius:18px}
+  .pill{border:1px solid var(--glas-rand);
+    background:color-mix(in srgb, var(--txt) 7%, transparent)}
+  .xpbar{background:color-mix(in srgb, var(--txt) 9%, transparent)}
+  .modal-box{border-color:var(--glas-rand); border-radius:26px;
+    background:linear-gradient(160deg, color-mix(in srgb, var(--txt) 8%, var(--card)) 0%, var(--card) 50%);
+    box-shadow:inset 0 1px 0 var(--glas-licht), 0 24px 60px rgba(0,0,0,.55)}
+  .modal{background:rgba(0,0,0,.55);
+    -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px)}
+  /* Die Leiste: nur auf dem Handy die schwebende Kapsel aus Entwurf K. Auf dem PC ist sie
+     eine Seitenleiste und behaelt ihr Aussehen. */
+  @media (max-width: 899.98px){
+    nav#nav{border-color:var(--glas-rand);
+      background:color-mix(in srgb, var(--card) 72%, transparent);
+      box-shadow:inset 0 1px 0 var(--glas-licht), 0 14px 34px rgba(0,0,0,.45), 0 2px 8px rgba(0,0,0,.2)}
+    #navblase{background:color-mix(in srgb, var(--accent) 16%, transparent);
+      box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--accent) 26%, transparent)}
+  }
 </style>
 </head>
 <body>
@@ -1118,8 +1181,6 @@ setTimeout(function(){
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5.5 9.8V20h13V9.8"/><path d="M9.8 20v-5.4h4.4V20"/></svg><span class="navtxt">Home</span></button>
   <button data-nav="training">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6.5 7.5v9M17.5 7.5v9M3.5 10v4M20.5 10v4M6.5 12h11"/></svg><span class="navtxt">Training</span></button>
-  <button data-nav="body">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 2.7c3.4 3.3 5.3 5.8 5.3 9a5.3 5.3 0 0 1-10.6 0c0-1.9.7-3.3 1.9-4.7.2 1.3.8 2.1 1.7 2.5.6-2.7-.6-4.9 1.7-6.8z"/></svg><span class="navtxt">Essen</span></button>
   <button data-nav="erfolge">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M8 3h8v5a4 4 0 0 1-8 0z"/><path d="M8 5H5.5a2.5 2.5 0 0 0 2.5 4"/><path d="M16 5h2.5a2.5 2.5 0 0 1-2.5 4"/><path d="M12 12v4"/><path d="M9 20h6"/><path d="M10 16h4l1 4H9z"/></svg><span class="navtxt">Erfolge</span></button>
   <button data-nav="profil">
@@ -1190,7 +1251,10 @@ const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',
 
 // ---------- Themes ----------
 const THEMES = {
-  dark:    {label:'Schlicht Dunkel', free:true, vars:{'--bg':'#0f1115','--card':'#181b22','--card2':'#222630','--line':'#2b303b','--txt':'#eef1f6','--muted':'#8b93a4','--accent':'#e6e9ef','--accent-ink':'#12141a','--ok':'#3ecf8e','--danger':'#ff5d5d','--gold':'#f0b429','--gold-txt':'#f5c542'}},
+  /* ➡️ v0.129 (30.11.2026): Dunkel in den Farben aus Entwurf K -- fast schwarz, neutrale
+     Karten ohne Blaustich, Tuerkis als Haus- und Erfolgsfarbe. Vorher #0f1115 mit hellem
+     Hauptknopf und gruenem `--ok`. */
+  dark:    {label:'Schlicht Dunkel', free:true, vars:{'--bg':'#050607','--card':'#16191d','--card2':'#1f2328','--line':'#2a2f35','--txt':'#f2f4f7','--muted':'#8f96a0','--accent':'#30d5c8','--accent-ink':'#032b28','--ok':'#30d5c8','--danger':'#ff5d5d','--gold':'#f0b429','--gold-txt':'#f5c542'}},
   light:   {label:'Schlicht Hell', free:true, vars:{'--bg':'#f4f6fa','--card':'#ffffff','--card2':'#eef1f6','--line':'#e0e4ea','--txt':'#141821','--muted':'#5c6472','--accent':'#181b22','--accent-ink':'#ffffff','--ok':'#1f9d63','--danger':'#e23b3b','--gold':'#f0b429','--gold-txt':'#9a6b00'}},
   midnight:{label:'Mitternacht', vars:{'--bg':'#0a0f1e','--card':'#111a30','--card2':'#182446','--line':'#24325c','--txt':'#eaf0ff','--muted':'#8493b8','--accent':'#5b8def','--accent-ink':'#08122b','--ok':'#43d9a3','--danger':'#ff6b81','--gold':'#f0b429','--gold-txt':'#f5c542'}},
   crimson: {label:'Crimson', vars:{'--bg':'#120a0c','--card':'#1e1113','--card2':'#2b171a','--line':'#3d2024','--txt':'#ffeef0','--muted':'#b88a90','--accent':'#ff4d5e','--accent-ink':'#2a0508','--ok':'#3ecf8e','--danger':'#ff8a94','--gold':'#f0b429','--gold-txt':'#f5c542'}},
@@ -2343,11 +2407,12 @@ const SCHRITT_ZIEL_XP = 10000;
 const AUFGABEN = [
   { id:'auf',      xp:5,  svg:'auge',   name:'Reingeschaut', text:'Die App heute geöffnet' },
   { id:'gewicht',  xp:5,  svg:'waage',  name:'Gewicht',      text:'Gewicht eingetragen' },
-  { id:'mahlzeit', xp:10, svg:'stift',  name:'Mahlzeit',     text:'Eine Mahlzeit eingetragen' },
+  /* 🗑️ v0.129 (30.11.2026): „Mahlzeit" (10 XP) ist mit dem Essen-Reiter raus. Verdiente XP
+     bleiben; beim Abgleich zaehlt ein alter Haken weiter ueber ALTE_AUFGABEN. */
   { id:'train',    xp:15, svg:'hantel', name:'Trainiert',    text:'Eine Einheit abgeschlossen' },
   { id:'schritte', xp:100,svg:'schuh',  name:'10.000 Schritte', text:'Gestern 10.000 Schritte gegangen' },
 ];
-const AUFGABEN_MAX = AUFGABEN.reduce((n,a)=>n+a.xp,0);   // 135 -- der Deckel steht in den Daten
+const AUFGABEN_MAX = AUFGABEN.reduce((n,a)=>n+a.xp,0);   // 125 -- der Deckel steht in den Daten
 
 function heuteKey(){ const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
 /* ⚠️ Der Tageswechsel wird beim LESEN geprueft, nicht per Timer. Ein Timer um Mitternacht
@@ -2829,6 +2894,8 @@ function applyTheme(){
   const eff = key==='system' ? resolveSystem() : key;
   const th=THEMES[eff]||THEMES.dark, root=document.documentElement;
   Object.entries(th.vars).forEach(([k,v])=>root.style.setProperty(k,v));
+  // Glas-Look (v0.129): helles Design braucht dunklen Rand statt hellem Licht.
+  root.toggleAttribute('data-hell', eff==='light');
   document.querySelector('meta[name=theme-color]').setAttribute('content', th.vars['--bg']);
   // ⚠️ Abbild fuer den Ladebildschirm des NAECHSTEN Starts. Das Kopf-Skript ganz oben laeuft,
   // bevor es THEMES oder RANKS gibt — es kann sich die Palette nicht selbst herleiten, nur
@@ -2874,7 +2941,7 @@ function splashWeg(){
    🔴 Ohne diese Zeile faende `setNav()` fuer diese sieben Ansichten keinen Knopf mehr
    und die Leiste stuende komplett unmarkiert da: man waere irgendwo in der App, und unten
    leuchtete nichts. Kein Absturz, nur Orientierungslosigkeit -- und nichts wuerde rot. */
-function setNav(){ const map=(view==='erfolge')?'erfolge':(view==='profil'||view==='rang'||view==='freunde'||view==='history'||view==='session'||view==='exdetail'||view==='settings'||view==='xpliste'||view==='admin'||view==='privacy'||view==='meldung')?'profil':(view==='body'||view==='food')?'body':(view==='training'||view==='progs'||view==='plans'||view==='plan'||view==='workout')?'training':'home';
+function setNav(){ const map=(view==='erfolge')?'erfolge':(view==='profil'||view==='rang'||view==='koerper'||view==='history'||view==='session'||view==='exdetail'||view==='settings'||view==='xpliste'||view==='admin'||view==='privacy'||view==='meldung')?'profil':(view==='training'||view==='progs'||view==='plans'||view==='plan'||view==='workout')?'training':'home';
   document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on', b.dataset.nav===map));
   navBlaseSetzen();
   navPunktZeichnen(); }
@@ -2928,25 +2995,9 @@ function navPunktZeichnen(){
   navZahl(document.querySelector('#nav button[data-nav="erfolge"]'), erfolgeNeu().length, true);
 }
 function render(){
-  /* 🔴 Gefunden am 09.09.2026 (Datenschutz-Waechter): hier war Schluss, wenn keine
-     Sitzung da ist -- und damit war die Datenschutzerklaerung NUR fuer Angemeldete
-     erreichbar. Wer ein Konto anlegt, gibt E-Mail, Username und Passwort ab, BEVOR
-     er lesen kann, was damit passiert. Art. 13 Abs. 1 DSGVO verlangt die Information
-     aber "zum Zeitpunkt der Erhebung".
-     ⚠️ Die Ausnahme steht bewusst VOR `renderAuthGate()` und nicht darin: die
-     Erklaerung ist eine eigene Ansicht, keine Verzierung der Anmeldemaske. */
-  if(!session && view==='privacy'){
-    /* ⚠️ `gate` BLEIBT gesetzt (Fund-Sucher, Nachlauf 10.09.2026). Die erste
-       Fassung nahm die Klasse weg -- damit erschienen fuer den Ausgeloggten die
-       vier Reiter und auf dem PC die volle Seitenleiste, mit "Trainieren"
-       statisch auf aktiv. Kaputt war nichts (jeder Reiter fuehrt zurueck zur
-       Anmeldung), aber es sah aus, als waere man drin.
-       Die drei `body.gate`-Regeln (Zeilen 651, 652, 725) sind genau das, was die
-       Leseansicht braucht: Leiste aus, kein linker Rand auf dem PC. */
-    document.body.classList.add('gate');
-    document.body.classList.remove('setup');
-    renderPrivacy(); return;
-  }
+  /* 🗑️ v0.129 (30.11.2026): Hier stand die Ausnahme fuer die Datenschutzerklaerung vor der
+     Anmeldung. Die Erklaerung ist raus, Karls Ansage: „ne fick den datenschutz das kann auch
+     erstmal völlig raus die app ist für privaten gebrauch". */
   if(!session){ document.body.classList.add('gate'); document.body.classList.remove('setup'); renderAuthGate(); return; }
   document.body.classList.remove('gate');
   document.body.classList.toggle('setup', view==='onboard');   // Assistent: untere Leiste ausblenden
@@ -2962,7 +3013,7 @@ function render(){
   /* Ein zurueckgehaltener Fassungs-Hinweis wird hier faellig: er erscheint nicht mitten
      im Training, sondern beim naechsten Bild danach. */
   if(window.neueFassungPruefen) window.neueFassungPruefen();
-  ({home:renderHome, progs:renderProgs, plans:renderPlans, onboard:renderOnboard, plan:renderPlan, workout:renderWorkout, history:renderHistory, session:renderSession, exdetail:renderExDetail, training:renderTraining, rang:renderRang, profil:renderProfil, freunde:renderFreunde, body:renderBody, food:renderFood, privacy:renderPrivacy, settings:renderSettings, xpliste:renderXPListe, admin:renderAdmin, meldung:renderMeldung, erfolge:renderErfolge, comeback:renderComeback}[view]||renderHome)();
+  ({home:renderHome, progs:renderProgs, plans:renderPlans, onboard:renderOnboard, plan:renderPlan, workout:renderWorkout, history:renderHistory, session:renderSession, exdetail:renderExDetail, training:renderTraining, rang:renderRang, profil:renderProfil, koerper:renderKoerper, settings:renderSettings, xpliste:renderXPListe, admin:renderAdmin, meldung:renderMeldung, erfolge:renderErfolge, comeback:renderComeback}[view]||renderHome)();
   syncSessionClock();
   /* Den Kurzcode fuers Teilen im Hintergrund bauen, solange noch niemand geklickt hat.
      Genau hier, weil auf diesen zwei Seiten der Teilen-Knopf steht -- und weil ein Umbau am
@@ -2972,11 +3023,10 @@ function render(){
   /* ⚠️ NACH dem Zeichnen, nicht davor: bestenlisteAuffrischen() ruft am Ende selbst render(),
      und ein render() im render() waere eine Schleife. So steht erst die Seite (mit
      „Wird geladen …"), dann kommen die Zahlen nach. */
-  if(view==='erfolge') bestenlisteAuffrischen();
-  /* \u26a0\ufe0f Auch aus dem PROFIL heraus, nicht nur auf der Freunde-Seite: die rote Zahl am
-     Eintrag "Freunde" steht dort, und ohne Abruf stuende sie nie auf dem neuesten Stand.
-     Wer nie auf die Freunde-Seite geht, erfuehre sonst nie von einer Anfrage. */
-  if(view==='freunde' || view==='profil') freundeAuffrischen();
+  /* \ud83d\uddd1\ufe0f 30.11.2026 (v0.129): Bestenliste und Freunde sind raus (Karls Ansage: \u201epaar sachen
+     rauscutten damit die app cleaner wirkt"). Hier wurden beide beim Zeichnen von Erfolge
+     bzw. Profil aus dem Netz nachgeladen. Die Funktionen bleiben im Code liegen, haben aber
+     keinen Aufrufer mehr -- die gespeicherten Daten werden dadurch nicht angefasst. */
   // Geteilter Plan aus dem Link: erst anbieten, wenn jemand angemeldet ist und nicht gerade
   // im Assistenten steckt — sonst laege das Fenster ueber der Pflicht-Einrichtung.
   if(planImport && !importGezeigt && view!=='onboard'){ importGezeigt=true;
@@ -3067,11 +3117,6 @@ function renderAuthGate(err){
       ${err?`<div class="tiny" style="color:var(--danger);margin:2px 2px 10px">${esc(err)}</div>`:''}
       <button class="btn primary" data-act="${login?'doLogin':'doRegister'}">${login?'Anmelden':'Konto erstellen'}</button>
       <button class="link" data-act="authSwitch" style="width:100%;text-align:center;margin-top:12px">${login?'Noch kein Konto? Registrieren':'Schon ein Konto? Anmelden'}</button>
-      ${login?'':`<div class="tiny muted" style="margin:14px 2px 0;line-height:1.55">
-        Mit dem Erstellen eines Kontos werden deine E-Mail-Adresse und dein Username
-        gespeichert. Was die App sonst noch speichert und wohin etwas geht, steht in der
-        <button class="link" data-act="zeigDatenschutz" style="display:inline;padding:0;text-decoration:underline">Datenschutzerklärung</button>
-        &mdash; die kannst du lesen, <b style="color:var(--txt)">bevor</b> du dich anmeldest.</div>`}
       ${login?`<button class="link" data-act="authForgot" style="width:100%;text-align:center;margin-top:8px">Passwort vergessen?</button>`:''}
     </div>`;
   const f=document.getElementById(login?'au_id':'au_user'); if(f) f.focus(); }
@@ -3187,9 +3232,8 @@ const TOUR = [
   { ziel:null,       text:() => 'Hi, ich bin <b>Brock</b>! In einer halben Minute weißt du, wo hier was ist.' },
   { ziel:'home',     text:n => `<b>${n}</b> — dein Tag auf einen Blick: wie weit du im Rang bist und was heute noch offen ist.` },
   { ziel:'training', text:n => `<b>${n}</b> — hier startest du deine Einheit und findest alle Trainingspläne.` },
-  { ziel:'body',     text:n => `<b>${n}</b> — Mahlzeiten, Gewicht und Schritte. Die Kalorien rechne ich mit.` },
-  { ziel:'erfolge',  text:n => `<b>${n}</b> — für jedes Training und jeden Tag gibt’s XP. Hier siehst du, was du geschafft hast, und die Bestenliste.` },
-  { ziel:'profil',   text:n => `<b>${n}</b> — dein Rang, deine Freunde und die Einstellungen.` },
+  { ziel:'erfolge',  text:n => `<b>${n}</b> — für jedes Training und jeden Tag gibt’s XP. Hier siehst du, was du geschafft hast.` },
+  { ziel:'profil',   text:n => `<b>${n}</b> — dein Rang, Gewicht und Schritte und die Einstellungen.` },
   { ziel:null,       text:() => 'Das war’s. Jetzt bist du dran — ich schau zu.' }
 ];
 let tourSchritt = -1, tourVorschau = false;
@@ -3568,7 +3612,6 @@ function renderHome(){
      Text abgelesen. Eine leere Spalte auf dem PC saehe nach einem Fehler aus, und "alles
      erledigt" ist eine Nachricht, keine Luecke. */
   const offen = (erinnerungAn('wiegen') && !gewogenHeute() ? 1 : 0)
-              + (erinnerungAn('essen') && mealsToday().length === 0 ? 1 : 0)
               + (erinnerungAn('schritte') && !schritteGesternEingetragen() ? 1 : 0);
   /* Erinnerungen (Karls Ansagen vom 28. und 29.08.2026).
      ⚠️ Jede steht NUR da, solange die Sache heute offen ist -- eine Erinnerung, die nach dem
@@ -3590,15 +3633,8 @@ function renderHome(){
         <button class="${hauptKlasse()}" style="width:auto;padding:12px 18px" data-act="addweight">Eintragen</button>
       </div></div>`;
   }
-  /* Essen (29.08.2026, Karls Ansage). 🔴 Kein Eingabefeld wie beim Wiegen: eine Mahlzeit
-     braucht Name, Kalorien und Eiweiss -- das ist eine Seite, kein Feld. Der Knopf geht
-     denselben Weg wie der auf der Kalorien-Seite. */
-  if(erinnerungAn('essen') && mealsToday().length===0){
-    h+=`<div class="card" style="margin-top:10px">
-      <div class="row between"><b>Essen eintragen</b><span class="pill">täglich</span></div>
-      <div class="tiny muted" style="margin-top:4px">Heute steht noch nichts drin.</div>
-      <button class="${hauptKlasse()}" style="margin-top:10px" data-nav="body">Zu den Mahlzeiten</button></div>`;
-  }
+  /* 🗑️ Die Erinnerung „Essen eintragen" ist am 30.11.2026 (v0.129) mit dem Essen-Reiter raus
+     (Karls Wahl: „Essen weg, Wiegen + Schritte bleiben"). */
 
   /* ---------- Schritte von gestern (10.09.2026, Karls Ansage) ----------
      „es soll ein Widget auf der Startseite geben um die vom Vortag einzutragen".
@@ -3638,10 +3674,7 @@ function renderHome(){
                  placeholder="z. B. 8432"></div>
         <button class="btn" style="width:auto;padding:12px 18px" data-act="schritt:gestern">Eintragen</button>
       </div>
-      <div class="tiny muted" style="margin-top:6px">Nur zum Mitschreiben —
-        Schritte gehen in kein Kalorien-Tagesziel ein. Ab 10.000 Schritten gibt es 100 XP.
-        Was du einträgst, wird gespeichert und mit deinem Konto abgeglichen;
-        trägst du nichts ein, wird nichts gespeichert.</div></div>`;
+      <div class="tiny muted" style="margin-top:6px">Ab 10.000 Schritten gibt es 100 XP.</div></div>`;
   }
 
   if(!offen){
@@ -5326,8 +5359,21 @@ function renderBody(){
     </div>`;
   });
   h+=`</div>`;
+  h+=koerperHTML();
+  app.innerHTML=h;
+}
 
-  // ---------- Gewicht (war frueher der ganze Tab) ----------
+/* ---------- Gewicht & Schritte als eigener Baustein (30.11.2026, v0.129) ----------
+   Karls Ansage: der Essen-Reiter fliegt raus, die Erinnerungen "Heute wiegen" und
+   "Schritte gestern" bleiben. Ihr fester Platz zum Korrigieren war bis hier die
+   Kalorien-Seite -- ohne Reiter waere ein Zahlendreher wieder unumkehrbar gewesen.
+   ➡️ Deshalb steht der Teil jetzt fuer sich und wird von der neuen Profil-Seite
+   "Gewicht & Schritte" (`renderKoerper`) benutzt. renderBody ruft ihn weiter auf, falls
+   der Essen-Reiter je zurueckkommt.
+   ⚠️ Vorher stand bei NULL Gewichtseintraegen ein `return` mitten in der Seite -- damit
+   fehlte auch die Schritte-Karte. Hier ist es ein `else`. */
+function koerperHTML(){
+  let h='';
   const w=weightList(), cur=lastWeight();
   h+=`<div class="row between" style="margin:22px 4px 6px"><h2>Gewicht</h2>
       ${cur?`<span class="pill">zuletzt ${fmtDate(cur.date)}</span>`:''}</div>
@@ -5341,9 +5387,8 @@ function renderBody(){
       <div class="tiny muted" style="margin-top:8px">Am besten immer morgens vor dem Essen wiegen.</div>
     </div>`;
 
-  if(w.length===0){ h+=`<div class="empty">Noch nichts eingetragen.<br>Trag dein Gewicht ein, dann entsteht hier deine Kurve.</div>`;
-    app.innerHTML=h; return; }
-
+  if(w.length===0){ h+=`<div class="empty">Noch nichts eingetragen.<br>Trag dein Gewicht ein, dann entsteht hier deine Kurve.</div>`; }
+  else {
   const first=w[0], diff=cur.kg-first.kg;
   h+=`<div class="grid3" style="margin-top:14px">
       <div class="stat"><b>${fmtKg(first.kg)}</b><span>Start</span></div>
@@ -5380,6 +5425,7 @@ function renderBody(){
   } else {
     h+=`<div class="empty" style="margin-top:4px">Ab dem zweiten Eintrag siehst du hier eine Kurve.</div>`;
   }
+  }   // Ende "es gibt Gewichtseintraege"
   /* ➡️ 10.09.2026 stand hier ein Satz ueber das Loeschen („Einzelne Eintragungen lassen
      sich nicht mehr loeschen ..."). **12.09.2026, Karls Ansage: raus.**
      *„Gewicht Eintragungen sollen nur einmal am Tag zaehlen immer das letzte eingetragene
@@ -5415,7 +5461,7 @@ function renderBody(){
                  placeholder="${schGestern===null?'z. B. 8432':schGestern}"></div>
         <button class="btn" style="width:auto;padding:12px 18px" data-act="schritt:gestern">${schGestern===null?'Eintragen':'Ändern'}</button>
       </div>
-      ${schGestern===null ? `<div class="tiny muted" style="margin-top:6px">Schritte gehen in kein Kalorien-Tagesziel ein. Ab 10.000 Schritten gibt es 100 XP.</div>` : ''}</div>`;
+      ${schGestern===null ? `<div class="tiny muted" style="margin-top:6px">Ab 10.000 Schritten gibt es 100 XP.</div>` : ''}</div>`;
 
   /* ---------- Schritte-Kurve (12.09.2026) ----------
      Karls Ansage: *„Ich will eine Kurve fuer die Schritte so wie bei Gewicht."*
@@ -5450,7 +5496,13 @@ function renderBody(){
   /* ⚠️ Bei NULL Eintraegen steht hier bewusst nichts: die Karte darueber sagt schon
      „noch nichts" und bietet das Feld an. Ein zweiter leerer Kasten daneben waere
      dieselbe Auskunft ein zweites Mal. */
-  app.innerHTML=h;
+  return h;
+}
+
+/* Die Profil-Unterseite "Gewicht & Schritte" (30.11.2026, v0.129). */
+function renderKoerper(){
+  app.innerHTML = `${zurueckPfeil('data-nav="profil"', 'Profil')}
+    <div class="row between" style="margin:2px 4px 0"><h2>Gewicht &amp; Schritte</h2></div>` + koerperHTML();
 }
 
 /* ---------- Die Gewichts-Eintraege sind raus (10.09.2026) ----------
@@ -6616,83 +6668,8 @@ function renderErfolge(){
     });
     h += `</div>`;
   });
-  /* ---- Bestenliste (29.08.2026, Karls Wunsch) ----
-     ➡️ Steht seit dem 03.09.2026 GANZ UNTEN (Karls Ansage: „move the Leaderboard to the
-     very bottom of the Achievements section"). Vorher sass sie zwischen den Tagesaufgaben
-     und dem Katalog.
-     💡 Was der Umzug nebenbei repariert: die Liste laedt aus dem Netz und war damit der
-     einzige Block auf dieser Seite, der spaeter nachwaechst -- mittendrin hat er beim
-     Eintreffen alles darunter nach unten geschoben, waehrend man las. Ganz unten
-     verschiebt er nichts mehr. */
-  h += `<div class="row between" style="margin:22px 4px 6px"><h2>Bestenliste</h2>
-      <span class="tiny muted">nach XP</span></div>`;
-  /* ➡️ 13.09.2026: Wer sich ausgetragen hat, soll nicht raetseln, warum er fehlt. */
-  if(session && !bestenlisteAn()){
-    h += `<div class="tiny muted" style="margin:0 4px 8px">Du stehst nicht drin —
-        eingeschaltet wird das unter <span data-nav="settings" style="color:var(--txt);cursor:pointer">Einstellungen</span>.</div>`;
-  }
-  /* \U0001f534 Der Fehlschlag beim Hochschreiben, sichtbar gemacht (11.09.2026).
-     \u26a0\ufe0f gilt seit dem 11.09.2026 abends fuer ALLE -- der Riegel `!devAdmin` ist mit
-     der Admin-Ausnahme gefallen. Ein Admin schreibt seine Zeile wieder wie jeder
-     andere, also soll er auch erfahren, wenn es schiefgeht.
-     \u26a0\ufe0f Der letzte Satz ist der wichtigste. Ohne ihn liest sich eine rote Karte an
-     dieser Stelle wie "deine Daten sind weg" -- und das waere schlicht falsch: die
-     Bestenliste ist eine Kopie, die Einheiten liegen woanders. */
-  if(bestenlisteSchiebFehler){
-    const f = bestenlisteSchiebFehler;
-    h += `<div class="card" style="border-color:var(--danger)">
-        <div class="tiny" style="line-height:1.7;color:var(--danger)">
-          Dein Eintrag konnte nicht in die Bestenliste geschrieben werden.</div>
-        <div class="tiny muted" style="line-height:1.7;margin-top:5px">
-          ${f.status ? `Der Server hat mit <b style="color:var(--txt)">${esc(String(f.status))}</b> geantwortet`
-                     : 'Grund'}${f.meldung ? ` \u2014 \u201e${esc(f.meldung)}\u201c` : ''}.<br>
-          <b style="color:var(--txt)">Deine Trainingsdaten sind davon nicht betroffen</b> \u2014
-          die Bestenliste ist nur eine Kopie von Name und XP-Stand.</div></div>`;
-  }
-  if(bestenliste === false){
-    h += `<div class="card"><div class="tiny muted" style="line-height:1.7">
-        Die Bestenliste ist noch nicht eingerichtet.<br>
-        Dafür muss <b style="color:var(--txt)">supabase-bestenliste.sql</b> einmal im
-        Supabase-Dashboard ausgeführt werden.</div></div>`;
-  } else if(bestenliste === null){
-    /* Platzhalter in der Form der echten Liste statt eines Satzes (06.09.2026). Vorher stand
-       hier "Wird geladen …" -- eine Zeile, wo gleich zehn kommen, und die Karte sprang beim
-       Eintreffen in der Hoehe. ⚠️ Fuenf Zeilen, nicht zehn: es sollen nicht mehr Plaetze
-       versprochen werden, als am Ende dastehen koennen. */
-    h += `<div class="card" aria-busy="true" aria-label="Bestenliste wird geladen">`
-       + Array.from({length:5}).map(() => `<div class="skel-zeile">
-             <div class="skel" style="width:22px;height:22px;border-radius:999px"></div>
-             <div class="skel" style="height:12px;flex:1;max-width:140px"></div>
-             <div class="skel" style="height:12px;width:46px;margin-left:auto"></div>
-           </div>`).join('')
-       + `</div>`;
-  } else if(!bestenliste.length){
-    h += `<div class="card"><div class="tiny muted">Noch niemand drin.</div></div>`;
-  } else {
-    h += `<div class="card">`;
-    bestenliste.forEach((z,i) => {
-      const ich = session && session.user && z.user_id === session.user.id;
-      // Die ersten drei bekommen eine Farbe, der Rest die Zahl. ⚠️ Bewusst keine Medaillen-
-      // Emojis: die sehen auf jedem Geraet anders aus (dieselbe Ueberlegung wie bei v36).
-      const farbe = i===0 ? 'var(--ok)' : i<3 ? 'var(--txt)' : 'var(--muted)';
-      h += `<div class="sess"${i?' style="border-top:1px solid var(--line)"':''}>
-        <span class="row" style="gap:10px;min-width:0;align-items:center">
-          <b style="color:${farbe};width:22px;flex:0 0 auto;text-align:right">${i+1}</b>
-          <span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap${
-            ich?';font-weight:700':''}">${esc(z.name)}${ich?' <span class="tiny muted">· du</span>':''}</span></span>
-        <b style="white-space:nowrap">${(+z.xp||0).toLocaleString('de-DE')}</b></div>`;
-    });
-    h += `</div>`;
-    /* 💡 Hier stand bis zum 29.08.2026 ein Satz darueber, dass die Zahlen von den Geraeten
-       kommen und nicht vom Server. Karls Ansage: kann geloescht werden.
-       ⚠️ An der SACHE aendert das nichts -- XP wird weiterhin auf dem Geraet gerechnet und
-       hochgeschrieben, und wer will, kann seinen Browser-Speicher aendern. Der Hinweis steht
-       weiter im Kopf von `supabase-bestenliste.sql`, damit er nicht ganz verlorengeht. */
-  }
-  /* Wie alt die gemerkte Liste ist -- nur, wenn sie aelter als einen Tag ist (14.09.2026).
-     Steht unter der Karte und damit ganz unten auf der Seite: verschiebt nichts beim Lesen. */
-  const bestenStand = bestenlisteStandText();
-  if(bestenStand) h += `<div class="tiny muted" data-bestenstand style="margin:6px 4px 0">${esc(bestenStand)}</div>`;
+  /* 🗑️ v0.129 (30.11.2026): Hier stand die Bestenliste (seit 29.08.2026). Sie ist mit den
+     Freunden raus, Karls Ansage: „paar sachen rauscutten damit die app cleaner wirkt". */
 
 
   app.innerHTML = h;
@@ -6825,8 +6802,8 @@ function renderSettings(){
      dann nicht als Überschrift, sondern normaler Text"*. Die Namen stehen jetzt schlicht
      da, die Erklaersaetze sind raus -- auch der Hinweis, dass das Eintragen der Schritte
      auf der Kalorien-Seite weitergeht. Das Verhalten dahinter ist unveraendert. */
+  /* 🗑️ v0.129: „Essen eintragen" ist mit dem Essen-Reiter raus. */
   [{id:'wiegen',  name:'Heute wiegen'},
-   {id:'essen',   name:'Essen eintragen'},
    {id:'schritte',name:'Schritte gestern'}].forEach((e,i)=>{
     const an=erinnerungAn(e.id);
     /* ⚠️ `role="switch"` und `aria-checked` sind nicht Zierrat: ein <button> ohne Text hat
@@ -6850,22 +6827,9 @@ function renderSettings(){
   /* ➡️ v0.099, Karls Ansage: „mach 2 schalter für freundesliste udn für die öffentliche".
      Der Satz unter der Karte ist damit kuerzer: die Folge "fehlt auch bei Freunden" gibt
      es nicht mehr, dafuer steht dort, was die zwei Schalter unterscheidet. */
-  const blAn = bestenlisteAn(), frAn = freundeZeigenAn();
-  h+=`<div class="card" data-block="bestenliste">
-      <label class="tiny muted" style="display:block;margin-bottom:10px">Bestenliste</label>
-      <div class="row between" style="align-items:center;gap:10px">
-        <span style="min-width:0">Öffentliche Bestenliste</span>
-        <button class="schalter${blAn?' an':''}" role="switch" aria-checked="${blAn}"
-                aria-label="Öffentliche Bestenliste"
-                data-act="bestenliste:${blAn?'aus':'an'}"><i></i></button></div>
-      <div class="row between" style="align-items:center;gap:10px;margin-top:14px">
-        <span style="min-width:0">Bei Freunden zeigen</span>
-        <button class="schalter${frAn?' an':''}" role="switch" aria-checked="${frAn}"
-                aria-label="Bei Freunden zeigen"
-                data-act="blfreunde:${frAn?'aus':'an'}"><i></i></button></div>
-      <div class="tiny muted" style="margin-top:8px">Name und XP-Stand. Öffentlich sehen es alle
-        Angemeldeten, sonst nur deine Freunde.</div>
-    </div>`;
+  /* 🗑️ v0.129 (30.11.2026): die Bestenlisten-Schalter sind mit Bestenliste und Freunden raus.
+     Ohne Liste gibt es nichts mehr, wogegen man widersprechen muesste -- die App schreibt
+     keine Zeile mehr hoch (siehe cloudPush). */
 
   /* 🔴 21.09.2026, Karls Ansage: „alles zusammenschmeißen bei den disigns also hell dunkel
      ist da ja schon drinne da ist jetzt einfach was doppelt gemoppelt."
@@ -6901,22 +6865,20 @@ function renderSettings(){
   // KI-Schluessel fuers Essens-Foto. Steht hier, damit man ihn tauschen oder loeschen kann,
   // ohne den Weg im Assistenten noch einmal durchlaufen zu muessen.
   // 🔴 21.09.2026: heisst ueberall „Essen per KI tracken" (Karls Ansage), auch hier.
-  h+=`<div class="card">
-      <label class="tiny muted" style="display:block;margin-bottom:6px">Essen per KI tracken</label>
+  /* 🗑️ v0.129: Essen per KI ist mit dem Essen-Reiter raus. Die Karte steht nur noch da,
+     solange ein alter Schluessel im Geraet liegt -- damit man ihn loswird. */
+  if(aiKey()) h+=`<div class="card">
+      <label class="tiny muted" style="display:block;margin-bottom:6px">Alter KI-Schlüssel</label>
       <div class="row between" style="margin-bottom:10px">
-        <b>${aiKey()?'Schlüssel hinterlegt':'Kein Schlüssel'}</b>
-        <span class="pill">${aiKey()?'…'+esc(aiKey().slice(-4)):'aus'}</span></div>
-      <div class="fab-row">
-        <button class="btn" data-act="setkey">${aiKey()?'Ändern':'Eintragen'}</button>
-        ${aiKey()?`<button class="btn danger" data-act="delkey">Entfernen</button>`:''}</div>
-      <div class="tiny muted" style="margin-top:6px">Nötig fürs Fotografieren. Schlüssel gibt es
-        kostenlos bei Google Gemini.
-        <br>Bei Fragen bitte ein Ticket öffnen.</div>
+        <b>Noch im Gerät gespeichert</b>
+        <span class="pill">…${esc(aiKey().slice(-4))}</span></div>
+      <button class="btn danger" data-act="delkey">Entfernen</button>
+      <div class="tiny muted" style="margin-top:6px">Wurde fürs Essens-Foto gebraucht, das es nicht mehr gibt.</div>
     </div>`;
-  h+=`<div class="card" data-nav="privacy" style="cursor:pointer">
-      <div class="row between"><div class="row" style="gap:10px">
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l7 3v6c0 4.4-3 8-7 9-4-1-7-4.6-7-9V6z"/><path d="M9.5 12l1.8 1.8 3.4-3.6"/></svg>
-        <div><b>Datenschutz</b><div class="tiny muted">Welche Daten gespeichert werden und warum</div></div></div><span class="muted">›</span></div></div>`;
+  /* 🗑️ v0.129: Hier stand der Weg zur Datenschutzerklaerung -- die ist raus. Der Knopf
+     „Meine Daten herunterladen" stand auf jener Seite und ist hierher umgezogen. */
+  h+=`<div class="card">
+      <button class="btn" data-act="export">${ic('runter')} Meine Daten herunterladen</button></div>`;
   const offen = postfachUngelesen(), wartend = meldungenLesen().length;
   /* ➡️ 10.09.2026, Karls Ansage: „Problem melden in rot." Rot sitzt am Warndreieck und
      am Wort, nicht am ganzen Kasten — ein durchgehend roter Block neben „Datenschutz"
@@ -7103,15 +7065,16 @@ function renderProfil(){
   /* \u2705 11.09.2026, Karls Ansage: "da soll man bitte auch ueber Profil machen koennen".
      \u26a0\ufe0f Die rote Zahl zeigt NUR Anfragen an mich. Was ich selbst abgeschickt habe,
      wartet nicht auf mich -- eine Zahl, die man nicht wegbekommt, ist keine Nachricht. */
-  const warten = freundeAnfragenAnMich().length;
-  h += `<div class="card" data-nav="freunde" style="cursor:pointer">
+  /* 🗑️ 30.11.2026 (v0.129), Karls Ansage: Freunde und Bestenliste fliegen raus. Hier stand
+     der Eintrag "Freunde" mit der roten Zahl fuer offene Anfragen. An seiner Stelle steht
+     "Gewicht & Schritte" -- der neue feste Platz zum Korrigieren, seit der Essen-Reiter
+     weg ist. */
+  h += `<div class="card" data-nav="koerper" style="cursor:pointer">
       <div class="row between">
         <div class="row" style="gap:10px;align-items:center">
-          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.4"/><path d="M2.5 20c0-3.4 3.1-5.3 6.5-5.3s6.5 1.9 6.5 5.3"/><path d="M17 5.2a3.4 3.4 0 0 1 0 5.6"/><path d="M19.2 15.1c1.5.8 2.3 2.2 2.3 4.9"/></svg>
-          <b>Freunde</b></div>
-        <div class="row" style="gap:8px;align-items:center">
-          ${warten ? `<span class="pill" style="background:var(--danger);color:#fff">${warten > 9 ? '9+' : warten}</span>` : ''}
-          <span class="muted">${freundeAnzahl() || ''} \u203a</span></div>
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M8 9.5a5.5 5.5 0 0 1 8 0l-2.2 2.6a2.4 2.4 0 0 0-3.6 0z"/></svg>
+          <b>Gewicht &amp; Schritte</b></div>
+        <span class="muted">›</span>
       </div></div>`;
   const offeneAntworten = postfachUngelesen();
   h += `<div class="card" data-nav="settings" style="cursor:pointer">
@@ -7126,290 +7089,9 @@ function renderProfil(){
   app.innerHTML = h;
 }
 
-// ---------- Datenschutz ----------
-function renderPrivacy(){
-  /* ⚠️ Ohne Sitzung fuehrt der Pfeil zurueck zur Anmeldung, nicht zu den
-     Einstellungen -- dorthin kaeme man ja gar nicht. */
-  let h=`${session ? zurueckPfeil('data-nav="settings"', 'Einstellungen')
-                   : zurueckPfeil('data-act="zurueckZurAnmeldung"', 'Anmeldung')}
-    <div class="card" style="line-height:1.7;font-size:13.5px">
-      <h2 style="margin:0 0 10px">Datenschutz</h2>
-
-      <b>Wer ist verantwortlich</b>
-      <p class="muted" style="margin:4px 0 14px">Diese App wird privat betrieben.
-        Verantwortlich ist <b style="color:var(--txt)">${esc(PRIVACY_OWNER)}</b>,
-        erreichbar unter <b style="color:var(--txt)">${esc(PRIVACY_CONTACT)}</b>.</p>
-
-      <b>Welche Daten gespeichert werden</b>
-      <p class="muted" style="margin:4px 0 4px">Nur das, was die App zum Funktionieren braucht:</p>
-      <ul class="muted" style="margin:0 0 14px;padding-left:18px">
-        <li>E-Mail-Adresse und Username (für die Anmeldung)</li>
-        <li>Passwort — nur verschlüsselt, niemand kann es lesen</li>
-        <li>deine Trainings, geloggten Einheiten, Sätze und Gewichte</li>
-        <li>dein Körpergewicht, wenn du es einträgst</li>
-        <li>was du gegessen hast, wenn du es einträgst (Name, Menge, Nährwerte)</li>
-        <li>deine <b style="color:var(--txt)">Schritte</b>, wenn du sie selbst einträgst — auf der Startseite
-          und auf der Kalorien-Seite unter „Schritte gestern". <b style="color:var(--txt)">Die App liest deine Gesundheitsdaten nicht aus dem
-          Gerät</b>; die Zahl kommt nur von dir. Sie geht in kein Kalorien-Tagesziel ein;
-          ab 10.000 Schritten an einem Tag gibt sie 100 XP</li>
-        <li>XP, Level und deine Einstellungen</li>
-        <li>wenn du <b style="color:var(--txt)">Freunde</b> benutzt: ein
-          <b style="color:var(--txt)">Freundes-Code</b> für dein Konto, offene
-          <b style="color:var(--txt)">Anfragen mit dem Namen des Absenders</b> und die Liste,
-          <b style="color:var(--txt)">mit wem du befreundet bist</b>. Der Code entsteht erst,
-          wenn du die Freunde-Seite zum ersten Mal öffnest</li>
-        <li>eine <b style="color:var(--txt)">Geräte-Kennung für Benachrichtigungen</b>, wenn du Push
-          erlaubst — damit eine Antwort auf deine Meldung ankommt. Ohne Push wird nichts gespeichert.
-          Diese Kennung ist eine <b style="color:var(--txt)">Adresse beim Mitteilungsdienst deines
-          Browsers</b> (bei einem iPhone <b style="color:var(--txt)">Apple</b>, bei Chrome
-          <b style="color:var(--txt)">Google</b> — beide USA). Ohne sie kann keine Mitteilung
-          zugestellt werden. Schaltest du Push aus, wird sie gelöscht.</li>
-        <li>deine <b style="color:var(--txt)">Problemmeldungen</b> samt Antwort, wenn du welche schickst
-          (siehe unten)</li>
-        <li><b style="color:var(--txt)">wann</b> du einen Trainingsplan als PDF eingelesen hast — 2 Tage lang,
-          als Bremse gegen zu viele Importe (siehe unten). Das PDF selbst wird nicht gespeichert</li>
-      </ul>
-
-      <b>Warum wir das dürfen</b>
-      <p class="muted" style="margin:4px 0 14px">Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO:
-        ohne Konto und ohne deine Trainingsdaten kann die App das nicht tun, wofür du sie benutzt.
-        Freiwillige Angaben — dein <b style="color:var(--txt)">Körpergewicht</b>, deine
-        <b style="color:var(--txt)">Schritte</b> und die <b style="color:var(--txt)">Benachrichtigungen</b> —
-        beruhen auf deiner Einwilligung (lit. a). Die <b style="color:var(--txt)">Bestenliste</b>
-        stützt sich auf ein berechtigtes Interesse (lit. f) — Näheres und wie du widersprichst,
-        steht weiter unten.</p>
-      <p class="muted" style="margin:0 0 14px"><b style="color:var(--txt)">Gewicht, Schritte und
-        Mahlzeiten sagen etwas über deine Gesundheit aus.</b> Für solche Angaben gilt zusätzlich
-        <b style="color:var(--txt)">Art. 9 Abs. 2 lit. a DSGVO</b>: gespeichert wird nur, was du selbst einträgst.
-        Trägst du nichts ein, wird nichts gespeichert.</p>
-      <p class="muted" style="margin:0 0 14px"><b style="color:var(--txt)">So nimmst du die Einwilligung zurück:</b><br>
-        • <b style="color:var(--txt)">Mahlzeiten</b> — jede Zeile hat ein ${ic('x')}, damit ist sie weg.<br>
-        • <b style="color:var(--txt)">Benachrichtigungen</b> — unter „Problem melden" ausschalten; die Geräte-Kennung
-        wird dabei gelöscht.<br>
-        • <b style="color:var(--txt)">Gewicht und Schritte</b> — ${ic('warn')} <b style="color:var(--txt)">einzelne Einträge kannst du zurzeit nicht
-        selbst löschen.</b> Der Wert von heute wird überschrieben, wenn du dich heute noch einmal
-        wiegst bzw. die Zahl neu einträgst. Ältere Einträge nehmen wir auf Zuruf heraus — schreib
-        an die Adresse oben. Oder du löschst dein Konto, dann ist alles weg.</p>
-
-      <b>Wo die Daten liegen</b>
-      <p class="muted" style="margin:4px 0 14px">Auf deinem Gerät und zusätzlich bei
-        <b style="color:var(--txt)">Supabase</b>, damit du sie auf mehreren Geräten hast.
-        Supabase arbeitet dabei nur im Auftrag und nach Weisung (Auftragsverarbeitung, Art. 28 DSGVO).
-        Die Server dieses Projekts stehen in der <b style="color:var(--txt)">EU</b> —
-        <b style="color:var(--txt)">deine gespeicherten Daten verlassen die EU nicht.</b>
-        <b style="color:var(--txt)">Vier Ausnahmen gibt es.</b> Drei davon löst du selbst aus:
-        ein <b style="color:var(--txt)">Essens-Foto</b>, das du zum Schätzen abschickst, ein
-        <b style="color:var(--txt)">Trainingsplan als PDF</b>, den du einlesen lässt, und eine
-        <b style="color:var(--txt)">Problemmeldung</b>, die dem Betreiber über Discord zugestellt wird.
-        Die vierte ist die <b style="color:var(--txt)">Geräte-Kennung für Benachrichtigungen</b>: sie
-        liegt beim Mitteilungsdienst deines Browsers (Apple bzw. Google) — die entsteht, sobald du Push
-        erlaubst, und wird benutzt, wenn eine Antwort für dich da ist.
-        Alle vier gehen in die USA; Näheres steht weiter unten.
-        Die App braucht ein Konto; einen Weg, sie ganz ohne Anmeldung zu benutzen, gibt es nicht.</p>
-
-      <b>Wer die App ausliefert</b>
-      <p class="muted" style="margin:4px 0 14px">Die App selbst — die Seite, ihre Bilder und
-        Programmteile — kommt von <b style="color:var(--txt)">GitHub Pages</b> (GitHub, Inc.,
-        eine Tochter von Microsoft, <b style="color:var(--txt)">USA</b>). Das passiert
-        <b style="color:var(--txt)">bei jedem Öffnen, schon vor der Anmeldung</b>: dein Browser
-        holt die Dateien dort ab, und GitHub sieht dabei <b style="color:var(--txt)">deine
-        IP-Adresse</b>, die Kennung deines Browsers und welche Datei abgerufen wird.
-        <b style="color:var(--txt)">Deine Trainings, Gewichte und Mahlzeiten gehen nicht dorthin.</b>
-        Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO: ohne jemanden, der die Seite ausliefert,
-        lässt sich die App nicht öffnen.</p>
-
-      <b>Wenn du dich registrierst</b>
-      <p class="muted" style="margin:4px 0 14px">Vor dem Anlegen des Kontos fragt die App bei
-        Supabase, ob dein <b style="color:var(--txt)">Benutzername noch frei</b> ist. Damit niemand
-        mit einem Programm massenhaft Namen durchprobieren kann, ist diese Frage gebremst:
-        <b style="color:var(--txt)">höchstens 10 pro Minute je Verbindung</b>. Um Verbindungen
-        auseinanderzuhalten, merkt sich die Datenbank einen <b style="color:var(--txt)">aus deiner
-        IP-Adresse berechneten Prüfwert</b> (mit einem geheimen Zusatz, aus dem sich die Adresse
-        nicht zurückrechnen lässt) und wie oft gefragt wurde —
-        <b style="color:var(--txt)">die IP-Adresse selbst wird nicht gespeichert</b>, und der
-        Eintrag wird <b style="color:var(--txt)">nach 10 Minuten gelöscht</b>.
-        Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO: der Schutz der Konten vor automatisiertem
-        Ausforschen.</p>
-
-      <b>Wenn du Essen einträgst</b>
-      <p class="muted" style="margin:4px 0 8px">Drei der Wege reden mit einem fremden Dienst.
-        Alle drei benutzt die App <b style="color:var(--txt)">nur, wenn du suchst oder einen Knopf
-        drückst</b> — von allein geht nichts hinaus:</p>
-      <ul class="muted" style="margin:0 0 14px;padding-left:18px">
-        <li><b style="color:var(--txt)">Suchen</b> — <b style="color:var(--txt)">was du ins Suchfeld
-          tippst</b>, geht an <b style="color:var(--txt)">Open Food Facts</b>
-          (gemeinnützig, Frankreich), um passende Lebensmittel zu finden. Antwortet der Suchdienst
-          (search.openfoodfacts.org) nicht, geht dieselbe Anfrage <b style="color:var(--txt)">ersatzweise
-          an world.openfoodfacts.org</b> — derselbe Anbieter, anderer Rechner.
-          Übertragen wird der Suchbegriff, kein Name und kein Konto.
-          <b style="color:var(--txt)">Deine IP-Adresse sieht der Dienst dabei</b> — wie bei jedem
-          Aufruf einer fremden Seite.
-          <b style="color:var(--txt)">Tipp nichts ein, was du nicht weitergeben willst.</b>
-          Unter <b style="color:var(--txt)">Favoriten</b> sucht das Feld nur in deinen Favoriten
-          — die stehen auf deinem Gerät, dabei geht nichts hinaus.</li>
-        <li><b style="color:var(--txt)">Barcode</b> — die eingescannte Nummer geht an
-          <b style="color:var(--txt)">Open Food Facts</b> (world.openfoodfacts.org, gemeinnützig,
-          Frankreich), um die Nährwerte zu holen. <b style="color:var(--txt)">Beim Scannen</b> wird nur
-          die Nummer übertragen, nichts über dich — beim Suchen dagegen dein Suchbegriff, siehe oben.</li>
-        <li><b style="color:var(--txt)">Foto</b> — das Bild geht an <b style="color:var(--txt)">Google</b>
-          (Google LLC, USA), damit die Nährwerte geschätzt werden. Damit verlassen diese Bilder die EU.
-          <b style="color:var(--txt)">Deine IP-Adresse sieht Google dabei</b> — wie bei jedem Aufruf
-          einer fremden Seite.
-          Der dafür nötige Schlüssel bleibt auf deinem Gerät und wird nicht mitsynchronisiert.
-          <b style="color:var(--txt)">Nimm keine Bilder auf, auf denen Personen zu erkennen sind.</b></li>
-      </ul>
-
-      <b>Wenn du einen Trainingsplan als PDF einliest</b>
-      <p class="muted" style="margin:4px 0 14px">Unter „Alle Trainingspläne" › „Aus PDF" kannst du einen
-        Plan aus einer PDF-Datei übernehmen. Dafür geht <b style="color:var(--txt)">die ganze Datei</b> über
-        unsere Supabase-Funktion an <b style="color:var(--txt)">Anthropic</b> (Anthropic PBC,
-        <b style="color:var(--txt)">USA</b>), dessen KI Claude den Plan ausliest —
-        <b style="color:var(--txt)">damit verlässt das PDF die EU</b>. Mit geht die Liste der Übungsnamen,
-        die deine App kennt, damit Claude sie richtig zuordnet. Dein Name, deine E-Mail-Adresse und deine
-        Trainings gehen nicht mit. Anthropic verarbeitet das PDF nur in unserem Auftrag
-        (Auftragsverarbeitung, Art. 28 DSGVO), benutzt es nach seinen Geschäftsbedingungen
-        <b style="color:var(--txt)">nicht zum Trainieren seiner KI</b> und löscht es nach eigenen Angaben
-        <b style="color:var(--txt)">innerhalb von 30 Tagen</b>.
-        Bei uns wird das PDF <b style="color:var(--txt)">nicht gespeichert</b> — nur der fertige Plan landet
-        in deinen Trainings, und nur, wenn du ihn übernimmst.
-        Damit niemand die Kosten in die Höhe treibt, sind es <b style="color:var(--txt)">höchstens 3 PDFs
-        pro Tag</b>. Dafür merkt sich die Datenbank, <b style="color:var(--txt)">wann</b> du eins eingelesen
-        hast, und löscht diesen Eintrag <b style="color:var(--txt)">nach 2 Tagen</b>.
-        Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO: du löst den Import selbst aus, und ohne die KI
-        lässt er sich nicht machen.
-        <b style="color:var(--txt)">Steht in deinem PDF etwas, das nicht hinaus soll</b> — dein Name,
-        Angaben zu Verletzungen oder Krankheiten —, schwärze es vorher.</p>
-
-      <b>Wenn du ein Problem meldest</b>
-      <p class="muted" style="margin:4px 0 8px">Mit deinem Text gehen automatisch mit:
-        <b style="color:var(--txt)">dein Username</b> (hat dein Konto keinen, stattdessen die
-        ersten acht Zeichen deiner Konto-Kennung — nie deine E-Mail-Adresse), die <b style="color:var(--txt)">Fassung der App</b>,
-        die <b style="color:var(--txt)">Kennung deines Browsers</b> (enthält Gerät und Betriebssystem),
-        die <b style="color:var(--txt)">Bildschirmgröße</b>, ob du gerade
-        <b style="color:var(--txt)">online oder offline</b> bist, die
-        <b style="color:var(--txt)">Anzahl deiner Einheiten</b> und der
-        <b style="color:var(--txt)">Zeitpunkt des letzten Abgleichs</b>. Ohne diese Angaben steht in
-        einer Meldung „geht nicht" und niemand kann etwas damit anfangen.</p>
-      <p class="muted" style="margin:0 0 14px">Die Meldung wird beim Betreiber gespeichert und ihm
-        zusätzlich als Nachricht über <b style="color:var(--txt)">Discord</b> (Discord Inc.,
-        <b style="color:var(--txt)">USA</b>) zugestellt — <b style="color:var(--txt)">damit verlässt sie
-        die EU</b>. Seine Antwort kommt auf demselben Weg zurück in dein Postfach in der App.
-        <b style="color:var(--txt)">Ohne Meldung geht dabei nichts nach außen</b> — das passiert nur,
-        wenn du den Knopf drückst.</p>
-
-      <b>Worauf sich die Übermittlung in die USA stützt</b>
-      <p class="muted" style="margin:4px 0 8px">Fünf der Empfänger oben sitzen in den USA.
-        Dafür gilt:</p>
-      <ul class="muted" style="margin:0 0 14px;padding-left:18px">
-        <li><b style="color:var(--txt)">Google</b> (Essens-Foto, Benachrichtigungen in Chrome),
-          <b style="color:var(--txt)">Discord</b> (Problemmeldung) und
-          <b style="color:var(--txt)">GitHub</b> (Auslieferung der App) sind nach dem
-          <b style="color:var(--txt)">EU-US Data Privacy Framework</b> zertifiziert. Für solche
-          Unternehmen hat die EU-Kommission am 10. Juli 2023 ein angemessenes Datenschutzniveau
-          festgestellt (Angemessenheitsbeschluss, <b style="color:var(--txt)">Art. 45 DSGVO</b>).</li>
-        <li><b style="color:var(--txt)">Apple</b> (Benachrichtigungen auf dem iPhone) nimmt am
-          Data Privacy Framework nicht teil und stützt Übermittlungen aus der EU nach eigenen
-          Angaben auf die <b style="color:var(--txt)">Standardvertragsklauseln</b> der
-          EU-Kommission (<b style="color:var(--txt)">Art. 46 Abs. 2 lit. c DSGVO</b>). Eine Kopie
-          bekommst du auf Nachricht an die Adresse oben.</li>
-        <li><b style="color:var(--txt)">Anthropic</b> (PDF-Import) stützt Übermittlungen aus der EU
-          ebenfalls auf die <b style="color:var(--txt)">Standardvertragsklauseln</b>
-          (<b style="color:var(--txt)">Art. 46 Abs. 2 lit. c DSGVO</b>); sie sind Teil seines
-          Auftragsverarbeitungsvertrags. Eine Kopie bekommst du auf Nachricht an die Adresse oben.</li>
-      </ul>
-
-      <b>Wofür sie benutzt werden</b>
-      <p class="muted" style="margin:4px 0 14px">Ausschließlich dafür, dir deine eigenen Trainings anzuzeigen.
-        <b style="color:var(--txt)">Keine Werbung, kein Tracking, keine Analyse-Dienste.</b>
-        An Dritte geht nichts — mit Ausnahme der <b style="color:var(--txt)">fünf Fälle oben: Suche, Barcode, Foto,
-        PDF-Import und Problemmeldung</b>, die du jedes Mal selbst auslöst, und der
-        <b style="color:var(--txt)">Geräte-Kennung für Benachrichtigungen</b>, solange du sie eingeschaltet hast,
-        und dem Abruf der App bei <b style="color:var(--txt)">GitHub</b> (siehe oben).
-        Es werden auch keine Cookies zu Werbezwecken gesetzt. XP, Level und Rang rechnet die App allein
-        aus deinen Einheiten aus. <b style="color:var(--txt)">Dein Name und dein XP-Stand gehen zusätzlich
-        in die Bestenliste</b>, die alle Angemeldeten sehen, solange du das nicht ausschaltest — sonst nichts.</p>
-
-      <b>Die Bestenliste</b>
-      <p class="muted" style="margin:4px 0 14px">Auf der Erfolge-Seite stehen die Konten mit den meisten
-        XP. Dafür gehen <b style="color:var(--txt)">dein Name und deine XP-Zahl</b> bei jedem Abgleich in
-        eine eigene Tabelle, die <b style="color:var(--txt)">jeder Angemeldete lesen kann</b>.
-        <b style="color:var(--txt)">Deine Trainings, Gewichte und Mahlzeiten stehen dort nicht</b> und
-        sind darüber auch nicht abrufbar.
-        ${ic('warn')} <b style="color:var(--txt)">Hat dein Konto keinen Username, steht dort der vordere Teil deiner
-        E-Mail-Adresse</b> (alles vor dem @). Wenn du das nicht willst, trag in den Einstellungen einen
-        Username ein.</p>
-      <p class="muted" style="margin:0 0 14px"><b style="color:var(--txt)">Warum wir das dürfen:</b>
-        Rechtsgrundlage ist Art. 6 Abs. 1 lit. f DSGVO (berechtigtes Interesse). Das Interesse ist,
-        dass sich die Leute, die die App benutzen, gegenseitig anspornen können — dafür reichen
-        Name und XP-Stand, mehr steht dort nicht.
-        <b style="color:var(--txt)">Du kannst jederzeit widersprechen</b> (Art. 21 DSGVO), ohne
-        Begründung — mit zwei getrennten Schaltern unter Einstellungen › Bestenliste:
-        <b style="color:var(--txt)">Öffentliche Bestenliste</b> (alle Angemeldeten) und
-        <b style="color:var(--txt)">Bei Freunden zeigen</b> (nur Leute, mit denen du befreundet bist).
-        Beide sind zu Beginn eingeschaltet. Ist nur „Bei Freunden zeigen" an, gibt die Datenbank
-        deine Zeile nur noch an deine Freunde heraus. Sind beide aus, wird deine Zeile gelöscht
-        und nicht wieder geschrieben, auch nicht von deinen anderen Geräten.</p>
-
-      <b>Freunde</b>
-      <p class="muted" style="margin:4px 0 14px">Freunde werden über einen
-        <b style="color:var(--txt)">Code</b> hinzugefügt, und beide Seiten müssen zustimmen —
-        eine Anfrage allein bewirkt nichts.
-        ${ic('warn')} <b style="color:var(--txt)">Beim Anfragen geht dein Name mit</b>, damit der andere
-        weiß, wer da fragt. Er steht in der Anfrage, bis sie angenommen oder abgelehnt wird.
-        <b style="color:var(--txt)">Dein Code selbst ist nicht abfragbar</b> — niemand kann
-        eine Liste aller Codes holen, und aus einem Code folgt kein Zugriff auf deine Daten.
-        Er führt nur dazu, dass eine Anfrage bei dir ankommt.
-        <b style="color:var(--txt)">Was Freunde voneinander sehen, sind Name und XP-Stand</b> —
-        dieselben zwei Angaben wie in der Bestenliste, sonst nichts, und nur solange
-        „Bei Freunden zeigen" eingeschaltet ist. Keine Trainings, keine
-        Gewichte, keine Mahlzeiten.
-        Eine Freundschaft kann <b style="color:var(--txt)">jede Seite jederzeit beenden</b>;
-        die Zeile wird dann gelöscht.</p>
-
-      <b>Wer sie sehen kann</b>
-      <p class="muted" style="margin:4px 0 14px">Du. Und technisch bedingt der Betreiber der App —
-        deine Trainingsdaten liegen unverschlüsselt in der Datenbank und könnten dort eingesehen werden.
-        Das passiert nicht absichtlich, aber es ist ehrlicher, dass du es weißt.
-        Deine Trainings, Gewichte und Mahlzeiten sieht sonst niemand — die Datenbank gibt jedem Konto nur
-        die eigenen Zeilen heraus. <b style="color:var(--txt)">Eine Ausnahme ist die Bestenliste</b>
-        (siehe oben): dort stehen dein Name und dein XP-Stand für alle Angemeldeten sichtbar.</p>
-
-      <b>Wie lange</b>
-      <p class="muted" style="margin:4px 0 14px">Bis du dein Konto löschst. Danach sind sie weg —
-        „Konto löschen" entfernt die Daten <i>und</i> die Anmeldung, nicht nur das eine.
-        <b style="color:var(--txt)">Vier Dinge kann die App dabei nicht immer erreichen:</b> eine
-        Problemmeldung, die schon als Discord-Nachricht beim Betreiber liegt; ein eingelesenes PDF,
-        das noch bis zu 30 Tage bei Anthropic liegt; alles, was du dir
-        selbst heruntergeladen hast; und — falls das Löschen der Anmeldung scheitert —
-        <b style="color:var(--txt)">deine Zeile in der Bestenliste</b> mit Name und XP-Stand.
-        <b style="color:var(--txt)">Die App sagt dir nach dem Löschen auf dem Bildschirm, was geblieben ist.</b>
-        Soll auch das weg, schreib an die Adresse oben.</p>
-
-      <b>Deine Rechte</b>
-      <p class="muted" style="margin:4px 0 6px">Du hast das Recht auf Auskunft (Art. 15), Berichtigung
-        (Art. 16), Löschung (Art. 17), Einschränkung der Verarbeitung (Art. 18), Datenübertragbarkeit
-        (Art. 20) und Widerspruch (Art. 21). Zwei davon kannst du sofort selbst ausüben, ohne jemanden
-        zu fragen:</p>
-      <ul class="muted" style="margin:0 0 10px;padding-left:18px">
-        <li><b style="color:var(--txt)">Datenübertragbarkeit</b> — der Knopf unten lädt alles als Datei</li>
-        <li><b style="color:var(--txt)">Löschung</b> — Einstellungen → „Konto löschen"</li>
-      </ul>
-      <p class="muted" style="margin:0 0 14px">Für alles Übrige genügt eine Nachricht an die Adresse oben.
-        Du kannst dich außerdem bei der für deinen Wohnort zuständigen Datenschutz-Aufsichtsbehörde
-        beschweren (Art. 77).</p>
-
-      <p class="muted tiny" style="margin:0 0 12px">Stand: ${esc(PRIVACY_STAND)}</p>
-
-      <!-- Der Download steht seit dem 03.08. hier statt bei den Einstellungen:
-           er ist die Umsetzung der Datenübertragbarkeit (Art. 20 DSGVO) und
-           gehört damit hierher, nicht zur Datensicherung — gesichert wird über
-           das Konto. Das Gegenstück (Backup laden) ist bewusst weg. -->
-      ${session?`<button class="btn" data-act="export">${ic('runter')} Meine Daten herunterladen</button>`
-                :`<div class="tiny muted" style="margin:2px 0 0">Zum Herunterladen deiner Daten
-                   musst du angemeldet sein — vorher gibt es ja noch keine.</div>`}
-    </div>`;
-  app.innerHTML=h;
-}
+// 🗑️ v0.129 (30.11.2026): Hier stand renderPrivacy(), die Datenschutzerklaerung. Raus auf Karls Ansage
+// („das kann auch erstmal völlig raus die app ist für privaten gebrauch"). Der Download-Knopf steht jetzt
+// in den Einstellungen.
 
 /* Verbindung testen (02.09.2026, Idee 6 - Karls Ansage: nicht fuer alle, aber ins
    Admin-Panel). Jeder Knopf macht EINEN echten Aufruf an genau den Dienst, an dem heute
@@ -9021,7 +8703,8 @@ function blobsZusammen(basis, dazu, resetBeachten){
      dass irgendwo etwas fehlt.
      💡 Nur fuer abgeschaffte Kennungen -- was im Katalog steht, kommt weiter von dort und
      folgt damit jeder spaeteren Wertaenderung. */
-  const ALTE_AUFGABEN = { ein: 10 };   // bis 03.09.2026: „Eingetragen" (Gewicht ODER Mahlzeit)
+  const ALTE_AUFGABEN = { ein: 10,      // bis 03.09.2026: „Eingetragen" (Gewicht ODER Mahlzeit)
+                          mahlzeit: 10 }; // bis 30.11.2026 (v0.129): „Mahlzeit", mit dem Essen-Reiter raus
   const aufgabeXP = id => { const a = AUFGABEN.find(x=>x.id===id);
     return a ? a.xp : (ALTE_AUFGABEN[id] || 0); };
   if(aD && aD.tag && aD.fertig){
@@ -9167,11 +8850,12 @@ async function cloudPush(beimSchliessen){ if(!darfSchieben()) return false; if(!
     const senden = () => fetch(`${SUPA_URL}/rest/v1/gymlog_data`,opt);
     const r = beimSchliessen ? await senden() : await mitZukunftsNeuversuch(senden);
     setSync(r.ok); if(r.ok) setDirty(false);
-    /* Die eigene Zeile in der Bestenliste mitziehen. ⚠️ NICHT beim Schliessen: dort laeuft
-       die Anfrage mit `keepalive`, und ein zweiter Aufruf ohne das waere ein Rennen gegen
-       den Seitenabbau, das er verliert. Die Zeile ist dann eben beim naechsten Mal aktuell --
-       eine Bestenliste, die eine Minute hinterherhinkt, ist kein Fehler. */
-    if(r.ok && !beimSchliessen) bestenlisteSchieben();
+    /* 🗑️ v0.129 (30.11.2026): Hier wurde die eigene Zeile in der Bestenliste mitgezogen
+       (`bestenlisteSchieben()`). Bestenliste und Freunde sind raus -- also wird nichts mehr
+       hochgeschrieben. Die Liste anzeigen und gleichzeitig Name und XP-Stand weiter
+       veroeffentlichen, ohne Schalter zum Widersprechen, waere schlechter als beides.
+       ⚠️ Bereits vorhandene Zeilen werden hier NICHT geloescht -- das ist ein Loeschweg und
+       gehoert Karl als Entscheidung vorgelegt. Beim Konto-Loeschen gehen sie wie bisher mit. */
     return r.ok; }
   catch(e){ setSync(false); return false; } }
 function scheduleSync(){ if(!session) return; setDirty(true); clearTimeout(syncT); syncT=setTimeout(cloudPush,2000); }
@@ -10256,7 +9940,6 @@ document.addEventListener('click',ev=>{
      ⚠️ `view` wird gesetzt, nicht `renderPrivacy()` direkt gerufen: sonst wuerde der
      naechste beliebige `render()`-Aufruf die Seite wieder gegen die Anmeldemaske
      tauschen, und der Text waere weg, waehrend man ihn liest. */
-  else if(a==='zeigDatenschutz'){ view='privacy'; render(); }
   else if(a==='zurueckZurAnmeldung'){ view='home'; render(); }
   else if(a==='authForgot'){ const el=document.getElementById('au_id');
     // Was im Anmeldefeld steht, mitnehmen -- aber nur, wenn es eine Adresse ist.
@@ -10562,7 +10245,7 @@ window.addEventListener('pagehide',flushSync);
    (dort wischt man den Inhalt), und nicht bei offenem Fenster.
    ⚠️ `passive:true` -- es wird nichts abgefangen, nur zugehoert. Ein Wisch, der das
    normale Scrollen bremst, waere schlimmer als kein Wisch.                                */
-const REITER = ['home','training','body','erfolge','profil'];
+const REITER = ['home','training','erfolge','profil'];   // 'body' (Essen) ist seit v0.129 raus
 /* Einen Reiter zeigen -- mit der Bewegung in die Richtung, in die es geht.
    ⚠️ Steht als eigene Funktion da, weil BEIDE Wege sie brauchen: der Wisch und der Tipp
    auf die untere Leiste. Sonst saehe dasselbe Ziel je nach Weg anders aus. */
