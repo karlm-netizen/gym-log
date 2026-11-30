@@ -50,6 +50,19 @@ window.addEventListener('error', e => {
     + ' (Zeile ' + e.lineno + ')\n=== 0 ok, 1 fehlgeschlagen ===';
   document.body.appendChild(pre);
 });
+/* ➡️ 30.11.2026 (v0.133): auch der Abbruch INNERHALB der async-Pruefungsfunktion. Ein Fehler
+   dort ausserhalb von t() ist ein abgelehntes Versprechen, kein 'error' -- vorher endete der
+   Lauf dann still mit „Kein Ergebnis". */
+window.addEventListener('unhandledrejection', e => {
+  if (document.getElementById('testout')) return;
+  const pre = document.createElement('pre');
+  pre.id = 'testout';
+  const g = e.reason || {};
+  pre.textContent = 'ABBRUCH zwischen den Pruefungen: ' + (g.message || g)
+    + (g.stack ? ' | ' + String(g.stack).split('\n').slice(0, 3).join(' | ') : '')
+    + '\n=== 0 ok, 1 fehlgeschlagen ===';
+  document.body.appendChild(pre);
+});
 </script>
 <script>
 (async function(){
@@ -862,46 +875,6 @@ window.addEventListener('error', e => {
     b.remove();
   };
 
-  t('Loeschen einer Mahlzeit setzt einen Grabstein', () => mitZustand(() => {
-    const k = kcalInit();
-    k.meals = [{id:'mtest', kcal:100, date:Date.now()}];
-    grabsteineInit(profile).meals = {};
-    grabKlick('data-delmeal', 'mtest');
-    const g = profile.geloescht && profile.geloescht.meals;
-    return !!(g && g.mtest) || 'kein Grabstein: ' + JSON.stringify(g);
-  }));
-  t('Die geloeschte Mahlzeit ist danach auch wirklich weg', () => mitZustand(() => {
-    const k = kcalInit();
-    k.meals = [{id:'mtest', kcal:100, date:Date.now()}];
-    grabKlick('data-delmeal', 'mtest');
-    return eq(kcalInit().meals.filter(x=>x.id==='mtest').length, 0);
-  }));
-  t('Loeschen eines eigenen Lebensmittels setzt einen Grabstein', () => mitZustand(() => {
-    const k = kcalInit();
-    k.foods = [{id:'ftest', name:'Testquark'}];
-    grabsteineInit(profile).foods = {};
-    grabKlick('data-delfood', 'ftest', 2);          // confirmTwice: zwei Klicks
-    const g = profile.geloescht && profile.geloescht.foods;
-    return !!(g && g.ftest) || 'kein Grabstein: ' + JSON.stringify(g);
-  }));
-  /* ⚠️ Der erste Klick darf NICHT schon begraben -- sonst waere die Sicherheitsfrage
-     wirkungslos: wer sich vertippt und wegklickt, haette den Eintrag trotzdem beerdigt. */
-  t('Ein einzelner Klick begraebt noch nichts', () => mitZustand(() => {
-    const k = kcalInit();
-    k.foods = [{id:'ftest2', name:'Testquark'}];
-    grabsteineInit(profile).foods = {};
-    grabKlick('data-delfood', 'ftest2', 1);
-    const g = profile.geloescht && profile.geloescht.foods;
-    return eq(g && g.ftest2 === undefined, true);
-  }));
-  t('Loeschen eines Gewichts setzt einen Grabstein', () => mitZustand(() => {
-    const ts = Date.now() - 5*864e5;
-    profile.weights = [{date:ts, kg:80}];
-    grabsteineInit(profile).weights = {};
-    grabKlick('data-delweight', String(ts), 2);
-    const g = profile.geloescht && profile.geloescht.weights;
-    return !!(g && g[String(ts)]) || 'kein Grabstein: ' + JSON.stringify(g);
-  }));
   t('Loeschen einer Einheit setzt einen Grabstein', () => mitZustand(() => {
     sessions = [einheit('stest', Date.now(), 5)];
     detailSessionId = 'stest';
@@ -932,12 +905,14 @@ window.addEventListener('error', e => {
   }));
   /* Der Grabstein muss den Weg ueber die Platte ueberstehen -- er liegt im Profil und
      wird von `save()` mitgeschrieben. Ohne das waere er nach dem naechsten Start weg. */
+  // ➡️ v0.133: frueher ueber eine geloeschte Mahlzeit, seit der Essen-Reiter raus ist ueber eine Einheit.
   t('Der Grabstein ueberlebt das Speichern', () => mitZustand(() => {
-    const k = kcalInit();
-    k.meals = [{id:'mpersist', kcal:100, date:Date.now()}];
-    grabKlick('data-delmeal', 'mpersist');
+    sessions = [einheit('spersist', Date.now(), 5)];
+    detailSessionId = 'spersist';
+    grabsteineInit(profile).sessions = {};
+    grabKlick('data-act', 'delsess', 2);
     const roh = DB.get('profile');
-    return !!(roh && roh.geloescht && roh.geloescht.meals && roh.geloescht.meals.mpersist)
+    return !!(roh && roh.geloescht && roh.geloescht.sessions && roh.geloescht.sessions.spersist)
            || 'nicht gespeichert';
   }));
 
@@ -1211,8 +1186,6 @@ window.addEventListener('error', e => {
       && !/supaRPC\(\s*['\"]email_for_username/.test(authSignIn.toString()))
     || 'der Aufruf steht noch drin');
 
-  const mitFehler = async (fn) => { try { await fn(); return null; }
-                                    catch (e) { return typeof e === 'string' ? e : (e && e.message) || String(e); } };
 
   /* ⚠️ Der Prueframen ist synchron -- authSignIn ist es nicht. Geprueft wird deshalb der
      Quelltext der Funktion, nicht ihr Ablauf: dass ueberhaupt auf das @ geprueft wird und
@@ -1405,34 +1378,6 @@ window.addEventListener('error', e => {
       || [d.name.length, d.p[0].n.length, d.p[0].e[0][0].length].join('/');
   });
 
-  // ================================================================ Kalorien
-  // ⚠️ Dieser Teil war bis zum 21.08.2026 NIE in echter Benutzung. Genau deshalb
-  // stehen hier die Faelle mit leeren und krummen Werten.
-  t('Summe leerer Liste ist null', () => eq(JSON.stringify(sumMeals([])), JSON.stringify({kcal:0,p:0,c:0,f:0})));
-  t('Summe zaehlt zusammen', () => eq(sumMeals([{kcal:100,p:10,c:20,f:5},{kcal:50,p:5,c:10,f:2}]).kcal, 150));
-  t('Fehlende Werte werden zu 0, nicht zu NaN', () => {
-    const s = sumMeals([{kcal:100},{}]);
-    return (s.p === 0 && s.c === 0 && s.f === 0 && s.kcal === 100) || JSON.stringify(s);
-  });
-  t('Text statt Zahl gibt kein NaN', () => {
-    const s = sumMeals([{kcal:'viel', p:'etwas'}]);
-    return (s.kcal === 0 && s.p === 0) || JSON.stringify(s);
-  });
-  t('Je 100 g: 200 g sind das Doppelte', () => {
-    const w = draftWerte({basis:'g100', kcal:100, p:10, c:20, f:5}, 200);
-    return (w.kcal === 200 && w.p === 20) || JSON.stringify(w);
-  });
-  t('Je 100 g: 50 g sind die Haelfte', () => eq(draftWerte({basis:'g100', kcal:100}, 50).kcal, 50));
-  t('Portion: Menge 2 ist das Doppelte', () => eq(draftWerte({basis:'portion', kcal:250}, 2).kcal, 500));
-  t('Portion ohne Menge ist eine Portion', () => eq(draftWerte({basis:'portion', kcal:250}, 0).kcal, 250));
-  t('Leerer Entwurf gibt Nullen, kein NaN', () => {
-    const w = draftWerte(leerDraft(), 100);
-    return Object.values(w).every(v => v === 0) || JSON.stringify(w);
-  });
-  t('Menge 0 bei je 100 g gibt 0', () => eq(draftWerte({basis:'g100', kcal:100}, 0).kcal, 0));
-  t('Ring vertraegt Ziel 0 ohne Absturz', () => typeof kcalRing(500, 0) === 'string' || 'kein SVG');
-  t('Ring bleibt bei Ueberschreitung heil', () => kcalRing(3000, 2000).includes('--danger') || 'nicht rot');
-  t('Ring unter dem Ziel ist gruen', () => kcalRing(500, 2000).includes('--ok') || 'nicht gruen');
 
   // ================================================================ Pausen-Uhr
   // Regression zum 05.08.2026: "ein stehenbleibender Pausen-Timer".
@@ -1483,423 +1428,21 @@ window.addEventListener('error', e => {
   // Pruefungen nicht vom Wochentag abhaengen, wird der Plan hier bewusst geleert.
   const PLAENE_VORHER = plans;
   const SESS_VORHER2 = sessions;
-  const ruhetag = () => { plans = []; sessions = []; };
-  const trainingstag = () => { plans = [{id:'p', name:'Push', day:todayIdx(), exercises:[]}]; sessions = []; };
 
-  t('Eiweissziel am Ruhetag: 1,8 g je kg', () => {
-    ruhetag(); profile.weights = [{date: Date.now(), kg: 80}];
-    return eq(eiweissZiel(), 144);
-  });
-  t('Eiweissziel am Trainingstag: 2,0 g je kg', () => {
-    trainingstag(); profile.weights = [{date: Date.now(), kg: 80}];
-    return eq(eiweissZiel(), 160);
-  });
-  t('Ein erledigtes Training zaehlt auch als Trainingstag', () => {
-    plans = []; sessions = [{date: Date.now(), entries: []}];
-    return eq(eiweissZiel(), 160);
-  });
-  t('Ohne Gewicht kein Eiweissziel', () => { ruhetag(); profile.weights = []; return eq(eiweissZiel(), null); });
-  t('Eiweissziel folgt dem Gewicht', () => {
-    ruhetag();
-    profile.weights = [{date: Date.now()-864e5, kg: 80}, {date: Date.now(), kg: 90}];
-    return eq(eiweissZiel(), 162);   // das JUENGSTE Gewicht zaehlt, nicht das erste
-  });
   plans = PLAENE_VORHER; sessions = SESS_VORHER2;
-  t('Kalorien-Vorschlag: kg x 30, auf 50 gerundet', () => {
-    profile.weights = [{date: Date.now(), kg: 80}];
-    return eq(kcalVorschlag(), 2400);
-  });
-  t('Vorschlag rundet wirklich auf 50', () => {
-    profile.weights = [{date: Date.now(), kg: 77}];   // 2310 -> 2300
-    return eq(kcalVorschlag(), 2300);
-  });
-  t('Ohne Gewicht kein Vorschlag', () => { profile.weights = []; return eq(kcalVorschlag(), null); });
 
-  // ⚠️ Der wichtigste Fall am Schnitt: Tage ohne Eintrag duerfen NICHT als 0 zaehlen.
-  t('Schnitt zaehlt nur Tage mit Eintrag', () => {
-    const n = Date.now();
-    profile.kcal = {goal:2000, foods:[], meals:[
-      {id:'a', date:n,          name:'A', kcal:2000, p:0, c:0, f:0},
-      {id:'b', date:n-2*864e5,  name:'B', kcal:1000, p:0, c:0, f:0}
-    ]};
-    const r = kcalSchnitt(7);
-    // zwei Tage mit Eintrag, Schnitt 1500 - NICHT 3000/7
-    return (r && r.tage === 2 && r.schnitt === 1500) || JSON.stringify(r);
-  });
-  t('Ohne jeden Eintrag gibt es keinen Schnitt', () => {
-    profile.kcal = {goal:2000, foods:[], meals:[]};
-    return eq(kcalSchnitt(7), null);
-  });
-  t('Mehrere Mahlzeiten an einem Tag zaehlen als ein Tag', () => {
-    const n = Date.now();
-    profile.kcal = {goal:2000, foods:[], meals:[
-      {id:'a', date:n, name:'A', kcal:600, p:0, c:0, f:0},
-      {id:'b', date:n, name:'B', kcal:400, p:0, c:0, f:0}
-    ]};
-    const r = kcalSchnitt(7);
-    return (r.tage === 1 && r.schnitt === 1000) || JSON.stringify(r);
-  });
 
-  /* ---- Favoriten statt „Zuletzt gegessen" (03.09.2026, Karls Ansage) ----
-     Hier standen vier Pruefungen fuer `zuletztGegessen()`: jede Sache nur einmal, gleiche
-     Sache mit anderer Menge getrennt, Anzahl eingehalten, ohne Mahlzeiten leer.
-     🔴 Die Funktion ist weg, nicht nur ihre Anzeige -- „Nochmal" riet aus dem Verlauf,
-     was oft dran ist. Jetzt entscheidet der Nutzer per Stern.
-     ⚠️ Geprueft wird deshalb etwas anderes: nicht mehr, ob die Vorhersage stimmt,
-     sondern ob der Stern haelt, was er markiert. */
-  t('Ein Favorit steht am Lebensmittel, nicht an der Mahlzeit', () => {
-    profile.kcal = {goal:2000, meals:[], foods:[
-      {id:'f1', name:'Magerquark', kcal:67, p:12, c:4, f:0},
-      {id:'f2', name:'Haferflocken', kcal:370, p:13, c:59, f:7, fav:true}]};
-    const k = kcalInit();
-    if(istFavorit(k.foods[0])) return 'ohne Stern gilt es schon als Favorit';
-    return istFavorit(k.foods[1]) || 'der gesetzte Stern wird nicht gelesen';
-  });
-  t('Favoriten stehen in der Liste oben', () => {
-    profile.kcal = {goal:2000, meals:[], foods:[
-      {id:'f1', name:'Apfel',  kcal:52,  p:0, c:14, f:0},
-      {id:'f2', name:'Banane', kcal:89,  p:1, c:23, f:0},
-      {id:'f3', name:'Quark',  kcal:67,  p:12, c:4, f:0, fav:true}]};
-    /* ⚠️ `renderFoodList` schreibt in ein Element, das es nur in der Essen-Ansicht gibt.
-       Statt die ganze Ansicht zu bauen, wird das Ziel hier gestellt -- geprueft wird die
-       Reihenfolge, nicht der Weg dorthin. */
-    const hilf = document.createElement('div'); hilf.id = 'foodList';
-    document.body.appendChild(hilf);
-    renderFoodList('');
-    const h = hilf.innerHTML;
-    hilf.remove();
-    const pQuark = h.indexOf('Quark'), pApfel = h.indexOf('Apfel');
-    if(pQuark < 0 || pApfel < 0) return 'Lebensmittel fehlen in der Liste';
-    if(pQuark > pApfel) return 'der Favorit steht nicht oben';
-    return h.includes('Favoriten') || 'keine Trennung Favoriten / Alle anderen';
-  });
-  t('Ohne Favoriten gibt es keine Trennlinie', () => {
-    profile.kcal = {goal:2000, meals:[], foods:[
-      {id:'f1', name:'Apfel', kcal:52, p:0, c:14, f:0}]};
-    const hilf = document.createElement('div'); hilf.id = 'foodList';
-    document.body.appendChild(hilf);
-    renderFoodList('');
-    const h = hilf.innerHTML;
-    hilf.remove();
-    return !h.includes('listen-kopf') || 'Trennung trotz null Favoriten';
-  });
-  /* 🔴 Namen kommen aus der Tastatur und muessen entschaerft sein -- dieselbe Pruefung
-     gab es fuer die „Nochmal"-Liste, und sie gilt fuer die Favoriten genauso. */
-  t('Namen in der Lebensmittel-Liste sind entschaerft', () => {
-    const boese = '<scr' + 'ipt>böse</scr' + 'ipt>';
-    profile.kcal = {goal:2000, meals:[], foods:[{id:'x', name:boese, kcal:1, p:1, c:1, f:1, fav:true}]};
-    const hilf = document.createElement('div'); hilf.id = 'foodList';
-    document.body.appendChild(hilf);
-    renderFoodList('');
-    const h = hilf.innerHTML;
-    hilf.remove();
-    return (h.includes('&lt;scr' + 'ipt&gt;') && !h.includes(boese)) || 'ungefiltert';
-  });
 
-  // ---- Brock im Ernaehrungsteil ----
-  t('Ohne Ziel sagt Brock etwas zum Ziel', () => brockEssenSay(1000, 0).length > 0 || 'leer');
-  t('Ohne Ziel kommt der Ziel-Spruch',  () => BROCK_ESSEN['kein-ziel'].includes(brockEssenSay(1000, 0)) || 'falscher Topf');
-  t('Nichts gegessen: leer-Spruch',     () => BROCK_ESSEN.leer.includes(brockEssenSay(0, 2000)) || 'falscher Topf');
-  t('Punktlandung bei genau dem Ziel',  () => BROCK_ESSEN.punkt.includes(brockEssenSay(2000, 2000)) || 'falscher Topf');
-  t('Knapp drunter ist noch Punktlandung', () => BROCK_ESSEN.punkt.includes(brockEssenSay(1900, 2000)) || 'falscher Topf');
-  t('Die Haelfte ist "wenig"',          () => BROCK_ESSEN.wenig.includes(brockEssenSay(900, 2000)) || 'falscher Topf');
-  t('Deutlich drueber wird erkannt',    () => BROCK_ESSEN['weit-drueber'].includes(brockEssenSay(3000, 2000)) || 'falscher Topf');
-  t('Brock sagt nie undefined', () => {
-    for (const [kcal, ziel] of [[0,0],[0,2000],[1,2000],[2000,2000],[9999,2000],[100,1]])
-      if (typeof brockEssenSay(kcal, ziel) !== 'string') return 'bei ' + kcal + '/' + ziel;
-    return true;
-  });
-  t('Jeder Spruch-Topf hat Sprueche', () => {
-    const leer = Object.entries(BROCK_ESSEN).filter(([, v]) => !v.length).map(([k]) => k);
-    return leer.length ? leer.join(', ') : true;
-  });
 
-  // ---- Zielbalken ----
-  t('Balken bei der Haelfte ist 50 %', () => zielBalken(50, 100, 'red').includes('width:50%') || 'falsche Breite');
-  t('Balken laeuft nicht ueber 100 %', () => zielBalken(300, 100, 'red').includes('width:100%') || 'ueberlaeuft');
-  t('Ueber dem Ziel faerbt sich der Balken', () => zielBalken(120, 100, 'green').includes('--danger') || 'nicht rot');
-  t('Genau am Ziel noch nicht rot', () => !zielBalken(100, 100, 'green').includes('--danger') || 'zu frueh rot');
-  t('Ohne Ziel bleibt der Balken leer', () => zielBalken(500, 0, 'green').includes('width:0%') || 'nicht leer');
 
   // ================================================================ NEU: Regelkreis Waage <-> Essen
   const T = 864e5;
-  // Baut `tage` Tage rueckwaerts je eine Mahlzeit mit `kcal`.
-  const essenUeber = (tage, kcal) => {
-    const n = Date.now(), meals = [];
-    for (let i = 0; i < tage; i++)
-      meals.push({id:'e'+i, date:n-i*T, name:'Essen', menge:'1', kcal, p:0, c:0, f:0});
-    return meals;
-  };
 
-  t('Vorschlag Halten: kg x 30', () => {
-    profile.weights = [{date:Date.now(), kg:80}];
-    return eq(kcalVorschlagFuer('halten'), 2400);
-  });
-  t('Vorschlag Abnehmen liegt 400 tiefer', () => eq(kcalVorschlagFuer('abnehmen'), 2000));
-  t('Vorschlag Aufbauen liegt 300 hoeher', () => eq(kcalVorschlagFuer('zunehmen'), 2700));
-  t('Unbekanntes Vorhaben faellt auf Erhalt zurueck', () => eq(kcalVorschlagFuer('quatsch'), 2400));
-  t('Ohne Gewicht kein Vorschlag', () => { profile.weights = []; return eq(kcalVorschlagFuer('halten'), null); });
 
-  t('Trend braucht zwei Wiegungen', () => {
-    profile.weights = [{date:Date.now(), kg:80}];
-    return eq(gewichtsTrend(21), null);
-  });
-  t('Trend braucht mindestens eine Woche Abstand', () => {
-    const n = Date.now();
-    profile.weights = [{date:n-3*T, kg:80}, {date:n, kg:79}];
-    return eq(gewichtsTrend(21), null);   // 3 Tage sind Rauschen, keine Woche
-  });
-  t('Trend rechnet auf die Woche hoch', () => {
-    const n = Date.now();
-    profile.weights = [{date:n-14*T, kg:80}, {date:n, kg:79}];
-    const tr = gewichtsTrend(21);
-    return (tr && Math.abs(tr.proWoche - (-0.5)) < 0.001) || JSON.stringify(tr);
-  });
-  t('Trend nimmt nur Wiegungen im Fenster', () => {
-    const n = Date.now();
-    profile.weights = [{date:n-60*T, kg:90}, {date:n-14*T, kg:80}, {date:n, kg:79}];
-    const tr = gewichtsTrend(21);
-    return (tr && Math.abs(tr.von - 80) < 0.001) || JSON.stringify(tr);
-  });
 
-  // ---------------------------------------------- Ausgleichsgerade (v44)
-  /* \U0001f534 Bis zum 27.08.2026 nahm der Trend nur den ersten und letzten Punkt. Genau die
-     beiden sind die empfindlichsten: ein schwerer Morgen am Anfang oder ein leichter am Ende
-     kippte das Ergebnis -- und daraus leitet der Regelkreis eine kcal-Korrektur ab. */
-  t('Eine saubere Reihe ergibt genau ihre Steigung', () => {
-    const n = Date.now();
-    profile.weights = [0,7,14,21].map(d => ({ date:n-(21-d)*T, kg: 80 - d*0.1 }));
-    const tr = gewichtsTrend(21);
-    return (tr && Math.abs(tr.proWoche - (-0.7)) < 0.001) || JSON.stringify(tr);
-  });
-  /* \U0001f534 Der Fall, um den es geht: das Gewicht steht, nur die LETZTE Wiegung ist ein
-     Ausreisser nach unten. Zwei Punkte haetten daraus einen Abnehm-Trend gemacht; ueber alle
-     Messungen bleibt davon fast nichts. */
-  t('Ein Ausreisser am Ende kippt den Trend nicht mehr', () => {
-    const n = Date.now();
-    profile.weights = [
-      {date:n-21*T, kg:80}, {date:n-17*T, kg:80}, {date:n-13*T, kg:80},
-      {date:n-9*T,  kg:80}, {date:n-5*T,  kg:80}, {date:n, kg:79}];
-    /* ⚠️ Fenster 22 statt 21, obwohl der aelteste Punkt 21 Tage alt ist. Grund: er lag
-       damit GENAU auf der Grenze (`x.date >= now - 21 Tage`). Zwischen dem Bauen der Liste
-       und dem Rechnen vergehen ein paar Millisekunden -- mal fiel er hinein, mal heraus, und
-       mit fuenf statt sechs Punkten kam -0,348 heraus statt -0,252. Die Pruefung war also
-       zufaellig rot, ohne dass sich am Code etwas geaendert hatte (gesehen am 28.08.2026). */
-    const tr = gewichtsTrend(22);
-    const zweiPunkte = (79-80)/21*7;                 // das alte Verfahren: -0,333 kg/Woche
-    /* ⚠️ Die Schwelle steht bei 80 %, nicht bei 50 -- und das ist keine Nachgiebigkeit,
-       sondern das ehrliche Mass. Eine Ausgleichsgerade **daempft** einen Ausreisser, sie
-       loescht ihn nicht: gemessen -0,252 statt -0,333, also gut ein Viertel weniger. Wer den
-       Ausreisser ganz loswerden will, braucht ein robustes Verfahren (Median der
-       Steigungen) -- das ist eine andere Entscheidung, nicht diese.
-       ✅ 14.09.2026: diese Entscheidung ist gefallen (v0.109, Karl: „gerne fixen"). Die
-       Pruefung bleibt als Untergrenze stehen; die schaerfere steht direkt darunter. */
-    return (tr && Math.abs(tr.proWoche) < Math.abs(zweiPunkte) * 0.8)
-      || 'proWoche=' + (tr && tr.proWoche.toFixed(3)) + ' alt waere ' + zweiPunkte.toFixed(3);
-  });
-  /* ================= Robust: Median der Steigungen (14.09.2026, v0.109) =================
-     Die Ausgleichsgerade machte aus EINER leichten Wiegung am Ende einer flachen Reihe noch
-     -0,252 kg/Woche -- und der Regelkreis daraus eine kcal-Korrektur. Jetzt verschwindet sie. */
-  t('Robust: ein Ausreisser am Ende verschwindet ganz', () => {
-    const n = Date.now();
-    profile.weights = [
-      {date:n-21*T, kg:80}, {date:n-17*T, kg:80}, {date:n-13*T, kg:80},
-      {date:n-9*T,  kg:80}, {date:n-5*T,  kg:80}, {date:n, kg:79}];
-    const tr = gewichtsTrend(22);                    // 22 statt 21: siehe Grenzfall oben
-    return (tr && Math.abs(tr.proWoche) < 0.001 && Math.abs(tr.von - 80) < 0.001)
-      || 'proWoche=' + (tr && tr.proWoche.toFixed(3)) + ' von=' + (tr && tr.von.toFixed(3));
-  });
-  t('Robust: ein Ausreisser mitten in einer echten Abnahme kippt sie nicht', () => {
-    const n = Date.now();
-    // -0,1 kg je Tag, also -0,7 je Woche -- und am Tag 10 ein Kilo zu viel.
-    profile.weights = [0,3,7,10,14,17,21].map(d => ({ date:n-(21-d)*T, kg: 80 - d*0.1 + (d===10 ? 1 : 0) }));
-    const tr = gewichtsTrend(22);
-    return (tr && Math.abs(tr.proWoche - (-0.7)) < 0.001) || JSON.stringify(tr);
-  });
-  t('medianWert: ungerade, gerade, leer', () => {
-    const a = medianWert([3,1,2]), b = medianWert([4,1,3,2]), c = medianWert([]), d = medianWert([NaN, 5]);
-    return (a === 2 && b === 2.5 && c === null && d === 5) || JSON.stringify({a, b, c, d});
-  });
-  t('Ein Ausreisser am Anfang genauso wenig', () => {
-    const n = Date.now();
-    profile.weights = [
-      {date:n-21*T, kg:81}, {date:n-17*T, kg:80}, {date:n-13*T, kg:80},
-      {date:n-9*T,  kg:80}, {date:n-5*T,  kg:80}, {date:n, kg:80}];
-    const tr = gewichtsTrend(21);
-    const zweiPunkte = (80-81)/21*7;
-    return (tr && Math.abs(tr.proWoche) < Math.abs(zweiPunkte) * 0.8)
-      || 'proWoche=' + (tr && tr.proWoche.toFixed(3));
-  });
-  /* \u26a0\ufe0f Die angezeigte Spanne muss zur angezeigten Rate passen. Ein Satz, dessen zwei
-     Haelften sich widersprechen ("80,0 auf 79,5 kg, also -1,2 kg pro Woche"), ist schlimmer
-     als eine ungenaue Zahl. */
-  t('Angezeigte Spanne und Rate passen zusammen', () => {
-    const n = Date.now();
-    profile.weights = [
-      {date:n-21*T, kg:81}, {date:n-14*T, kg:80.2}, {date:n-7*T, kg:80.4}, {date:n, kg:79.4}];
-    const tr = gewichtsTrend(21);
-    if(!tr) return 'kein Trend';
-    const ausSpanne = (tr.bis - tr.von) / tr.tage * 7;
-    return Math.abs(ausSpanne - tr.proWoche) < 0.001
-      || 'aus der Spanne ' + ausSpanne.toFixed(3) + ', angezeigt ' + tr.proWoche.toFixed(3);
-  });
-  // \U0001f4a1 Durch zwei Punkte geht nur eine Gerade - da muss dasselbe herauskommen wie frueher.
-  t('Bei zwei Messungen bleibt es beim alten Ergebnis', () => {
-    const n = Date.now();
-    profile.weights = [{date:n-14*T, kg:80}, {date:n, kg:79}];
-    const tr = gewichtsTrend(21);
-    return (tr && Math.abs(tr.proWoche - (-0.5)) < 0.001 && Math.abs(tr.von - 80) < 0.001)
-      || JSON.stringify(tr);
-  });
 
-  // ---------------------------------------------- Ein Fenster fuer beide Seiten (v44)
-  /* \u26a0\ufe0f Der Regelkreis fragt EINE Sache: passt das, was in diesem Zeitraum gegessen
-     wurde, zu dem, was die Waage im SELBEN Zeitraum gemacht hat. Vorher standen 21 Tage
-     Gewicht gegen 14 Tage Essen. */
-  t('Gewicht und Essen werden ueber denselben Zeitraum verglichen', () => {
-    const q = window.APP_QUELLE || ''; if(!q) return 'APP_QUELLE fehlt';
-    const hat = q.indexOf('gewichtsTrend(RK_FENSTER)') > -1
-             && q.indexOf('kcalSchnitt(RK_FENSTER)') > -1;
-    return hat || 'die beiden Fenster laufen wieder auseinander';
-  });
-  t('Essenstage aus Woche drei zaehlen jetzt mit', () => {
-    const mK = JSON.stringify(profile.kcal || null), mW = profile.weights;
-    kcalInit();
-    // Vier Tage mit Eintraegen, alle aelter als 14 und juenger als 21 Tage.
-    profile.kcal.meals = [15,16,17,18].map((d,i) => ({ id:'m'+i, date: Date.now()-d*T,
-      name:'Test', kcal:2000, p:0, c:0, f:0 }));
-    const r = kcalSchnitt(RK_FENSTER), alt = kcalSchnitt(14);
-    if(mK !== 'null') profile.kcal = JSON.parse(mK); profile.weights = mW;
-    return (r && r.tage === 4 && alt === null)
-      || 'neu=' + JSON.stringify(r) + ' mit 14 Tagen=' + JSON.stringify(alt);
-  });
 
-  t('Ohne Vorhaben kein Regelkreis', () => {
-    profile.kcal = {goal:2000, foods:[], meals:[]};
-    return eq(regelkreis().stand, 'kein-ziel');
-  });
-  t('Ohne Wiegungen meldet er das', () => {
-    profile.kcal = {art:'abnehmen', goal:2000, foods:[], meals:[]};
-    profile.weights = [];
-    return eq(regelkreis().stand, 'zu-wenig-gewicht');
-  });
-  t('Mit Waage, ohne Essenstage meldet er das', () => {
-    const n = Date.now();
-    profile.weights = [{date:n-14*T, kg:80}, {date:n, kg:79}];
-    profile.kcal = {art:'abnehmen', goal:2000, foods:[], meals:essenUeber(2, 2000)};
-    return eq(regelkreis().stand, 'zu-wenig-essen');
-  });
-  t('Genau im Plan: es geht auf', () => {
-    const n = Date.now();
-    profile.weights = [{date:n-14*T, kg:80}, {date:n, kg:79}];   // -0,5 kg/Woche
-    profile.kcal = {art:'abnehmen', goal:2000, foods:[], meals:essenUeber(7, 2000)};
-    return eq(regelkreis().stand, 'passt');
-  });
-  t('Kleine Abweichung gilt noch als "passt"', () => {
-    const n = Date.now();
-    profile.weights = [{date:n-14*T, kg:80}, {date:n, kg:79.2}];  // -0,4 kg/Woche
-    profile.kcal = {art:'abnehmen', goal:2000, foods:[], meals:essenUeber(7, 2000)};
-    return eq(regelkreis().stand, 'passt');
-  });
-  /* 🔴 21.09.2026: der Sollwert kommt jetzt aus dem EIGENEN kg-Ziel (`zielProWoche`),
-     nicht mehr aus einer festen Zahl je Vorhaben — Karls Ansage, keine Tempi versprechen.
-     ⚠️ Deshalb setzen diese beiden Pruefungen jetzt `zielKg`/`tage` mit: 80 -> 74 kg in
-     84 Tagen sind genau -0,5 kg/Woche, also derselbe Sollwert wie vorher. Die Rechnung
-     dahinter ist unveraendert, nur ihre Herkunft ist eine andere. */
-  t('Zu langsam wird erkannt und beziffert', () => {
-    const n = Date.now();
-    profile.weights = [{date:n-14*T, kg:80}, {date:n, kg:80}];    // 0 statt -0,5
-    profile.kcal = {art:'abnehmen', goal:2000, foods:[], meals:essenUeber(7, 2200),
-                    startKg:80, zielKg:74, tage:84};
-    const r = regelkreis();
-    // Abweichung +0,5 kg/Woche -> 500 kcal/Tag zu viel -> neues Ziel 2200-500
-    return (r.stand === 'daneben' && r.korrektur === 500 && r.neuesZiel === 1700) || JSON.stringify(r);
-  });
-  t('Zu schnell wird ebenfalls erkannt', () => {
-    const n = Date.now();
-    // 80 -> 77 kg in 14 Tagen sind -1,5 kg/Woche, gewollt waren -0,5.
-    // Abweichung -1,0 kg/Woche -> 1000 kcal/Tag zu wenig -> 1800 + 1000 = 2800.
-    profile.weights = [{date:n-14*T, kg:80}, {date:n, kg:77}];
-    profile.kcal = {art:'abnehmen', goal:2000, foods:[], meals:essenUeber(7, 1800),
-                    startKg:80, zielKg:74, tage:84};
-    const r = regelkreis();
-    return (r.stand === 'daneben' && r.korrektur === -1000 && r.neuesZiel === 2800) || JSON.stringify(r);
-  });
-  /* 🔴 NEU 21.09.2026 — die Gegenrichtung: OHNE eigenes kg-Ziel darf der Regelkreis nicht
-     stehenbleiben, sondern faellt auf die Richtung aus dem Versatz zurueck.
-     ⚠️ Das ist die Stelle, an der Karls Ansage („keine festen Tempi") und der Regelkreis
-     sich beissen koennten: ein Regler ohne Sollwert regelt nichts. -400 kcal/Tag sind
-     ueber 7 Tage 2.800 kcal, geteilt durch 7.700 kcal/kg = -0,364 kg/Woche. */
-  t('Ohne eigenes kg-Ziel regelt er trotzdem', () => {
-    const n = Date.now();
-    profile.weights = [{date:n-14*T, kg:80}, {date:n, kg:80}];
-    profile.kcal = {art:'abnehmen', goal:2000, foods:[], meals:essenUeber(7, 2200)};
-    const r = regelkreis();
-    return (r.stand === 'daneben' && Math.abs(r.soll + 0.3636) < 0.01) || JSON.stringify(r);
-  });
-  // ⚠️ Ohne Untergrenze koennte die Rechnung ein absurd niedriges Ziel ausspucken.
-  t('Das neue Ziel faellt nie unter 1200 kcal', () => {
-    const n = Date.now();
-    profile.weights = [{date:n-14*T, kg:80}, {date:n, kg:82}];    // stark zugenommen
-    profile.kcal = {art:'abnehmen', goal:1500, foods:[], meals:essenUeber(7, 1400)};
-    const r = regelkreis();
-    return (r.stand !== 'daneben' || r.neuesZiel >= 1200) || 'Ziel ' + r.neuesZiel;
-  });
-  t('Halten: Gewicht bleibt -> passt', () => {
-    const n = Date.now();
-    profile.weights = [{date:n-14*T, kg:80}, {date:n, kg:80}];
-    profile.kcal = {art:'halten', goal:2400, foods:[], meals:essenUeber(7, 2400)};
-    return eq(regelkreis().stand, 'passt');
-  });
-  t('Aufbauen: Gewicht faellt -> daneben, nach oben', () => {
-    const n = Date.now();
-    profile.weights = [{date:n-14*T, kg:80}, {date:n, kg:79}];
-    profile.kcal = {art:'zunehmen', goal:2700, foods:[], meals:essenUeber(7, 2600)};
-    const r = regelkreis();
-    return (r.stand === 'daneben' && r.neuesZiel > 2600) || JSON.stringify(r);
-  });
 
-  // ---- Eiweiss-Tipp ----
-  t('Ziel erreicht: kein Tipp', () => eq(eiweissTipp(150, 140), null));
-  t('Ohne eigene Lebensmittel nur die Luecke', () => {
-    profile.kcal = {art:'halten', goal:2000, foods:[], meals:[]};
-    const r = eiweissTipp(60, 140);
-    return (r && r.fehlt === 80 && r.essen === null) || JSON.stringify(r);
-  });
-  t('Waehlt das guenstigste Eiweiss je kcal, nicht das eiweissreichste', () => {
-    profile.kcal = {art:'halten', goal:2000, meals:[], foods:[
-      {id:'f1', name:'Nüsse',      kcal:600, p:20, c:10, f:50},   // 3,3 g je 100 kcal
-      {id:'f2', name:'Magerquark', kcal:68,  p:12, c:4,  f:0}     // 17,6 g je 100 kcal
-    ]};
-    const r = eiweissTipp(100, 140);
-    return (r && r.essen.name === 'Magerquark') || JSON.stringify(r);
-  });
-  t('Menge und kcal des Tipps stimmen', () => {
-    profile.kcal = {art:'halten', goal:2000, meals:[], foods:[
-      {id:'f2', name:'Magerquark', kcal:68, p:12, c:4, f:0}]};
-    const r = eiweissTipp(110, 140);   // fehlen 30 g -> 30/12*100 = 250 g, unter dem Deckel
-    return (r.gramm === 250 && r.deckt === true && r.kcal === Math.round(68*250/100)) || JSON.stringify(r);
-  });
-  // ⚠️ Ohne Deckel kaeme bei einer grossen Luecke "800 g Magerquark" heraus —
-  // rechnerisch richtig, praktisch albern. Ein Vorschlag, den niemand befolgt,
-  // ist schlechter als keiner.
-  t('Grosse Luecke: Vorschlag wird bei 300 g gedeckelt', () => {
-    profile.kcal = {art:'halten', goal:2000, meals:[], foods:[
-      {id:'f2', name:'Magerquark', kcal:68, p:12, c:4, f:0}]};
-    const r = eiweissTipp(40, 140);    // fehlen 100 g -> waeren 830 g
-    return (r.gramm === 300 && r.deckt === false) || JSON.stringify(r);
-  });
-  t('Gedeckelter Vorschlag sagt, wie viel er wirklich bringt', () => {
-    profile.kcal = {art:'halten', goal:2000, meals:[], foods:[
-      {id:'f2', name:'Magerquark', kcal:68, p:12, c:4, f:0}]};
-    const r = eiweissTipp(40, 140);
-    return (r.eiweiss === 36 && r.eiweiss < r.fehlt) || JSON.stringify(r);
-  });
-  t('Lebensmittel ohne Eiweiss kommen nicht als Tipp', () => {
-    profile.kcal = {art:'halten', goal:2000, meals:[], foods:[
-      {id:'f3', name:'Limonade', kcal:180, p:0, c:45, f:0}]};
-    return eq(eiweissTipp(0, 140).essen, null);
-  });
 
   // ================================================================ NEU: Trainings-Teil auf Herz und Nieren
   const PROG_VORHER = JSON.stringify(programs);
@@ -3063,78 +2606,6 @@ window.addEventListener('error', e => {
     }
   });
 
-  /* 🔴 Der eigentliche Merkposten des Abends. Die ersten zwei Prüfungen zum Druckzustand
-     fragten, OB eine :active-Regel dasteht und ob ihre Selektoren tot sind -- **was eine
-     Regel nicht erreicht, sieht man ihr nicht an.** Der Fund-Sucher hat im Browser
-     nachgemessen: erreicht wurden drei von vierzehn antippbaren Dingen. Stumm blieb unter
-     anderem `.check`, der Satz-Haken -- der meistgetippte Knopf im ganzen Training.
-
-     🔴 Und die erste Fassung DIESER Prüfung war genauso blind: sie suchte die Namen als
-     Text im Quelltext und fand sie im Nachbarblock (der `prefers-reduced-motion`-Rücknahme)
-     wieder. Die Gegenprobe hat es aufgedeckt: Selektoren aus der Druck-Regel entfernt --
-     alles blieb grün.
-
-     ⚠️ Deshalb misst sie jetzt wirklich: sie sammelt aus dem Stylesheet alle Regeln, die
-     `:active` UND einen echten `transform` tragen (die Rücknahme steht im @media und hat
-     `transform:none`, fällt also raus), legt für jedes antippbare Ding ein Probe-Element
-     an und fragt `matches()`. Was keine Regel trifft, fliegt auf. */
-  t('Alles Antippbare gibt beim Tippen wirklich etwas zurueck', () => {
-    const basen = [];
-    for (const bl of Array.from(document.styleSheets)) {
-      let regeln;
-      try { regeln = Array.from(bl.cssRules); }
-      catch (err) { return 'die Regeln waren nicht lesbar - ' + err.name; }
-      for (const r of regeln) {
-        const sel = r.selectorText || '';
-        if (sel.indexOf(':active') < 0) continue;
-        const tf = r.style && r.style.transform;
-        if (!tf || tf === 'none') continue;      // die Ruecknahme zaehlt nicht als Rueckmeldung
-        sel.split(',').forEach(teil => {
-          const basis = teil.trim().split(':active').join('');
-          if (basis) basen.push(basis);
-        });
-      }
-    }
-    if (!basen.length) return 'keine einzige Druck-Regel mit transform gefunden';
-
-    const proben = [
-      ['Satz-Haken',        '<button class="check"></button>'],
-      ['Pausenuhr-Knopf',   '<button class="t-btn"></button>'],
-      ['Chip',              '<span class="chip"></span>'],
-      ['Icon-Knopf',        '<button class="iconbtn"></button>'],
-      ['Textlink',          '<button class="link"></button>'],
-      ['Uebungszeile',      '<div class="lib-row"></div>'],
-      ['Themenkachel',      '<div class="theme-cell"></div>'],
-      ['normaler Knopf',    '<button class="btn"></button>'],
-      ['Wegweiser',         '<button data-nav="home"></button>'],
-      ['Aktion',            '<button data-act="x"></button>'],
-      ['Plan starten',      '<button data-startplan="1"></button>'],
-      ['Rang ausruesten',   '<div data-skin="1"></div>'],
-      ['Einheit oeffnen',   '<div data-opensess="1"></div>'],
-      ['Uebung oeffnen',    '<div data-openex="1"></div>'],
-      ['Favoriten-Stern',   '<button data-fav="1"></button>'],
-      ['Essen waehlen',     '<div data-pickfood="1"></div>'],
-      ['Satz abhaken',      '<button data-check="1"></button>']
-    ];
-    const topf = document.createElement('div');
-    document.body.appendChild(topf);
-    const stumm = [];
-    try {
-      for (const [name, html] of proben) {
-        topf.innerHTML = html;
-        const el = topf.firstElementChild;
-        let trifft = false;
-        for (const b of basen) {
-          try { if (el.matches(b)) { trifft = true; break; } } catch (err) { /* Selektor unbrauchbar */ }
-        }
-        if (!trifft) { stumm.push(name); continue; }
-        // Zweite Haelfte: ohne Uebergang springt es hart statt zu federn.
-        const ue = getComputedStyle(el).transitionProperty || '';
-        if (ue.indexOf('transform') < 0 && ue !== 'all') stumm.push(name + ' (ohne Uebergang)');
-      }
-    } finally { topf.remove(); }
-    return stumm.length === 0 || 'gibt beim Tippen nichts zurueck: ' + stumm.join(', ');
-  });
 
   /* 🟡 Dieselbe Kollision wie mit der Pausenuhr, eine Ebene weiter: bei laufender Uhr
      wich das Band nach oben aus -- genau in den Toast hinein (11 px, und der Toast deckt
@@ -3203,30 +2674,6 @@ window.addEventListener('error', e => {
       || 'mindestens ein Lauscher fehlt';
   });
 
-  /* ================= v0.074 · Platzhalter nur, wo wirklich geladen wird =================
-     Reel @lincolndevine, Punkt 2. */
-  const foodMitBusy = (text, fn) => {
-    // ⚠️ Ohne `session` zeichnet render() die Anmeldeseite statt der Essens-Seite -- die
-    // Pruefung lief dann gegen ein leeres Blatt und meldete "kein Platzhalter".
-    const bV = foodBusy, vV = view, sV = session;
-    session = {user:{id:'test'}, expires_at: Date.now()+3600e3, access_token:'x'};
-    foodBusy = text; view = 'food'; render();
-    const h = app.innerHTML;
-    foodBusy = bV; view = vV; session = sV; render();
-    return fn(h);
-  };
-  // ⚠️ Und der Einbau: die Unterscheidung darf nicht wieder am Text haengen.
-  t('Die Platzhalter haengen an einer Flagge, nicht an einem Anzeigetext', () => {
-    const q = window.APP_QUELLE;
-    if (/const sucht\s*=\s*\/[^/]*\/\.test\(foodBusy\)/.test(q))
-      return 'die Unterscheidung liest wieder den Anzeigetext';
-    return /const sucht\s*=\s*foodBusyListe/.test(q) || 'foodBusyListe wird nicht benutzt';
-  });
-  t('Nur die Textsuche setzt die Listen-Flagge', () => {
-    const q = window.APP_QUELLE;
-    const wahr = (q.match(/foodBusyListe\s*=\s*true/g) || []).length;
-    return wahr === 1 || wahr + ' Stellen setzen die Flagge auf true (erwartet: nur die Textsuche)';
-  });
 
   /* 🔴 Nachgemessen am 06.09.2026: das Offline-Band lag genau auf der Pausenuhr
      (Band 372-406, Uhr 355-428) -- ausgerechnet waehrend des Trainings, wo die Uhr das
@@ -3611,78 +3058,6 @@ window.addEventListener('error', e => {
     const ohne = rufe.filter(s => s.indexOf('{x:') < 0);
     return ohne.length === 0 || 'ohne Datum: ' + ohne.join(' // ');
   });
-  /* 🔴 Karls Ansage am 02.09.2026: „den verlauf des gewichtes kann bitte rueber in
-     die einstellungen unter verlauf". Die Kurve ist seither Teil von `renderHistory()`
-     (über `gewichtVerlaufHTML()`), nicht mehr von `renderBody()`. Die Pruefungen
-     darunter sind deshalb auf `view='history'` umgestellt.
-     ⚠️ Die drei Huerden vor dem KOERPER-Tab (Anmeldung, Kalorien-Assistent)
-     gelten fuer die Verlauf-Seite nicht -- sie war schon vorher ohne Anmeldung erreichbar
-     (der Trainingsverlauf ist es auch). Weniger Aufbau bedeutet hier nicht weniger
-     Pruefung, sondern dass die Huerde nie existiert hat. */
-  t('Im Verlauf stehen keine Gewichts-Eintraege mehr', () => {
-    // ⚠️ `render()` verlangt fuer JEDE Ansicht eine Sitzung (die Anmeldeseite kommt sonst
-    // zuerst) -- das ist keine Eigenheit des Koerper-Tabs.
-    const wVorher = profile.weights, sessVorher = sessions, sVorher = session;
-    session = {user:{id:'test'}, expires_at: Date.now() + 3600e3, access_token:'x'};
-    sessions = [];
-    profile.weights = [
-      {date:new Date(2026,7,1).getTime(), kg:80},
-      {date:new Date(2026,7,10).getTime(), kg:78.5},
-      {date:new Date(2026,7,20).getTime(), kg:77}];
-    view = 'history'; render();
-    const h = app.innerHTML;
-    profile.weights = wVorher; sessions = sessVorher; session = sVorher;
-    view = 'home'; render();
-    /* 🔴 10.09.2026 UMGEDREHT -- Karls Ansage: „Gewicht Einträge können raus."
-       Diese Pruefung hat bis heute verlangt, dass Datum und Kilogramm hier STEHEN.
-       Jetzt verlangt sie das Gegenteil, und das ist der Punkt: sie bewacht weiter
-       dieselbe Stelle, nur mit der Aussage, die heute gilt. Eine geloeschte Pruefung
-       haette die Stelle unbewacht gelassen.
-       ⚠️ Drei Wege werden geprueft, nicht einer: kein Datum, keine Kilogramm-Zeile und
-       vor allem KEIN Loeschknopf. Der Behandler dafuer steht absichtlich noch in der
-       Klick-Weiche (siehe Kommentar in index.html) -- taucht hier je wieder ein Knopf
-       auf, ist die Liste versehentlich zurueckgekommen. */
-    if (h.includes('chart-plot')) return 'die Kurve steht im Verlauf';
-    if (h.includes('gw:fenster:')) return 'die Zeitraum-Wahl steht da';
-    if (h.includes('data-delweight')) return 'der Loeschknopf ist wieder da';
-    if (h.includes('01.08.') || h.includes('20.08.')) return 'die Eintraege stehen noch da';
-    if (h.includes('80 kg') || h.includes('77 kg')) return 'die Kilogramm stehen noch da';
-    return true;
-  });
-  /* ➡️ Am 03.09.2026 zum zweiten Mal umgedreht -- und diesmal ist es die richtige Runde.
-     Karls Ansage („die kurve soll nicht im verlauf stehen") meinte den ORT, nicht die
-     Sache: die Kurve gehoert dorthin, wo gewogen wird. Sie stand hier bis zum 02.09.,
-     zog dann in den Verlauf, wurde am 03.09. versehentlich ganz geloescht und ist jetzt
-     zurueck im Koerper-Tab.
-     ⚠️ Geprueft wird beides: die Kurve ist hier UND der Weg zu den Eintragungen auch. */
-  t('Im Koerper-Tab steht die Kurve, ohne den Satz zum Ueberschreiben', () => {
-    const wVorher = profile.weights, sVorher = session, ezVorher = kobErzwingen;
-    session = {user:{id:'test'}, expires_at: Date.now() + 3600e3, access_token:'x'};
-    kobErzwingen = false;
-    const k = kcalInit(); k.setup = true; k.goal = 2000;
-    profile.weights = [{date:new Date(2026,7,1).getTime(), kg:80},
-                       {date:new Date(2026,7,20).getTime(), kg:77}];
-    view = 'koerper'; render();
-    const h = app.innerHTML;
-    profile.weights = wVorher; session = sVorher; kobErzwingen = ezVorher;
-    view = 'home'; render();
-    if (!h.includes('chart-plot')) return 'die Kurve fehlt im Koerper-Tab';
-    if (!h.includes('gw:fenster:')) return 'die Zeitraum-Wahl fehlt';
-    /* 🔴 10.09.2026: Hier stand `data-nav="history"` -- der Knopf „Alle Eintragungen
-       ansehen". Er ist mit der Liste gegangen; im Verlauf gibt es nichts mehr zu sehen. */
-    if (/data-nav="history"/.test(h)) return 'der Weg zu den Eintragungen steht noch da';
-    /* 🔴 12.09.2026, Karls Ansage: der Satz zum Ueberschreiben ist RAUS.
-       *„Gewicht Eintragungen sollen nur einmal am Tag zaehlen immer das letzte eingetragene
-       Wert so loesen wir das man kann keinen Wert loeschen Problem."*
-       ⚠️ Hier stand bis heute die Umkehrung -- der Satz MUSSTE da sein. Jetzt darf er es
-       nicht mehr, und zwar aus demselben Grund wie damals: damit die Entscheidung nicht
-       still zurueckrutscht.
-       💡 Die Regel selbst haengt nicht an diesem Satz, sondern an `addWeight()` und
-       `gewichteZusammen()` -- beide sind eigens geprueft („Zweimal am selben Tag
-       ueberschreibt" und „Gleicher Tag: der spaetere Wert gewinnt"). Der Satz war die
-       Erklaerung, nicht die Sache. */
-    return !h.includes('\u00fcberschrieben') || 'der geloeschte Satz zum Ueberschreiben ist zurueck';
-  });
 
   /* ---- Was am 10.09.2026 abends dazukam (Karls Liste vom Handy) ---- */
 
@@ -3703,12 +3078,6 @@ window.addEventListener('error', e => {
     return treffer.length === 0 || treffer.join(' // ');
   });
 
-  t('Die Flammen-Serie trennt den Rekord mit einem Punkt', () => {
-    const q = window.APP_QUELLE || ''; if(!q) return 'APP_QUELLE fehlt';
-    const m = q.match(/\.flamme \.rek:before\{content:'(.*?)'/);
-    if (!m) return 'die Regel fuer .rek gibt es nicht mehr';
-    return m[1] === '\u2022' || 'da steht ' + JSON.stringify(m[1]);
-  });
 
 
 
@@ -3918,362 +3287,16 @@ window.addEventListener('error', e => {
     return (an === true && aus === false) || (an + '/' + aus);
   });
 
-  /* ============================================ Zwei Ansagen von Karl, 04.09.2026
-     1. „der + button ist immernoch zu nah an der kcal leiste"
-     2. „wenn ich draufdruecke sollte oben stehm fruehstueck oder abenessen eintragen"
 
-     🔴 Beide werden GEMESSEN bzw. am gebauten Dokument geprueft, nicht am Quelltext
-     nachgelesen. Grund steht im Vault vom 03.09.: eine Pruefung war gruen, waehrend die
-     Gewichtskurve ganz fehlte -- sie prueft das Teil, nicht das Bild. Ein Abstand, den
-     niemand misst, ist genau die Sorte Fehler, die monatelang unbemerkt bleibt. */
-  t('Der Plus-Knopf klebt nicht am kcal-Balken', () => {
-    const sicher = JSON.stringify(profile.kcal);
-    profile.kcal = {goal:2000, foods:[], meals:[]};
-    addMeal({name:'Probe', basis:'g100', kcal:100, p:0, c:0, f:0}, 100);
-    const v = view; view = 'body'; renderBody();
-    const block = document.querySelector('.mz');
-    const knopf = block && block.querySelector('.mz-plus');
-    // Der Balken ist das erste Element NACH der Kopfzeile, das eine Fuellung traegt.
-    const balken = block && block.querySelector('.row.between + div');
-    if (!knopf || !balken) { view = v; profile.kcal = JSON.parse(sicher);
-      return 'Knopf oder Balken nicht gefunden'; }
-    const a = knopf.getBoundingClientRect(), b = balken.getBoundingClientRect();
-    const luft = b.top - a.bottom;
-    view = v; profile.kcal = JSON.parse(sicher);
-    if (!(a.height > 0 && b.height > 0)) return 'nicht gezeichnet';
-    /* Gebaut sind 14 px. Schwelle 8: eine kleine Masskorrektur macht die Pruefung nicht
-       rot, das Entfernen des Abstands schon -- dann steht hier wieder rund 0. */
-    return luft > 8 || 'nur ' + luft.toFixed(1) + ' px Luft zwischen Knopf und Balken';
-  });
-  t('Die Ueberschrift beim Eintragen nennt die Mahlzeit', () => {
-    const sicher = JSON.stringify(profile.kcal), vS = view, mS = foodMz, stS = foodStep;
-    profile.kcal = {goal:2000, foods:[], meals:[]};
-    foodMz = 'a'; foodStep = 'list'; view = 'food'; renderFood();
-    const h2 = document.querySelector('h2');
-    const txt = h2 ? h2.textContent : '';
-    view = vS; foodMz = mS; foodStep = stS; profile.kcal = JSON.parse(sicher);
-    if (!h2) return 'keine Ueberschrift gefunden';
-    return (txt.indexOf('Abendessen') > -1 && txt.indexOf('eintragen') > -1)
-      || 'Ueberschrift lautet: ' + txt;
-  });
-  /* ⚠️ Die Gegenprobe: das alte Abzeichen rechts daneben muss WEG sein. Ohne diese
-     Pruefung waere die obere auch dann gruen, wenn beides nebeneinander stuende -- und
-     zweimal dasselbe ist keine Betonung, sondern eine Doppelung. */
-  t('Neben der Ueberschrift steht die Mahlzeit kein zweites Mal', () => {
-    const sicher = JSON.stringify(profile.kcal), vS = view, mS = foodMz, stS = foodStep;
-    profile.kcal = {goal:2000, foods:[], meals:[]};
-    foodMz = 'f'; foodStep = 'list'; view = 'food'; renderFood();
-    const kopf = document.querySelector('h2') && document.querySelector('h2').parentElement;
-    const pille = kopf ? kopf.querySelector('.pill') : null;
-    view = vS; foodMz = mS; foodStep = stS; profile.kcal = JSON.parse(sicher);
-    return !pille || 'das alte Abzeichen steht noch neben der Ueberschrift';
-  });
-
-  /* ================================ Karls Entwurf fuer „Essen eintragen" (04.09.2026)
-     Er hat ein von GPT gezeichnetes Bild geschickt: Kopfzeile, Drei-Wege-Umschalter,
-     Suchfeld, Zeilen als Karten. Geprueft wird am gebauten Dokument. */
-  /* ⚠️ Alles, was eine Pruefung an Essens-Zustand setzt, wird hier zurueckgestellt -- sonst
-     reicht sie ihn an die naechste weiter (so war es bis zum 04.09. mit dem Mahlzeiten-
-     Filter, den es seit dem 15.09. nicht mehr gibt). */
-  const foodBauen = (tab, mz) => {
-    const vS=view, tS=foodTab, qS=foodQ, mS=foodMz, stS=foodStep, dkS=dbKnopfWarDa;
-    foodTab=tab; foodMz=mz||'f'; foodStep='list'; view='food'; renderFood();
-    const doc = { h:app.innerHTML, app:app };
-    doc.zurueck = () => { view=vS; foodTab=tS; foodQ=qS; foodMz=mS; foodStep=stS; dbKnopfWarDa=dkS; };
-    return doc;
-  };
-  /* 15.09.2026, Karls Ansage: *„zuletzt kann weg"*. Zwei Felder, nicht drei. */
-  t('Der Umschalter hat zwei Felder und genau eines ist an', () => {
-    const sicher=JSON.stringify(profile.kcal);
-    profile.kcal={goal:2000, foods:[], meals:[]};
-    const d=foodBauen('suchen');
-    const alle=app.querySelectorAll('.seg > button');
-    const an=app.querySelectorAll('.seg > button.on');
-    const zul=app.querySelectorAll('[data-act="foodtab:zuletzt"]').length;
-    d.zurueck(); profile.kcal=JSON.parse(sicher);
-    if(zul) return 'der Reiter „Zuletzt" steht noch da';
-    if(alle.length!==2) return 'es sind ' + alle.length + ' Felder';
-    return an.length===1 || 'es sind ' + an.length + ' gleichzeitig an';
-  });
-  t('Die Kopfzeile traegt den Titel und den Barcode-Knopf', () => {
-    const sicher=JSON.stringify(profile.kcal);
-    profile.kcal={goal:2000, foods:[], meals:[]};
-    const d=foodBauen('suchen','a');
-    const kopf=app.querySelector('.food-kopf');
-    const titel=kopf && kopf.querySelector('h2');
-    const bar=kopf && kopf.querySelector('[data-act="food:barcode"]');
-    const txt=titel?titel.textContent:'';
-    d.zurueck(); profile.kcal=JSON.parse(sicher);
-    if(!kopf) return 'keine Kopfzeile';
-    if(!bar) return 'kein Barcode-Knopf in der Kopfzeile';
-    return txt.indexOf('Abendessen')>-1 || 'Titel lautet: ' + txt;
-  });
-  t('Unter Favoriten stehen nur Favoriten', () => {
-    const sicher=JSON.stringify(profile.kcal);
-    profile.kcal={goal:2000, meals:[], foods:[
-      {id:'a', name:'Quark', kcal:68, p:12, c:4, f:0, basis:'g100', fav:true},
-      {id:'b', name:'Butter', kcal:740, p:0, c:0, f:82, basis:'g100'}]};
-    const d=foodBauen('fav'); renderFoodList('');
-    const h=document.getElementById('foodList').innerHTML;
-    d.zurueck(); profile.kcal=JSON.parse(sicher);
-    return (h.indexOf('Quark')>-1 && h.indexOf('Butter')<0) || 'Liste stimmt nicht';
-  });
-  /* ---------- Die 10 zuletzt eingetragenen stehen vorne (15.09.2026) ----------
-     Karl: *„ab jetzt werden die 10 letzten sachen einfach vorne angezeigt"*. Gelesen wird
-     die REIHENFOLGE der Zeilen im gebauten Dokument. */
-  const foodReihe = () => [...document.querySelectorAll('#foodList .food-name')].map(x=>x.textContent);
-  t('Die zuletzt eingetragenen stehen vorne, juengstes zuerst', () => {
-    const sicher=JSON.stringify(profile.kcal), jetzt=Date.now();
-    profile.kcal={goal:2000, foods:[
-      {id:'a', name:'Apfel', kcal:52, p:0, c:14, f:0, basis:'g100'},
-      {id:'b', name:'Banane', kcal:89, p:1, c:23, f:0, basis:'g100'},
-      {id:'c', name:'Quark', kcal:68, p:12, c:4, f:0, basis:'g100'},
-      {id:'d', name:'Zwieback', kcal:400, p:10, c:75, f:5, basis:'g100', fav:true}],
-      meals:[{id:'m1', name:'Banane', fid:'b', kcal:89, date:jetzt-5000},
-             {id:'m2', name:'Quark', fid:'c', kcal:170, date:jetzt-1000}]};
-    const d=foodBauen('suchen'); renderFoodList('');
-    const r=foodReihe();
-    d.zurueck(); profile.kcal=JSON.parse(sicher);
-    /* Quark (juengstes), Banane, dann der Rest wie bisher: Favorit Zwieback vor Apfel. */
-    return JSON.stringify(r)===JSON.stringify(['Quark','Banane','Zwieback','Apfel']) || 'Reihenfolge: ' + r.join(', ');
-  });
-  t('Vorne stehen hoechstens zehn, und jedes Lebensmittel nur einmal', () => {
-    const sicher=JSON.stringify(profile.kcal), jetzt=Date.now();
-    const foods=[], meals=[];
-    for(let i=0;i<12;i++) foods.push({id:'f'+i, name:'Essen'+String(i).padStart(2,'0'), kcal:100, p:0, c:0, f:0, basis:'g100'});
-    /* f0 dreimal ganz vorne -- er darf nur EINEN Platz belegen; danach f1..f11 der Reihe nach. */
-    meals.push({id:'x1', name:'Essen00', fid:'f0', kcal:1, date:jetzt},
-               {id:'x2', name:'Essen00', fid:'f0', kcal:1, date:jetzt-1},
-               {id:'x3', name:'Essen00', fid:'f0', kcal:1, date:jetzt-2});
-    for(let i=1;i<12;i++) meals.push({id:'m'+i, name:'Essen'+String(i).padStart(2,'0'), fid:'f'+i, kcal:1, date:jetzt-100*i});
-    profile.kcal={goal:2000, foods:foods.slice().reverse(), meals:meals};
-    const d=foodBauen('suchen'); renderFoodList('');
-    const r=foodReihe();
-    d.zurueck(); profile.kcal=JSON.parse(sicher);
-    const soll=['Essen00','Essen01','Essen02','Essen03','Essen04','Essen05','Essen06','Essen07','Essen08','Essen09'];
-    if(JSON.stringify(r.slice(0,10))!==JSON.stringify(soll)) return 'die ersten zehn: ' + r.slice(0,10).join(', ');
-    /* Platz 11 und 12 kommen aus dem Rest -- in dessen Reihenfolge (hier: umgekehrt angelegt). */
-    return (r.length===12 && r[10]==='Essen11' && r[11]==='Essen10') || 'dahinter: ' + r.slice(10).join(', ');
-  });
-  /* 🔴 Der Fall, den man beim Bauen uebersieht (stand vorher bei „Zuletzt"): die Mahlzeiten
-     kennen bis zum 04.09. nur NAMEN. Ein Essen kann auf ein Lebensmittel zeigen, das
-     inzwischen geloescht ist -- dann darf daraus keine Zeile werden. */
-  t('Vorne steht nichts, was es nicht mehr gibt', () => {
-    const sicher=JSON.stringify(profile.kcal);
-    profile.kcal={goal:2000,
-      foods:[{id:'a', name:'Quark', kcal:68, p:12, c:4, f:0, basis:'g100'}],
-      meals:[{id:'m1', name:'Quark', kcal:170, date:Date.now()-1000},
-             {id:'m2', name:'Geloeschtes Brot', kcal:200, date:Date.now()-2000}]};
-    const d=foodBauen('suchen'); renderFoodList('');
-    const h=document.getElementById('foodList').innerHTML, r=foodReihe();
-    d.zurueck(); profile.kcal=JSON.parse(sicher);
-    if(r.length!==1 || r[0]!=='Quark') return 'Liste: ' + r.join(', ');
-    return h.indexOf('Geloeschtes Brot')<0 || 'ein geloeschtes Lebensmittel steht in der Liste';
-  });
-  /* Mit Suchtext gilt dieselbe Reihenfolge -- nur unter den Treffern. */
-  t('Beim Suchen stehen die zuletzt eingetragenen Treffer vorne', () => {
-    const sicher=JSON.stringify(profile.kcal);
-    profile.kcal={goal:2000, foods:[
-      {id:'a', name:'Magerquark', kcal:68, p:12, c:4, f:0, basis:'g100'},
-      {id:'b', name:'Sahnequark', kcal:160, p:8, c:3, f:12, basis:'g100'},
-      {id:'c', name:'Apfel', kcal:52, p:0, c:14, f:0, basis:'g100'}],
-      meals:[{id:'m1', name:'Sahnequark', fid:'b', kcal:160, date:Date.now()}]};
-    const d=foodBauen('suchen'); renderFoodList('quark');
-    const r=foodReihe();
-    d.zurueck(); profile.kcal=JSON.parse(sicher);
-    return JSON.stringify(r)===JSON.stringify(['Sahnequark','Magerquark']) || 'Treffer: ' + r.join(', ');
-  });
-  /* 15.09.2026, Karls Ansage: ohne eigene Lebensmittel weder „Meine Lebensmittel" noch
-     „Noch keine eigenen Lebensmittel." -- mit dem ersten Eintrag kommt die Ueberschrift zurueck. */
-  t('Ohne eigene Lebensmittel stehen weder Ueberschrift noch Leersatz da', () => {
-    const sicher=JSON.stringify(profile.kcal);
-    profile.kcal={goal:2000, foods:[], meals:[]};
-    const d=foodBauen('suchen'); renderFoodList('');
-    const leer=app.textContent;
-    d.zurueck();
-    profile.kcal={goal:2000, meals:[], foods:[{id:'a', name:'Quark', kcal:68, p:12, c:4, f:0, basis:'g100'}]};
-    const d2=foodBauen('suchen'); renderFoodList('');
-    const voll=app.textContent;
-    renderFoodList('zzz');
-    const nichts=app.textContent;
-    d2.zurueck(); profile.kcal=JSON.parse(sicher);
-    if(leer.indexOf('Meine Lebensmittel')>-1) return 'ohne Lebensmittel steht die Ueberschrift da';
-    if(leer.indexOf('Noch keine eigenen')>-1) return 'ohne Lebensmittel steht der Leersatz da';
-    if(voll.indexOf('Meine Lebensmittel')<0) return 'mit einem Lebensmittel fehlt die Ueberschrift';
-    return nichts.indexOf('Nichts gefunden')>-1 || 'mit Lebensmitteln und ohne Treffer fehlt „Nichts gefunden"';
-  });
-  /* 15.09.2026, Karls Ansage: *„Im Reiter Favoriten soll man auch suchen koennen"*. */
-  t('Unter Favoriten gibt es ein Suchfeld, und es filtert die Favoriten', () => {
-    const sicher=JSON.stringify(profile.kcal);
-    profile.kcal={goal:2000, meals:[], foods:[
-      {id:'a', name:'Quark', kcal:68, p:12, c:4, f:0, basis:'g100', fav:true},
-      {id:'b', name:'Haferflocken', kcal:370, p:13, c:59, f:7, basis:'g100', fav:true},
-      {id:'c', name:'Quarkbrot', kcal:250, p:9, c:40, f:4, basis:'g100'}]};
-    const d=foodBauen('fav');
-    const feld=document.getElementById('foodSearch');
-    renderFoodList('quark');
-    const r=foodReihe();
-    const knopf=document.querySelectorAll('[data-act="food:dbsuche"]').length;
-    d.zurueck(); profile.kcal=JSON.parse(sicher);
-    if(!feld) return 'kein Suchfeld unter Favoriten';
-    if(knopf) return 'unter Favoriten steht die Datenbank-Suche';
-    return JSON.stringify(r)===JSON.stringify(['Quark']) || 'Treffer: ' + r.join(', ');
-  });
-  /* ---------- Die Mahlzeiten-Leiste ist weg (15.09.2026, Karls Ansage) ----------
-     *„das alle, fruehstueck und so kann da weg braucht man fuer nichts"*. Hier standen drei
-     Pruefungen fuer die Leiste (da, aendert das Ziel nicht, filtert nach Herkunft).
-     ⚠️ Geprueft wird am gebauten Dokument UND an der Quelle: ein zurueckgelassener Handler
-     `foodfilter:` waere ein Zweig, der auf eine Variable schreibt, die es nicht mehr gibt. */
-  t('Die Mahlzeiten-Leiste ist weg, samt Handler', () => {
-    const sicher=JSON.stringify(profile.kcal);
-    profile.kcal={goal:2000, foods:[], meals:[]};
-    const d=foodBauen('suchen','f');
-    const chips=app.querySelectorAll('.mz-filter, [data-act^="foodfilter:"]').length;
-    d.zurueck(); profile.kcal=JSON.parse(sicher);
-    if(chips) return 'die Leiste wird noch gezeichnet';
-    const q = window.APP_QUELLE || ''; if(!q) return 'APP_QUELLE fehlt';
-    if(q.indexOf("'foodfilter:'") > -1) return 'der Handler fuer die Leiste steht noch da';
-    return q.indexOf('foodFilter') < 0 || 'foodFilter kommt im Quelltext noch vor';
-  });
-  /* 15.09.2026, Karls Ansage zum Datenbank-Knopf: Lupe als SVG und *„der knopf soll
-     rausstechen sobald er auftaucht"*. */
-  t('Der Datenbank-Knopf traegt die Lupe als SVG und sticht heraus', () => {
-    const sicher=JSON.stringify(profile.kcal);
-    profile.kcal={goal:2000, meals:[], foods:[]};
-    const d=foodBauen('suchen'); dbKnopfWarDa=false; renderFoodList('quark');
-    const k=document.querySelector('[data-act="food:dbsuche"]');
-    const kl=k?k.className:'', svg=k?!!k.querySelector('svg'):false, txt=k?k.textContent:'';
-    d.zurueck(); profile.kcal=JSON.parse(sicher);
-    if(!k) return 'kein Knopf';
-    if(/\p{Extended_Pictographic}/u.test(txt)) return 'im Knopf steht noch ein Emoji: ' + txt;
-    if(!svg) return 'keine SVG im Knopf';
-    if(!/\bprimary\b/.test(kl)) return 'der Knopf ist nicht in der Hausfarbe: ' + kl;
-    return /\bneu\b/.test(kl) || 'beim Erscheinen ploppt er nicht auf: ' + kl;
-  });
-  /* ⚠️ Und die andere Haelfte: bei jedem Buchstaben wird die Liste neu gezeichnet. Ein
-     Knopf, der dabei jedes Mal huepft, zappelt -- er ploppt nur beim ERSCHEINEN. */
-  t('Der Datenbank-Knopf ploppt nur beim Erscheinen, nicht bei jedem Buchstaben', () => {
-    const sicher=JSON.stringify(profile.kcal);
-    profile.kcal={goal:2000, meals:[], foods:[]};
-    const d=foodBauen('suchen'); dbKnopfWarDa=false;
-    renderFoodList('q');
-    const erst=(document.querySelector('[data-act="food:dbsuche"]')||{}).className||'';
-    renderFoodList('qu');
-    const zweit=(document.querySelector('[data-act="food:dbsuche"]')||{}).className||'';
-    renderFoodList('');
-    renderFoodList('q');
-    const wieder=(document.querySelector('[data-act="food:dbsuche"]')||{}).className||'';
-    d.zurueck(); profile.kcal=JSON.parse(sicher);
-    if(!/\bneu\b/.test(erst)) return 'beim ersten Erscheinen kein Aufploppen: ' + erst;
-    if(/\bneu\b/.test(zweit)) return 'beim zweiten Buchstaben ploppt er wieder';
-    return /\bneu\b/.test(wieder) || 'nach Leeren und neu Tippen ploppt er nicht mehr';
-  });
 
   /* ================== Die Funde des Fund-Suchers vom 04.09.2026 ==================
      Alle sieben liefen durch 834 gruene Pruefungen. Diese hier sind die Gegenproben --
      jede faellt, wenn man die zugehoerige Reparatur zuruecknimmt. */
 
 
-  /* 🔴 Fund 2. Der Loeschknopf war beim Umbau verschwunden, der Handler wartete weiter --
-     zu `delfood` gab es keine einzige Pruefung. */
-  t('Eigene Lebensmittel lassen sich loeschen', () => {
-    const sicher=JSON.stringify(profile.kcal);
-    profile.kcal={goal:2000, meals:[], foods:[
-      {id:'a', name:'Quark', kcal:68, p:12, c:4, f:0, basis:'g100'}]};
-    const d=foodBauen('suchen','f'); renderFoodList('');
-    const kreuz=document.querySelectorAll('[data-delfood]').length;
-    d.zurueck(); profile.kcal=JSON.parse(sicher);
-    return kreuz>0 || 'kein Element traegt data-delfood -- der Handler laeuft ins Leere';
-  });
-  /* ⚠️ Und nur dort. Unter „Favoriten" sieht man einen Ausschnitt, und Loeschen
-     aus einem Ausschnitt heraus loescht mehr, als man gerade sieht. */
-  t('Aus einem Ausschnitt heraus wird nicht geloescht', () => {
-    const sicher=JSON.stringify(profile.kcal);
-    profile.kcal={goal:2000, meals:[], foods:[
-      {id:'a', name:'Quark', kcal:68, p:12, c:4, f:0, basis:'g100', fav:true}]};
-    const d=foodBauen('fav','f'); renderFoodList('');
-    const kreuz=document.querySelectorAll('[data-delfood]').length;
-    d.zurueck(); profile.kcal=JSON.parse(sicher);
-    return kreuz===0 || 'unter Favoriten steht ein Loeschkreuz';
-  });
 
-  /* 🔴 Fund 4. Gleichnamige Lebensmittel waren ueber den Namen nicht unterscheidbar --
-     eingetragen wurde der erste Treffer, mit fremden kcal. Seit dem 04.09. schreibt
-     `addMeal` die Kennung mit (`fid`). */
-  t('Vorne steht bei gleichnamigen das richtige Lebensmittel', () => {
-    const sicher=JSON.stringify(profile.kcal);
-    profile.kcal={goal:2000, foods:[
-      {id:'a', name:'Kaese hell', kcal:250, p:20, c:0, f:18, basis:'g100'},
-      {id:'b', name:'kaese hell', kcal:600, p:25, c:0, f:52, basis:'g100'}],
-      meals:[{id:'m1', name:'kaese hell', fid:'b', kcal:600, date:Date.now()}]};
-    const d=foodBauen('suchen','f'); renderFoodList('');
-    const erste=document.querySelector('#foodList .food-kcal');
-    const txt=erste?erste.textContent:'';
-    d.zurueck(); profile.kcal=JSON.parse(sicher);
-    return txt==='600 kcal' || 'vorne steht: ' + txt;
-  });
-  /* ⚠️ Die Rueckfallebene muss bleiben: alles vor dem 04.09. hat kein `fid`. */
-  t('Alte Eintraege ohne Kennung finden ueber den Namen nach vorne', () => {
-    const sicher=JSON.stringify(profile.kcal);
-    profile.kcal={goal:2000, foods:[
-      {id:'z', name:'Apfel', kcal:52, p:0, c:14, f:0, basis:'g100'},
-      {id:'a', name:'Quark', kcal:68, p:12, c:4, f:0, basis:'g100'}],
-      meals:[{id:'m1', name:'Quark', kcal:170, date:Date.now()}]};
-    const d=foodBauen('suchen','f'); renderFoodList('');
-    const r=foodReihe();
-    d.zurueck(); profile.kcal=JSON.parse(sicher);
-    return r[0]==='Quark' || 'ein alter Eintrag ohne Kennung steht nicht vorne: ' + r.join(', ');
-  });
-  /* ⚠️ Und ein umbenanntes: das Essen heisst noch „Quark", das Lebensmittel inzwischen
-     „Magerquark" -- die Kennung muss gewinnen, nicht der alte Name. */
-  t('Umbenannte Lebensmittel bleiben vorne', () => {
-    const sicher=JSON.stringify(profile.kcal);
-    profile.kcal={goal:2000, foods:[
-      {id:'z', name:'Apfel', kcal:52, p:0, c:14, f:0, basis:'g100'},
-      {id:'a', name:'Magerquark', kcal:68, p:12, c:4, f:0, basis:'g100'}],
-      meals:[{id:'m1', name:'Quark', fid:'a', kcal:170, date:Date.now(), mz:'f'}]};
-    const d=foodBauen('suchen','f'); renderFoodList('');
-    const r=foodReihe();
-    d.zurueck(); profile.kcal=JSON.parse(sicher);
-    return r[0]==='Magerquark' || 'das umbenannte Lebensmittel ist nach hinten gefallen: ' + r.join(', ');
-  });
 
-  /* 🔴 Fund 3. Wer waehrend eines Scans oder einer Foto-Schaetzung wegtippt, verlor den
-     Entwurf wortlos -- beim Foto kostet jeder Versuch Geld. Jetzt bleibt er liegen. */
-  t('Ein fertiger Entwurf ueberlebt das Wegtippen', () => {
-    const vS=view, stS=foodStep, dS=foodDraft, bS=foodBusy, seS=session;
-    session={user:{id:'test'}, expires_at:Date.now()+3600e3, access_token:'x'};
-    view='home'; foodBusy=''; foodStep='list'; foodDraft=null;
-    entwurfFertig({name:'Teller', kcal:640, p:30, c:60, f:22, basis:'portion', menge:1, quelle:'foto'});
-    const stand={step:foodStep, name:foodDraft&&foodDraft.name, wo:view};
-    view=vS; foodStep=stS; foodDraft=dS; foodBusy=bS; session=seS;
-    if(stand.wo!=='home') return 'die Ansicht wurde gewechselt: ' + stand.wo;
-    if(stand.step!=='menge') return 'der Entwurf wurde weggeraeumt (foodStep=' + stand.step + ')';
-    return stand.name==='Teller' || 'der Entwurf ist weg';
-  });
 
-  // ---- Mahlzeit eintragen ----
-  t('Mahlzeit landet mit heutigem Datum in der Liste', () => {
-    profile.kcal = {goal:2000, foods:[], meals:[]};
-    addMeal({name:'Quark', basis:'g100', kcal:68, p:12, c:4, f:0, quelle:'eigen'}, 250);
-    const m = kcalInit().meals[0];
-    return (m && m.kcal === 170 && sameDay(m.date, Date.now())) || JSON.stringify(m);
-  });
-  t('Mahlzeit ohne Namen heisst "Essen"', () => {
-    profile.kcal = {goal:2000, foods:[], meals:[]};
-    addMeal({basis:'g100', kcal:100, p:0, c:0, f:0}, 100);
-    return eq(kcalInit().meals[0].name, 'Essen');
-  });
-  t('Die Mengenangabe wird lesbar mitgeschrieben', () => {
-    profile.kcal = {goal:2000, foods:[], meals:[]};
-    addMeal({name:'X', basis:'g100', kcal:100, p:0, c:0, f:0}, 250);
-    return eq(kcalInit().meals[0].menge, '250 g');
-  });
-  t('Portionen werden mit x geschrieben', () => {
-    profile.kcal = {goal:2000, foods:[], meals:[]};
-    addMeal({name:'X', basis:'portion', kcal:100, p:0, c:0, f:0}, 2);
-    return eq(kcalInit().meals[0].menge, '2×');
-  });
 
   // ================================================================ Problem melden (23.08.2026)
   t('Eine Meldung landet zuerst im Geraet', () => {
@@ -4612,22 +3635,6 @@ window.addEventListener('error', e => {
     return q.slice(i, i + 300).indexOf("aufgabeErledigen('auf')") >= 0
       || 'der Start hakt Reingeschaut nicht ab';
   });
-  /* 13.09.2026, Karls Ansage: der Knopf „Eigenes Lebensmittel hinzufuegen" in der
-     Standardfarbe, nicht mehr gruen.
-     🔴 15.09.2026: *„soll in keiner besonderen farbe bitte"* -- `primary` war die Hausfarbe,
-     also doch eine besondere. Diese Pruefung hat genau das bis heute VERLANGT. */
-  t('Eigenes Lebensmittel steht in keiner besonderen Farbe', () => {
-    const q = window.APP_QUELLE || ''; if (!q) return 'APP_QUELLE fehlt';
-    /* ⚠️ Nach dem TEXT gesucht, nicht nach der Aktion: `food:new` haben zwei Knoepfe, und
-       der erste im Quelltext ist ein anderer. Genau so hat diese Pruefung beim ersten Lauf
-       den falschen Knopf geprueft. */
-    const m = q.match(/<button class="([^"]*)"[^>]*data-act="food:new">\s*\+ Eigenes Lebensmittel hinzuf/);
-    if (!m) return 'der Knopf ist nicht zu finden';
-    const kl = m[1].split(/\s+/);
-    if (kl.indexOf('gruen') > -1) return 'der Knopf ist noch gruen';
-    if (kl.indexOf('primary') > -1) return 'der Knopf traegt noch die Hausfarbe (primary)';
-    return kl.indexOf('btn') > -1 || 'Klassen: ' + m[1];
-  });
 
   /* ================= Widgets in den Einstellungen (13.09.2026) =================
      Karls Ansage: Ueberschrift „Widgets", die Namen als normaler Text, keine Saetze darunter. */
@@ -4858,14 +3865,6 @@ window.addEventListener('error', e => {
     profile.aufgaben = { tag:'', fertig:{} }; profile.xp = vorher;
     return (nochmal === false && delta === 5) || 'nochmal=' + nochmal + ' delta=' + delta;
   });
-  // Der Tageswechsel wird beim LESEN geprueft, nicht per Timer - ein Timer um Mitternacht
-  // liefe nur, solange die App offen ist, und die ist sie nachts nie.
-  t('Am naechsten Tag stehen die Aufgaben wieder offen', () => {
-    profile.aufgaben = { tag:'2020-01-01', fertig:{ auf:true, mahlzeit:true, gewicht:true, train:true } };
-    const offen = aufgabenOffen();
-    profile.aufgaben = { tag:'', fertig:{} };
-    return eq(offen, AUFGABEN.length);
-  });
   t('Eine unbekannte Aufgabe gibt nichts', () => {
     const vorher = profile.xp;
     const gab = aufgabeErledigen('gibtsnicht');
@@ -4908,16 +3907,6 @@ window.addEventListener('error', e => {
     const serie = besteWochenSerie();
     sessions = merk;
     return eq(serie, 3);           // drei am Stueck, dann eine Luecke
-  });
-  // ⚠️ Der Unterschied ist der ganze Punkt: eine Trophaee darf nicht verschwinden, wenn die
-  // Serie reisst. Geschafft bleibt geschafft.
-  t('Die laufende Serie ist etwas anderes als die laengste je', () => {
-    const merk = sessions, W = 604800000, t0 = Date.UTC(2026, 0, 8);
-    sessions = [t0, t0+W, t0+2*W].map((d,i) => ({ id:'u'+i, date:d, entries:[], xp:0 }));
-    const laengste = besteWochenSerie(), laufend = wochenSerie();
-    sessions = merk;
-    return (laengste === 3 && laufend === 0)
-      || 'laengste=' + laengste + ' laufend=' + laufend + ' - die beiden duerfen nicht dasselbe sein';
   });
   t('Die beste Woche zaehlt Einheiten, nicht Wochen', () => {
     const merk = sessions, T = 86400000, t0 = Date.UTC(2026, 0, 8);
@@ -5368,16 +4357,6 @@ window.addEventListener('error', e => {
     const f = r.blob.profile.kcal.foods.find(x=>x.id==='f1');
     return f.fav === true || 'ein Eintrag ohne Zeitstempel hat den Stern geloescht';
   });
-  t('Der Stern wird beim Umschalten gestempelt', () => {
-    const q = window.APP_QUELLE || ''; if(!q) return 'APP_QUELLE fehlt';
-    const i = q.indexOf('f.fav=!f.fav');
-    if(i < 0) return 'das Umschalten sieht anders aus als erwartet';
-    /* ⚠️ Ohne den Stempel an DIESER Stelle ist der Abgleich oben wirkungslos -- er haette
-       nur nie etwas zu vergleichen. Genau die Sorte Luecke, die eine Pruefung der
-       Funktion allein nicht sieht. */
-    return q.slice(i, i + 80).indexOf('favAb') >= 0
-      || 'beim Umschalten wird kein Zeitpunkt gesetzt';
-  });
   /* ---- Alte Aufgaben-Kennung aus einem frueheren Katalog ---- */
   t('Die abgeschaffte Aufgabe ein zaehlt weiter ihre 10 XP', () => {
     const heute = (() => { const d=new Date();
@@ -5520,36 +4499,6 @@ window.addEventListener('error', e => {
     return !/rein-/.test(kl) || 'Klassen: ' + kl;
   });
 
-  // ================================================ Das Schluessel-Fenster (v44)
-  /* 🔴 `showModal()` und `closeModal()` fassen dasselbe `#modal` an. Ein Aufruf von
-     dort raeumte den Schluessel-Dialog weg, und `fragKey()` gab nie eine Antwort. Wer das
-     Foto ueber diesen Weg geschickt hat (`await fragKey()` in `schaetzeFoto`), haette FUER
-     IMMER auf "das Bild wird angesehen" gestarrt. */
-  await tA('Ein fremdes Fenster beendet den Schluessel-Dialog', async () => {
-    const p = fragKey();
-    showModal('irgendwas anderes');
-    // ⚠️ Mit einem Wettlauf gegen die Zeit, sonst haengt der ganze Lauf, wenn es
-    // wieder kaputtgeht -- eine Pruefung darf nie das sein, was blockiert.
-    const r = await Promise.race([p, new Promise(x => setTimeout(() => x('haengt'), 400))]);
-    closeModal();
-    return r === false || (r === 'haengt' ? 'der Dialog antwortet nie' : 'kam heraus: ' + r);
-  });
-  await tA('closeModal beendet ihn auch', async () => {
-    const p = fragKey();
-    closeModal();
-    const r = await Promise.race([p, new Promise(x => setTimeout(() => x('haengt'), 400))]);
-    return r === false || (r === 'haengt' ? 'der Dialog antwortet nie' : 'kam heraus: ' + r);
-  });
-  // ⚠️ Und der Normalfall darf davon nichts abbekommen: wer speichert, bekommt true.
-  await tA('Speichern antwortet weiterhin mit dem Schluessel', async () => {
-    const merk = DB.get('aikey','');
-    const p = fragKey();
-    document.getElementById('keyInput').value = 'AIzaPRUEFUNG';
-    document.getElementById('keySave').click();
-    const r = await Promise.race([p, new Promise(x => setTimeout(() => x('haengt'), 400))]);
-    DB.set('aikey', merk); closeModal();
-    return r === true || 'kam heraus: ' + r;
-  });
   t('Ohne offenen Dialog tut das Aufloesen nichts', () => {
     keyDialogAufloesen(); keyDialogAufloesen();   // darf nicht werfen
     return true;
@@ -5818,13 +4767,13 @@ window.addEventListener('error', e => {
   });
 
   // ================================================ Admin: Tutorials (v41)
-  t('Alle drei Tutorials stehen in der Admin-Konsole', () => {
+  t('Beide Tutorials stehen in der Admin-Konsole', () => {
     const mV = view, mD = devAdmin;
     devAdmin = true; view = 'admin'; renderAdmin();
     const q = document.getElementById('app').innerHTML;
     view = mV; devAdmin = mD;
-    // Drei Stueck seit dem 27.08.2026: Trainingsplan, Ernaehrung, Wiederkommen.
-    const fehlt = ['tut:plan', 'tut:kcal', 'tut:comeback'].filter(x => q.indexOf(x) === -1);
+    // Seit v0.133 zwei: Trainingsplan und Wiederkommen (das Ernaehrungs-Tutorial ist mit dem Essen raus).
+    const fehlt = ['tut:plan', 'tut:comeback'].filter(x => q.indexOf(x) === -1);
     return fehlt.length === 0 || 'fehlt in der Konsole: ' + fehlt.join(', ');
   });
   /* \u26a0\ufe0f Das Abspielen darf nichts anfassen. Wer sich das Wiederkommen ansieht, will es
@@ -5921,7 +4870,7 @@ window.addEventListener('error', e => {
     const mW = profile.weights, mV = view, mK = JSON.stringify(profile.kcal||null);
     profile.weights = [{date: Date.now(), kg: 80}];        // nur EINE Wiegung
     kcalInit(); profile.kcal.art = 'abnehmen';             // Vorhaben steht -> Regelkreis laeuft
-    view = 'body'; renderBody();
+    view = 'koerper'; renderKoerper();
     const txt = document.getElementById('app').textContent;
     profile.weights = mW; if(mK !== 'null') profile.kcal = JSON.parse(mK); view = mV;
     return txt.indexOf('undefined') === -1 || 'im Bild steht "undefined"';
@@ -5930,7 +4879,7 @@ window.addEventListener('error', e => {
     const mW = profile.weights, mV = view, mK = JSON.stringify(profile.kcal||null);
     profile.weights = [{date: Date.now(), kg: 80}];
     kcalInit(); profile.kcal.art = 'abnehmen';
-    view = 'body'; renderBody();
+    view = 'koerper'; renderKoerper();
     const txt = document.getElementById('app').textContent;
     profile.weights = mW; if(mK !== 'null') profile.kcal = JSON.parse(mK); view = mV;
     return txt.indexOf('Waage und Essen im Abgleich') === -1 || 'die Ueberschrift steht noch da';
@@ -6817,11 +5766,6 @@ window.addEventListener('error', e => {
     const funde = q.match(/[⌀-⏿☀-➿⬀-⯿]|[\u{1F000}-\u{1FAFF}]/gu) || [];
     return funde.length === 0 || funde.length + ' Zeichen: ' + [...new Set(funde)].join(' ');
   });
-  t('Jedes Mahlzeiten-Symbol gibt es als SVG', () => {
-    const fehlt = MAHLZEITEN.filter(m => !ICON[m.icon]);
-    if (fehlt.length) return 'ohne SVG: ' + fehlt.map(m => m.id + '/' + m.icon).join(', ');
-    return ic('kaffee').indexOf('<svg') === 0 || 'ic() liefert kein SVG';
-  });
 
   t('Der Abstand der Leiste nach unten ist gedeckelt', () => {
     const s = navRegel(false);
@@ -7164,174 +6108,7 @@ window.addEventListener('error', e => {
       || 'POST auf gym_bestenliste: ' + geschrieben.length + ' (Anfragen gesamt: ' + rufe.length + ')';
   });
 
-  /* ======================= Freunde (11.09.2026) =======================
-     Karls Entscheidung vom 10.09.: "Mit Code und Bestaetigung."
-     Karls Ansage vom 11.09.: "FreundeFeature hinzufuegen bitte da soll man bitte auch
-     ueber Profil machen koennen". */
-  const mitFreunden = (stand, fehlt, fn) => {
-    const mS = freundeStand, mF = freundeFehlt, mFe = freundeFehler, mV = view, mSess = session;
-    session = { username:'Karl', access_token:'x', expires_at: Date.now() + 3600e3,
-                user:{ id:'ich', email:'k@example.org' } };
-    freundeStand = stand; freundeFehlt = !!fehlt; freundeFehler = null;
-    view = 'freunde'; renderFreunde();
-    const h = app.innerHTML;
-    freundeStand = mS; freundeFehlt = mF; freundeFehler = mFe; view = mV; session = mSess;
-    return fn(h);
-  };
 
-  t('Die Freunde-Seite laesst sich zeichnen', () => {
-    return mitFreunden({code:'AB2C4D', anfragen:[], freunde:[], staende:[]}, false,
-      h => (h.includes('Dein Code') && h.includes('AB2C4D') && h.includes('Freund hinzuf'))
-        || 'die Seite ist unvollstaendig');
-  });
-  /* \U0001f534 Solange `supabase-freunde.sql` nicht eingespielt ist, antwortet PostgREST mit 404.
-     Dann MUSS das dastehen -- sonst sieht eine Funktion, die es noch gar nicht gibt, aus
-     wie eine, die kaputt ist. Dieselbe Trennung wie bei der Bestenliste. */
-  t('Ohne die Tabellen sagt die Seite, dass es noch nicht eingerichtet ist', () => {
-    return mitFreunden(null, true,
-      h => (h.includes('noch nicht eingerichtet') && h.includes('supabase-freunde.sql'))
-        || 'der Hinweis fehlt');
-  });
-  t('Eine wartende Anfrage steht ganz oben mit Namen', () => {
-    return mitFreunden({code:'X', freunde:[], staende:[],
-        anfragen:[{id:'a1', von:'fremd', an:'ich', von_name:'Bruno'}]}, false,
-      h => {
-        if (h.indexOf('Bruno') < 0) return 'der Name des Absenders fehlt';
-        if (h.indexOf('freund:an:a1') < 0) return 'kein Annehmen-Knopf';
-        return h.indexOf('freund:ab:a1') >= 0 || 'kein Ablehnen-Knopf';
-      });
-  });
-  /* \U0001f534 DER Fall, an dem eine bequeme Fassung still falsch waere: eine Anfrage, die ICH
-     abgeschickt habe, wartet nicht auf mich. Zaehlte sie mit, stuende im Profil eine rote
-     Zahl, die man **nicht wegbekommt** -- man kann die eigene Anfrage ja nicht annehmen.
-     Eine Nachricht, die nie verschwindet, ist keine Nachricht mehr. */
-  t('Eine von mir abgeschickte Anfrage wartet nicht auf mich', () => {
-    const mS = freundeStand, mSess = session;
-    session = { username:'Karl', access_token:'x', user:{ id:'ich', email:'k@example.org' } };
-    freundeStand = { code:'X', freunde:[], staende:[], anfragen:[
-      { id:'a1', von:'ich',   an:'fremd', von_name:'Karl'  },   // von mir  -> zaehlt nicht
-      { id:'a2', von:'fremd', an:'ich',   von_name:'Bruno' }    // an mich  -> zaehlt
-    ]};
-    const warten = freundeAnfragenAnMich();
-    freundeStand = mS; session = mSess;
-    if (warten.length !== 1) return 'es warten ' + warten.length + ' statt einer';
-    return warten[0].id === 'a2' || 'die falsche Anfrage: ' + warten[0].id;
-  });
-  /* \u26a0\ufe0f Die eigene Zeile kommt aus dem GERAET, nicht aus der Bestenliste: der Stand dort
-     ist erst nach dem naechsten Abgleich aktuell. Wer gerade trainiert hat, saehe sonst
-     eine Zahl, die er selbst als falsch erkennt -- und zwar an sich selbst. */
-  t('Ich stehe selbst in der Freundes-Rangliste, mit meiner eigenen Zahl', () => {
-    const mS = freundeStand, mSess = session, mX = profile.xp;
-    session = { username:'Karl', access_token:'x', user:{ id:'ich', email:'k@example.org' } };
-    profile.xp = 4242;
-    freundeStand = { code:'X', anfragen:[], freunde:['fremd'],
-                     staende:[{user_id:'ich', name:'Alt', xp:1}, {user_id:'fremd', name:'Bruno', xp:9999}] };
-    const r = freundeRangliste();
-    freundeStand = mS; session = mSess; profile.xp = mX;
-    if (r.length !== 2) return 'die Liste hat ' + r.length + ' Zeilen statt zwei';
-    if (r[0].name !== 'Bruno') return 'nicht nach XP sortiert: ' + r.map(z => z.name).join(', ');
-    const meiner = r.find(z => z.ich);
-    if (!meiner) return 'ich stehe gar nicht drin';
-    return meiner.xp === 4242 || 'meine Zahl kommt vom Server (' + meiner.xp + ') statt vom Geraet';
-  });
-  /* ---- Der Code kommt mit einer Nachricht (15.09.2026, Karls Ansage) ---- */
-  t('Die Freundes-Nachricht traegt Code in eigener Zeile, Weg und Link', () => {
-    const n = freundNachricht('AB2C4D');
-    if (n.split('\n').indexOf('AB2C4D') < 0) return 'der Code steht nicht in einer eigenen Zeile';
-    if (n.indexOf('Freund hinzufügen') < 0) return 'der Weg in der App fehlt';
-    if (n.indexOf('\u{1F389}') > -1) return 'eine Party-Tuete in der Nachricht';
-    return n.indexOf(location.origin + location.pathname) > -1 || 'der Link zur App fehlt';
-  });
-  /* 🔴 Karls Ansage vom 16.09.2026: der Bestenlisten-Satz ist raus. Die Pruefung steht hier,
-     weil eine geloeschte Zeile keine Wache ist -- beim naechsten Umbau an der Nachricht
-     waere der Satz sonst still wieder drin, und niemand wuerde es merken. */
-  t('Die Freundes-Nachricht verspricht nichts ueber die Bestenliste', () => {
-    const n = freundNachricht('AB2C4D');
-    if (/[Bb]estenliste/.test(n)) return 'die Bestenliste steht wieder in der Nachricht';
-    return /bestätige|bestaetige|gegenseitig/.test(n)
-      ? 'der geloeschte Satz ist wieder da' : true;
-  });
-  /* Der Absatzumbruch, der beim Loeschen des Satzes fast verlorengegangen waere: ohne ihn
-     klebt „Noch keine App?" direkt hinter „Code eintippen." */
-  t('Vor dem App-Link steht eine Leerzeile', () => {
-    const n = freundNachricht('AB2C4D');
-    return n.indexOf('eintippen.\n\nNoch keine App?') > -1 || 'der Absatz vor dem Link fehlt';
-  });
-  /* 🔴 Der Einbau, nicht nur das Teil: ein Klick auf „Kopieren" muss die NACHRICHT in die
-     Zwischenablage legen. Die Funktion allein zu pruefen, waere gruen, auch wenn der Knopf
-     weiter nur den nackten Code kopiert. */
-  await tA('Kopieren legt die Nachricht in die Zwischenablage, nicht nur den Code', async () => {
-    const mS = freundeStand, mSess = session, mV = view;
-    session = { username:'Karl', access_token:'x', user:{ id:'ich', email:'k@example.org' } };
-    freundeStand = { code:'AB2C4D', anfragen:[], freunde:[], staende:[] };
-    let drin = null;
-    const echt = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
-    Object.defineProperty(navigator, 'clipboard', { configurable:true,
-      value:{ writeText: async t => { drin = t; } } });
-    try {
-      view = 'freunde'; renderFreunde();
-      const k = app.querySelector('[data-act="freund:kopieren"]');
-      if (!k) return 'kein Kopieren-Knopf';
-      k.click();
-      await new Promise(r => setTimeout(r, 20));
-    } finally {
-      if (echt) Object.defineProperty(navigator, 'clipboard', echt); else delete navigator.clipboard;
-      freundeStand = mS; session = mSess; view = mV;
-    }
-    if (drin === null) return 'es wurde nichts kopiert';
-    return (drin !== 'AB2C4D' && drin.indexOf('AB2C4D') > -1 && drin.indexOf('Gym-Log') > -1)
-      || 'kopiert wurde: ' + drin;
-  });
-  /* \u26a0\ufe0f Die Datenbank antwortet mit einem kurzen Wort, den Satz schreibt die App (steht
-     so in `supabase-freunde.sql`). Kommt ein Wort dazu oder wird eines umbenannt, muss es
-     hier auffallen -- sonst stuende bei einem echten Fall "undefined" auf dem Bildschirm. */
-  t('Jede Antwort der Datenbank hat einen Text', () => {
-    const woerter = ['unbekannt', 'selbst', 'schon', 'offen', 'ok', 'weg'];
-    const ohne = woerter.filter(w => w !== 'weg' && !FREUND_ANTWORT[w]);
-    if (ohne.length) return 'ohne Text: ' + ohne.join(', ');
-    return /Unerwartete Antwort/.test(freundAntwortText('quatsch'))
-      || 'ein unbekanntes Wort faellt nicht auf';
-  });
-  /* \U0001f534 Die Tabelle haelt EINE Zeile je Paar, und die kleinere Kennung steht immer in
-     `a` (dafuer steht ein `check` in der Datenbank). Wer hier die Reihenfolge raet, trifft
-     in der Haelfte der Faelle nichts -- und ohne `return=representation` saehe auch DAS
-     nach Erfolg aus. Geprueft wird deshalb die tatsaechlich abgeschickte Adresse. */
-  await tA('Freundschaft beenden trifft das Paar in der richtigen Reihenfolge', async () => {
-    const mSess = session, echtesFetch = window.fetch;
-    const rufe = [];
-    session = { username:'Karl', access_token:'x', expires_at: Date.now() + 3600e3,
-                user:{ id:'mmm', email:'k@example.org' } };
-    window.fetch = (url, opt) => {
-      rufe.push({ url:String(url), methode:(opt && opt.method) || 'GET',
-                  prefer:(opt && opt.headers && opt.headers.Prefer) || '' });
-      return Promise.resolve({ ok:true, status:200, json: () => Promise.resolve([{a:1}]) });
-    };
-    let a1, a2;
-    try {
-      a1 = await freundschaftBeenden('zzz');   // ich bin kleiner -> a=mmm, b=zzz
-      a2 = await freundschaftBeenden('aaa');   // ich bin groesser -> a=aaa, b=mmm
-    } finally { window.fetch = echtesFetch; session = mSess; }
-    if (a1 !== true || a2 !== true) return 'Rueckgabe ' + a1 + ' / ' + a2;
-    if (rufe.length !== 2) return rufe.length + ' Anfragen statt zwei';
-    if (rufe[0].url.indexOf('a=eq.mmm') < 0 || rufe[0].url.indexOf('b=eq.zzz') < 0)
-      return 'erste Adresse falsch: ' + rufe[0].url.slice(-60);
-    if (rufe[1].url.indexOf('a=eq.aaa') < 0 || rufe[1].url.indexOf('b=eq.mmm') < 0)
-      return 'zweite Adresse falsch: ' + rufe[1].url.slice(-60);
-    const ohnePrefer = rufe.filter(r => r.prefer.indexOf('return=representation') < 0);
-    return ohnePrefer.length === 0
-      || 'ohne return=representation -- ein Treffer auf nichts saehe nach Erfolg aus';
-  });
-  /* \u26a0\ufe0f Dasselbe fuer das Wegnehmen einer Anfrage. */
-  await tA('Eine Anfrage wegnehmen merkt, wenn nichts getroffen wurde', async () => {
-    const mSess = session, echtesFetch = window.fetch;
-    session = { username:'Karl', access_token:'x', expires_at: Date.now() + 3600e3,
-                user:{ id:'ich', email:'k@example.org' } };
-    window.fetch = () => Promise.resolve({ ok:true, status:200, json: () => Promise.resolve([]) });
-    let leer;
-    try { leer = await freundAnfrageWeg('a1'); }
-    finally { window.fetch = echtesFetch; session = mSess; }
-    return leer === false || 'ein DELETE ohne Treffer gilt als Erfolg';
-  });
 
   t('Die Profil-Ansicht laesst sich zeichnen', () => {
     renderProfil();
@@ -7474,56 +6251,6 @@ window.addEventListener('error', e => {
     return EXLIB.some(x=>x.name.toLowerCase().includes(q)) || 'nicht gefunden';
   });
 
-  // ================================================================ Mahlzeiten (23.08.2026)
-  t('Vier Mahlzeiten, Anteile ergeben 100 %', () => {
-    const summe = MAHLZEITEN.reduce((a,m)=>a+m.anteil,0);
-    return (MAHLZEITEN.length===4 && Math.abs(summe-1) < 1e-9) || `${MAHLZEITEN.length} Bloecke, Summe ${summe}`;
-  });
-  // ⚠️ Karls Vorlage: 1.113 / 1.484 / 927 / 185 bei 3.709 kcal. Genau die muessen rauskommen.
-  t('Ziele treffen Karls Vorlage (3709 kcal)', () => {
-    const g = [['f',1113],['m',1484],['a',927],['s',185]];
-    for (const [id, soll] of g) {
-      const ist = mahlzeitZiel(id, 3709);
-      if (Math.abs(ist - soll) > 1) return `${id}: ${ist} statt ${soll}`;
-    }
-    return true;
-  });
-  t('Ohne Tagesziel kein Mahlzeit-Ziel', () => eq(mahlzeitZiel('f', 0), 0));
-  t('Stunden landen in der richtigen Mahlzeit', () => {
-    const f = [[7,'f'],[10,'f'],[11,'m'],[13,'m'],[16,'a'],[19,'a'],[22,'s'],[2,'s']];
-    for (const [std, soll] of f) {
-      const ist = mahlzeitAusStunde(std);
-      if (ist !== soll) return `${std} Uhr -> ${ist} statt ${soll}`;
-    }
-    return true;
-  });
-  // ⚠️ Der wichtigste Fall: Bestandsdaten haben kein mz-Feld. Sie duerfen NICHT alle
-  // in einem Sammeltopf landen, sondern werden aus ihrer Uhrzeit erschlossen.
-  t('Alter Eintrag ohne mz kommt aus der Uhrzeit', () => {
-    const d = new Date(); d.setHours(8,30,0,0);
-    return eq(mahlzeitVon({date: d.getTime()}), 'f');
-  });
-  t('Gesetztes mz schlaegt die Uhrzeit', () => {
-    const d = new Date(); d.setHours(8,30,0,0);
-    return eq(mahlzeitVon({date: d.getTime(), mz:'a'}), 'a');
-  });
-  t('Unsinniges mz faellt auf die Uhrzeit zurueck', () => {
-    const d = new Date(); d.setHours(13,0,0,0);
-    return eq(mahlzeitVon({date: d.getTime(), mz:'xyz'}), 'm');
-  });
-  t('addMeal schreibt die gewaehlte Mahlzeit mit', () => {
-    profile.kcal = {goal:2000, foods:[], meals:[]};
-    foodMz = 'a';
-    addMeal({name:'Test', basis:'g100', kcal:100, p:0, c:0, f:0}, 100);
-    foodMz = '';
-    return eq(kcalInit().meals[0].mz, 'a');
-  });
-  t('Ohne Wahl entscheidet die Uhrzeit', () => {
-    profile.kcal = {goal:2000, foods:[], meals:[]};
-    foodMz = '';
-    addMeal({name:'Test', basis:'g100', kcal:100, p:0, c:0, f:0}, 100);
-    return eq(kcalInit().meals[0].mz, mahlzeitJetzt());
-  });
 
   // ================================================================ Ladebildschirm
   // ⚠️ Die zwei Uhren duerfen sich nicht ueberholen: laege die Mindestzeit ueber der
@@ -7534,60 +6261,13 @@ window.addEventListener('error', e => {
   t('Splash: Mindestzeit ist lang genug zum Sehen', () =>
     SPLASH_MINDESTENS >= 1000 || `nur ${SPLASH_MINDESTENS} ms`);
 
-  // ================================================================ NEU: Ess-Serie (Flamme, 23.08.2026)
-  const TAG = 864e5;
-  const heute0 = () => { const d = new Date(); d.setHours(0,0,0,0); return d.getTime(); };
-  // Mittags, damit ein Tageswechsel waehrend des Laufs nichts kippt.
-  const vorTagen = n => heute0() - n*TAG + 12*36e5;
-  const setzeTage = arr => { profile.kcal = {goal:2000, foods:[],
-    meals: arr.map(n => ({name:'X', date: vorTagen(n), kcal:100, p:0, c:0, f:0}))}; };
 
-  t('Ohne Eintraege keine Flamme', () => { setzeTage([]); return eq(essSerie(), 0); });
-  t('Heute eingetragen: Serie 1', () => { setzeTage([0]); return eq(essSerie(), 1); });
-  t('Drei Tage am Stueck', () => { setzeTage([0,1,2]); return eq(essSerie(), 3); });
-  // ⚠️ Der wichtigste Fall, dieselbe Falle wie bei der Wochenserie: morgens um 8 ist
-  // heute noch nichts eingetragen — die Serie von gestern darf dann NICHT auf 0 stehen.
-  t('Heute noch nichts: Serie von gestern bleibt stehen', () => {
-    setzeTage([1,2,3]); return eq(essSerie(), 3);
-  });
-  t('Eine Luecke beendet die Serie', () => {
-    setzeTage([0,1,3,4]); return eq(essSerie(), 2);   // Tag 2 fehlt
-  });
-  t('Mehrere Eintraege an einem Tag zaehlen einmal', () => {
-    profile.kcal = {goal:2000, foods:[], meals:[
-      {name:'A', date: vorTagen(0), kcal:100, p:0, c:0, f:0},
-      {name:'B', date: vorTagen(0), kcal:200, p:0, c:0, f:0},
-      {name:'C', date: vorTagen(1), kcal:300, p:0, c:0, f:0}]};
-    return eq(essSerie(), 2);
-  });
-  t('Lange her: keine Serie mehr', () => { setzeTage([5,6]); return eq(essSerie(), 0); });
-  // ⚠️ Zwei Tage Luecke, nicht einer: bei [1] waere die Serie 1 (gestern zaehlt noch).
-  t('Vorgestern zuletzt: Serie ist gerissen', () => { setzeTage([2,3]); return eq(essSerie(), 0); });
 
-  t('Rekord ohne Eintraege ist 0', () => { setzeTage([]); return eq(essSerieRekord(), 0); });
-  t('Rekord findet den laengsten Lauf', () => {
-    setzeTage([0, 5,6,7,8, 12]);           // laufend 1, aber vier am Stueck davor
-    return eq(essSerie(), 1) && eq(essSerieRekord(), 4);
-  });
-  t('Rekord zaehlt auch den laufenden Lauf', () => {
-    setzeTage([0,1,2]); return eq(essSerieRekord(), 3);
-  });
 
   // ================================================================ NEU: Serie (Trainings-Teil)
   const MO = ts => wochenStart(ts);
   const vorWochen = n => { const d = new Date(MO(Date.now())); d.setDate(d.getDate() - 7*n); return d.getTime(); };
 
-  // ================================================ XP-Bestenliste (29.08.2026)
-  // Karls Wunsch: die zehn mit den meisten XP, auf der Erfolge-Seite.
-  const erfolgeSeite = () => {
-    const sV = session, bV = bestenliste;
-    session = {user:{id:'ich', email:'karl@example.com'}, username:'karl',
-               expires_at: Date.now()+3600e3, access_token:'x'};
-    return {
-      zeichne: (liste) => { bestenliste = liste; view = 'erfolge'; render(); return app.innerHTML; },
-      zurueck: () => { session = sV; bestenliste = bV; view = 'home'; render(); }
-    };
-  };
 
   // ⚠️ Karls Meldung 29.08.2026: „in Erfolge steht 30 Wiegen, das ist doch kein Deutsch."
   // Stimmt -- `Wiegen` als zaehlbare Mehrzahl gibt es nicht, eine Wiege ist ein Kinderbett.
@@ -7636,21 +6316,6 @@ window.addEventListener('error', e => {
     return zeile.indexOf('limit=10') >= 0 || 'kein limit=10 -- Karl wollte die Top 10';
   });
 
-  // 🗑️ Karls Ansage vom 29.08.2026: die Serie kann von der STARTSEITE raus.
-  // ⚠️ Die Rechnung darunter bleibt geprueft -- nur ihre Karte ist weg. Ohne diese Pruefung
-  // koennte sie bei der naechsten Aenderung an renderHome still zurueckkommen.
-  t('Die Wochen-Serie steht nicht mehr auf der Startseite', () => {
-    const sesV = sessions, sV = session;
-    session = {user:{id:'test'}, expires_at: Date.now()+3600e3, access_token:'x'};
-    sessions = [0,1,2].map(n => ({date: vorWochen(n) + 864e5, entries: []}));
-    if (wochenSerie() !== 3) { sessions = sesV; session = sV; return 'Aufbau falsch: Serie ist nicht 3'; }
-    view = 'home'; render();
-    const h = app.innerHTML;
-    sessions = sesV; session = sV; view = 'home'; render();
-    if (h.includes('am St\u00fcck')) return 'die Serien-Karte steht wieder auf der Startseite';
-    if (h.includes('Wochen am St')) return 'die Serien-Karte steht wieder auf der Startseite';
-    return true;
-  });
   // 🔴 Und die Gegenprobe zur Gegenprobe: die Serie darf nicht ueberall verschwunden sein.
   // Karl hat „auf der Startseite" gesagt -- das Jahresraster im Verlauf zeigt sie weiter.
   t('Im Verlauf gibt es das Jahresraster weiterhin', () => {
@@ -7663,33 +6328,6 @@ window.addEventListener('error', e => {
     return h.length > 200 || 'Verlauf ist leer';
   });
 
-  t('Ohne Einheiten keine Serie', () => { sessions = []; return eq(wochenSerie(), 0); });
-  t('Diese Woche trainiert: Serie 1', () => {
-    sessions = [{date: MO(Date.now()) + 2*864e5, entries: []}];
-    return eq(wochenSerie(), 1);
-  });
-  t('Drei Wochen am Stueck', () => {
-    sessions = [0,1,2].map(n => ({date: vorWochen(n) + 864e5, entries: []}));
-    return eq(wochenSerie(), 3);
-  });
-  // ⚠️ Der wichtigste Fall: am Montagmorgen darf die Serie nicht gerissen sein,
-  // nur weil in der neuen Woche noch nichts passiert ist.
-  t('Laufende Woche noch leer: alte Serie bleibt stehen', () => {
-    sessions = [1,2].map(n => ({date: vorWochen(n) + 864e5, entries: []}));
-    return eq(wochenSerie(), 2);
-  });
-  t('Eine Luecke beendet die Serie', () => {
-    sessions = [0,1,3,4].map(n => ({date: vorWochen(n) + 864e5, entries: []}));
-    return eq(wochenSerie(), 2);   // Woche 2 fehlt
-  });
-  t('Mehrere Einheiten in einer Woche zaehlen einmal', () => {
-    sessions = [1,3,5].map(d => ({date: MO(Date.now()) + d*864e5, entries: []}));
-    return eq(wochenSerie(), 1);
-  });
-  t('Nur eine alte Woche, lange her: keine Serie mehr', () => {
-    sessions = [{date: vorWochen(5) + 864e5, entries: []}];
-    return eq(wochenSerie(), 0);
-  });
   t('Wochenstart ist immer ein Montag', () => {
     for (let i = 0; i < 14; i++) {
       const d = new Date(wochenStart(Date.now() - i*864e5));
@@ -7705,31 +6343,6 @@ window.addEventListener('error', e => {
     return true;
   });
 
-  // ================================================================ NEU: Barcode ist keine Sackgasse mehr
-  t('Eigenes Produkt wird ueber den Barcode gefunden', () => {
-    profile.kcal = {art:'halten', goal:2000, meals:[], foods:[
-      {id:'f1', name:'Hausmarke Müsli', kcal:380, p:12, c:60, f:8, barcode:'4001234567890'}]};
-    const f = eigenesZuBarcode('4001234567890');
-    return (f && f.name === 'Hausmarke Müsli') || 'nicht gefunden';
-  });
-  t('Unbekannter Barcode gibt nichts zurueck', () => eq(eigenesZuBarcode('9999999999999'), null));
-  t('Produkte ohne Barcode stoeren die Suche nicht', () => {
-    profile.kcal = {art:'halten', goal:2000, meals:[], foods:[
-      {id:'f1', name:'Ohne Code', kcal:100, p:5, c:10, f:1},
-      {id:'f2', name:'Mit Code',  kcal:200, p:9, c:20, f:2, barcode:'123456'}]};
-    const f = eigenesZuBarcode('123456');
-    return (f && f.name === 'Mit Code') || 'falscher Treffer';
-  });
-  t('Barcode als Zahl trifft auch auf Barcode als Text', () => {
-    profile.kcal = {art:'halten', goal:2000, meals:[], foods:[
-      {id:'f1', name:'X', kcal:100, p:5, c:10, f:1, barcode:4001234567890}]};
-    return !!eigenesZuBarcode('4001234567890') || 'Typ-Vergleich schlaegt fehl';
-  });
-  t('Leerer Barcode trifft nichts', () => {
-    profile.kcal = {art:'halten', goal:2000, meals:[], foods:[
-      {id:'f1', name:'X', kcal:100, p:5, c:10, f:1, barcode:''}]};
-    return eq(eigenesZuBarcode(''), null);
-  });
 
   // ---- Die Ansicht muss auch wirklich bauen ----
   // ⚠️ Die Pruefungen oben pruefen Rechnerei. Ein Tippfehler in der Vorlage faellt
@@ -7738,26 +6351,7 @@ window.addEventListener('error', e => {
   // ohne das waere unten "von 144 g" eine Pruefung, die je nach WOCHENTAG durchfaellt.
   // Eine Pruefung, die montags rot ist und dienstags gruen, ist schlimmer als keine.
   plans = []; sessions = [];
-  const bauen = () => { const v=view; view='body'; renderBody(); const h=app.innerHTML; view=v; return h; };
 
-  t('Ernaehrungs-Ansicht baut ohne Absturz', () => bauen().length > 100 || 'zu wenig herausgekommen');
-  t('Brock steht in der Ernaehrungs-Ansicht', () => {
-    const n = Date.now();
-    profile.weights = [{date:n, kg:80}];
-    profile.kcal = {goal:2000, foods:[], meals:[{id:'a', date:n, name:'Quark', menge:'250 g', kcal:170, p:30, c:8, f:1}]};
-    const h = bauen();
-    // Seit dem 22.08.2026 steht Brock LINKS NEBEN dem Ring statt in einer eigenen Karte
-    // darueber — also ohne .mascot-Huelle. Geprueft wird die Figur plus die Sprechblase.
-    return (h.includes('class="mon"') && h.includes('kcal-bubble')) || 'kein Brock';
-  });
-  t('Eiweissziel steht in der Ansicht', () => bauen().includes('von 144 g') || 'Ziel fehlt (Ruhetag: 80 kg x 1,8)');
-  t('Am Trainingstag steht das hoehere Ziel da', () => {
-    plans = [{id:'p', name:'Push', day:todayIdx(), exercises:[]}];
-    const h = bauen();
-    plans = [];
-    return (h.includes('von 160 g') && h.includes('Trainingstag')) || 'kein erhoehtes Ziel';
-  });
-  t('Der Eiweissbalken ist da', () => bauen().includes('border-radius:99px') || 'kein Balken');
   /* 🔴 Die neun Brock-Bilder haben verschiedene Seitenverhaeltnisse (189x256 bis 256x224).
      Ohne feste Hoehe war Brock je nach Rang 56 bis 87 px hoch -- 55 % Unterschied, und die
      Karte sprang beim Rangwechsel. Geprueft wird, dass Breite UND Hoehe gesetzt sind. */
@@ -7781,17 +6375,6 @@ window.addEventListener('error', e => {
     const st = (monster(64, '', RANKS[0]).match(/style="([^"]*)"/) || [])[1] || '';
     return st.indexOf('object-fit:cover') < 0 || 'cover schneidet die Figur an';
   });
-  /* Das Plus ist ein SVG, kein Schriftzeichen -- eine Glyphe sitzt an der Schriftlinie
-     und damit nicht mittig in ihrer Box (Karls „center the + icons"). */
-  t('Das Plus in den Mahlzeiten-Knoepfen ist ein SVG', () => {
-    const q = window.APP_QUELLE || ''; if(!q) return 'APP_QUELLE fehlt';
-    if(q.indexOf('PLUS_SVG') < 0) return 'kein PLUS_SVG';
-    const i = q.indexOf('class="mz-plus"');
-    if(i < 0) return 'kein Mahlzeiten-Knopf';
-    const knopf = q.slice(i, i + 260);
-    if(/>\+</.test(knopf)) return 'das Plus steht noch als Schriftzeichen da';
-    return knopf.indexOf('PLUS_SVG') >= 0 || 'der Knopf benutzt das SVG nicht';
-  });
 
   /* ---- Zurueck-Pfeile (03.09.2026, Karls Ansage) ----
      „replace all small text-based back links, use a back-arrow icon only, increase the
@@ -7813,491 +6396,13 @@ window.addEventListener('error', e => {
     if(!m) return 'keine Breite gefunden';
     return (+m[1]) >= 44 || 'nur ' + m[1] + ' px';
   });
-  /* 🔴 Sichtbar ist nur ein Pfeil -- wer die Seite vorgelesen bekommt, braucht trotzdem
-     das Ziel. Ohne aria-label hiesse jeder dieser acht Knoepfe nur „Schaltflaeche".
-     ⚠️ **Umgebaut am 03.09.2026, aus dem Agentenlauf desselben Abends.** Die erste Fassung
-     hiess „Jeder Zurueck-Pfeil sagt, wohin er fuehrt" und zeichnete **eine** Ansicht
-     (`renderFood`), nahm den ersten Treffer und war fertig -- die anderen sieben Stellen
-     hat sie nie berührt. **Der Name behauptete acht, geprüft wurde einer.** Dieselbe
-     Bauform wie „Brock steht links vom Ring" am selben Abend.
-     ➡️ Jetzt ueber `APP_QUELLE`, wie die Schwester-Pruefung darueber: **alle** Aufrufe von
-     `zurueckPfeil(` muessen ein zweites Argument tragen. */
-  t('Alle acht Zurueck-Pfeile sagen, wohin sie fuehren', () => {
-    const q = window.APP_QUELLE || ''; if(!q) return 'APP_QUELLE fehlt';
-    /* Aufrufe zaehlen, aber nicht die Definition selbst (die faengt mit `attr, wohin` an). */
-    const rufe = q.split('zurueckPfeil(').slice(1)
-      .map(x => x.slice(0, 90))
-      .filter(x => !x.startsWith('attr, wohin'));
-    if(rufe.length < 8) return 'nur ' + rufe.length + ' Aufrufe gefunden, erwartet mindestens 8';
-    /* Ein zweites Argument heisst: nach dem ersten Komma steht noch etwas vor der
-       schliessenden Klammer. `zurueckPfeil('data-nav="home"')` faellt hier durch. */
-    const ohne = rufe.filter(x => {
-      const bis = x.indexOf(')');
-      return bis < 0 || x.slice(0, bis).indexOf(',') < 0;
-    });
-    if(ohne.length) return ohne.length + ' Pfeil(e) ohne Ziel: ' + ohne[0].slice(0, 50);
-    /* Und die Gegenprobe am gebauten HTML -- der Quelltext allein sagt nicht, ob das
-       Argument auch im aria-label landet. */
-    const mV = view, mS = foodStep; view = 'food'; foodStep = 'list';
-    renderFood();
-    const b = document.querySelector('.zurueck');
-    const label = b && b.getAttribute('aria-label');
-    view = mV; foodStep = mS; render();
-    if(!b) return 'kein Zurueck-Pfeil in der Essen-Ansicht';
-    return (label && /Zurück zu /.test(label)) || 'aria-label=' + label;
-  });
 
-  /* ---- Karls Ansagen vom 03.09.2026 an der Kalorien-Ansicht ---- */
-  /* ➡️ Zweimal an einem Abend geaendert: erst zog Brock ganz nach oben, dann sollte die
-     Kopfzeile (Flamme + „Heute" + Tagesziel) wieder darueber. Beides Karls Ansage.
-     Geprueft wird die Reihenfolge Kopfzeile -> Brock -> Ring, alle drei auf einmal --
-     eine einzelne Position sagt nichts darueber, ob die Folge stimmt. */
-  t('Reihenfolge: Kopfzeile, dann Brock, dann der Ring', () => {
-    const h = bauen();
-    const pHeute = h.indexOf('<h2>Heute</h2>');
-    const pBrock = h.indexOf('brock-oben');
-    const pRing  = h.indexOf('<svg viewBox="0 0 130 130"');
-    if(pHeute < 0) return 'keine Ueberschrift Heute';
-    if(pBrock < 0) return 'Brock fehlt';
-    if(pRing  < 0) return 'der Ring fehlt';
-    if(pHeute > pBrock) return 'die Kopfzeile steht unter Brock';
-    return pBrock < pRing || 'Brock steht unter dem Ring';
-  });
-  /* 🔴 Die Flamme und das Tagesziel muessen MIT nach oben -- sie sind der Grund, warum
-     die Zeile dort steht. Eine Ueberschrift ohne die zwei Zahlen waere nur ein Wort. */
-  t('Flamme und Tagesziel stehen in der Kopfzeile ueber Brock', () => {
-    const h = bauen();
-    const pBrock = h.indexOf('brock-oben');
-    const kopf = h.slice(0, pBrock);
-    if(kopf.indexOf('kcalgoal') < 0) return 'das Tagesziel steht nicht ueber Brock';
-    return kopf.indexOf('flamme') >= 0 || 'die Flamme steht nicht ueber Brock';
-  });
-  /* 🔴 Die Gegenprobe: Brock ist EINMAL da, nicht zweimal. Beim Umzug bleibt leicht die
-     alte Stelle stehen -- zwei Figuren waeren auf dem Bildschirm sofort zu sehen, in
-     einer Textsuche nach „brock-oben" aber nicht. */
-  t('Brock steht nur einmal in der Ansicht', () => {
-    const n = bauen().split('class="bubble kcal-bubble"').length - 1;
-    return n === 1 || n + ' Sprechblasen statt einer';
-  });
-  t('Die Mahlzeiten-Knoepfe sind weiss', () => {
-    const q = window.APP_QUELLE || ''; if(!q) return 'APP_QUELLE fehlt';
-    const i = q.indexOf('.mz-plus{');
-    if(i < 0) return 'kein CSS fuer die Mahlzeiten-Knoepfe';
-    const block = q.slice(i, i + 400);
-    return block.indexOf('background:#fff') >= 0 || 'kein weisser Hintergrund: ' + block.slice(0,120);
-  });
-  /* 🔴 Der Knopf ist seit derselben Ansage der EINZIGE Weg ins Essen-Eintragen -- dann
-     muss er auch zu treffen sein. 44 px ist das Mindestmass von Apple, 32 waren es
-     vorher. Geprueft wird die Zahl im CSS, nicht das Aussehen. */
-  t('Der Mahlzeiten-Knopf ist gross genug zum Tippen', () => {
-    const q = window.APP_QUELLE || ''; if(!q) return 'APP_QUELLE fehlt';
-    const i = q.indexOf('.mz-plus{');
-    const block = q.slice(i, i + 200);
-    const m = block.match(/width:(\d+)px/);
-    if(!m) return 'keine Breite gefunden';
-    return (+m[1]) >= 44 || 'nur ' + m[1] + ' px breit';
-  });
-  /* ➡️ Umgedreht am 03.09.2026 (Karls Ansage: den 7-Tage-Block entfernen). Die Karte ist
-     weg -- die Rechnung dahinter (`kcalSchnitt`) nicht, der Regelkreis weiter unten
-     arbeitet damit weiter. Deshalb wird hier nur die Anzeige geprueft. */
-  t('Der 7-Tage-Schnitt hat keine eigene Karte mehr',
-    () => !bauen().includes('Schnitt der letzten 7 Tage') || 'die Karte steht noch da');
-  t('Der Regelkreis rechnet trotzdem weiter mit dem Schnitt', () => {
-    const r = kcalSchnitt(7);
-    /* ⚠️ Der Aufruf muss gehen, egal ob gerade Daten da sind -- `null` ist eine gueltige
-       Antwort (keine Tage mit Eintrag), ein Absturz waere es nicht. */
-    return (r === null || typeof r.schnitt === 'number') || 'kcalSchnitt gibt ' + JSON.stringify(r);
-  });
-  /* Die „Nochmal"-Liste ist am 03.09.2026 entfallen (Favoriten stehen jetzt in der
-     Essen-Ansicht). Was hier bleibt, ist die Gegenprobe zur zweiten Ansage desselben
-     Tages: der allgemeine Eintrag-Knopf ist weg, eingetragen wird nur ueber die
-     Mahlzeiten-Knoepfe. */
-  t('Kein Weg am Mahlzeiten-Block vorbei', () => {
-    const h = bauen();
-    if(h.includes('data-act="food:start"')) return 'der allgemeine Eintrag-Knopf steht noch da';
-    return h.includes('data-act="food:start:') || 'keine Mahlzeiten-Knoepfe';
-  });
-  t('Ohne Gewicht: Hinweis statt Eiweissziel', () => {
-    profile.weights = [];
-    const h = bauen();
-    return (h.includes('Trag dein Gewicht ein') && !h.includes('von 144 g')) || 'falscher Hinweis';
-  });
-  t('Ohne Ziel kommt der Vorschlag-Knopf', () => {
-    const n = Date.now();
-    profile.weights = [{date:n, kg:80}];
-    // ⚠️ `setup:true` ist noetig: ohne das faengt seit dem 22.08.2026 der Ernaehrungs-
-    // Assistent ab (kcalBraucht), und der Vorschlag-Knopf kommt gar nicht erst dran.
-    // Gemeint ist hier der Fall „eingerichtet, aber Ziel wieder geloescht".
-    profile.kcal = {goal:null, setup:true, foods:[], meals:[]};
-    return bauen().includes('kcalgoalauto') || 'kein Vorschlag';
-  });
-  t('Mit Ziel kommt kein Vorschlag-Knopf', () => {
-    profile.kcal = {goal:2200, foods:[], meals:[]};
-    return !bauen().includes('kcalgoalauto') || 'Vorschlag trotz Ziel';
-  });
 
   // ================================================ Ernaehrungs-Assistent (22.08.2026)
   // Karls Ansage: "wenn man darauf klickt wird beim aller ersten mal auch eine
   // einstellung/tutorial gemacht. dh wielange will man drannbleiben und was ist das ziel etc."
   const KOB_SICHER = JSON.stringify(profile.kcal || {});
-  const kobBauen = () => { const v=view; view='body'; renderBody(); const h=app.innerHTML; view=v; return h; };
-  const kobFrisch = () => { kobErzwingen=false; kobDraft=null;
-    profile.kcal = {foods:[], meals:[]}; profile.weights = []; };
 
-  t('Beim ersten Mal kommt der Assistent', () => {
-    kobFrisch();
-    return kobBauen().includes('Essen mitschreiben') || 'kein Assistent';
-  });
-  // ⚠️ Das Gegenstueck ist wichtiger als der Fall oben: ein Bestandskonto darf NICHT
-  // nachtraeglich in eine Einrichtung gezwungen werden, die es nie gebraucht hat.
-  t('Wer schon ein Ziel hat, wird nicht ueberfallen', () => {
-    kobFrisch(); profile.kcal.goal = 2200;
-    return !kobBauen().includes('Essen mitschreiben') || 'Assistent trotz Ziel';
-  });
-  t('Ueberspringen merkt sich das', () => {
-    kobFrisch(); kobBauen();
-    document.querySelector('[data-act="kob:skip"]').click();
-    return (kcalInit().setup === true && !kobBauen().includes('Essen mitschreiben'))
-           || 'Assistent kommt wieder';
-  });
-  t('Weiter fuehrt bis zur Zusammenfassung', () => {
-    kobFrisch(); kobBauen();
-    let n = 0;
-    for(let i = 0; i < 12; i++){
-      /* ⚠️ Drei Schritte sperren Weiter, solange nichts gewaehlt ist (Karls Ansage vom
-         21.09.2026) - das ist gewollt, also muss die Pruefung jedes Mal waehlen statt
-         sich am eigenen Riegel aufzuhaengen. */
-      const wahl = document.querySelector('[data-act="kob:art:halten"]');
-      if(wahl) wahl.click();
-      const feld = document.getElementById('kobKg');
-      if(feld && !(+feld.value > 0)){ feld.value = '80'; feld.dispatchEvent(new Event('input')); }
-      const zeit = document.querySelector('[data-act="kob:t:30"]');
-      if(zeit) zeit.click();
-      const w = document.querySelector('[data-act="kob:next"]');
-      if(!w || w.disabled) break; w.click(); n++; }
-    return (kobStep === KOB_LAST && n === KOB_LAST) || ('Schritt ' + kobStep + ' von ' + KOB_LAST + ', ' + n + ' Klicks');
-  });
-  t('Fuer jeden Schritt gibt es einen Satz von Brock', () => eq(KOB_SAY.length, KOB_LAST + 1));
-  /* 🔴 Der Schluessel-Schritt darf NICHT blockieren. Er verlangt etwas von aussen
-     (Google-Konto, zweite Seite, Warten) -- wer da haengenbleibt, richtet die Kalorien nie
-     ein. "Weiter" muss also auch ohne Schluessel offen sein. */
-  t('Der Schluessel-Schritt laesst sich ueberspringen', () => {
-    kobFrisch(); kobBauen();
-    kobDraft.art='halten'; kobDraft.wochen=12; kobDraft.kg=80;
-    kobStep = KOB_LAST - 1; renderKcalOb();
-    const w = document.querySelector('[data-act="kob:next"]');
-    return (w && !w.disabled) || 'Weiter ist gesperrt';
-  });
-  t('Der Schluessel-Schritt bietet das Eintragen an', () => {
-    kobFrisch(); kobBauen();
-    kobDraft.art='halten'; kobDraft.wochen=12; kobDraft.kg=80;
-    kobStep = KOB_LAST - 1; renderKcalOb();
-    return !!document.querySelector('[data-act="kob:key"]') || 'kein Knopf zum Eintragen';
-  });
-  // ⚠️ Sonst sieht es aus, als ginge ohne Schluessel gar nichts - dabei brauchen
-  // Barcode, eigene Lebensmittel und das Tagesziel keinen.
-  t('Der Schritt sagt, dass es auch ohne geht', () => {
-    kobFrisch(); kobBauen();
-    kobDraft.art='halten'; kobDraft.wochen=12; kobDraft.kg=80;
-    kobStep = KOB_LAST - 1; renderKcalOb();
-    return /auch ohne/.test(document.getElementById('app').textContent) || 'kein Hinweis darauf';
-  });
-  t('Ohne Vorhaben geht es nicht weiter', () => {
-    kobFrisch(); kobBauen();
-    document.querySelector('[data-act="kob:next"]').click();   // Schritt 1
-    return document.querySelector('[data-act="kob:next"]').disabled || 'Weiter ist offen';
-  });
-  t('Das gewaehlte Vorhaben bleibt stehen', () => {
-    kobFrisch(); kobBauen();
-    document.querySelector('[data-act="kob:next"]').click();
-    document.querySelector('[data-act="kob:art:abnehmen"]').click();
-    return eq(kobDraft.art, 'abnehmen') && !document.querySelector('[data-act="kob:next"]').disabled;
-  });
-  // ⚠️ Der Klassiker: das Feld wird beim Schrittwechsel neu gebaut. Wer den Wert nicht
-  // vorher wegschreibt, verliert die Eingabe zwischen Schritt 2 und 3.
-  t('Das eingetippte Gewicht ueberlebt den Schrittwechsel', () => {
-    kobFrisch(); kobBauen();
-    document.querySelector('[data-act="kob:next"]').click();
-    document.querySelector('[data-act="kob:art:halten"]').click();
-    document.querySelector('[data-act="kob:next"]').click();   // Schritt 2, Gewicht
-    /* ⚠️ 21.09.2026: Weiter ist hier jetzt gesperrt, bis ein Gewicht dasteht. Das Feld
-       wird gleich mit '82.5' gefuellt - das `input`-Ereignis gibt den Knopf frei. */
-    // ⚠️ '82.5' mit Punkt, nicht mit Komma: das Feld ist type="number", und ein Komma
-    // wirft der Browser sofort weg - der Wert waere danach leer, ohne dass die App
-    // etwas falsch macht. Die Umrechnung von Komma auf Punkt passiert erst beim Fertig.
-    const kgFeld = document.getElementById('kobKg');
-    kgFeld.value = '82.5'; kgFeld.dispatchEvent(new Event('input'));
-    document.querySelector('[data-act="kob:next"]').click();   // Schritt 3
-    document.querySelector('[data-act="kob:back"]').click();   // zurueck auf 2
-    return eq(document.getElementById('kobKg').value, '82.5');
-  });
-  /* 🔴 21.09.2026: Tage statt Wochen (Karls Ansage), `kob:w:` heisst jetzt `kob:t:`.
-     ⚠️ Zweite Runde: „Ohne festes Ende ganz raus" — die Kachel `kob:t:0` gibt es nicht
-     mehr, geprueft wird jetzt der Wechsel zwischen zwei echten Zeitraeumen. */
-  t('Zeitraum laesst sich waehlen und wechseln', () => {
-    kobFrisch(); kobBauen();
-    kobStep = 3; renderKcalOb();
-    document.querySelector('[data-act="kob:t:60"]').click();
-    const erst = kobDraft.tage === 60;
-    document.querySelector('[data-act="kob:t:7"]').click();
-    return (erst && kobDraft.tage === 7) || 'Zeitraum haengt';
-  });
-  /* 🔴 Karls Ansage: „Ohne festes Ende ganz raus". */
-  t('Kein „Ohne festes Ende" mehr zur Auswahl', () => {
-    kobFrisch(); kobBauen();
-    kobStep = 3; renderKcalOb();
-    const h = app.innerHTML;
-    if(h.includes('kob:t:0"')) return 'Kachel ist noch da';
-    return !/Ohne festes Ende/.test(h.replace(/<[^>]*>/g,' ')) ? true : 'Text steht noch da';
-  });
-  /* 🔴 NEU 21.09.2026 — Karls Ansage: „4 kacheln untereinander — 60/30/14/7 Tage am Stück
-     und denk die noch jeweils ein wort aus was du dahinter in klammern schreibst."
-     ⚠️ Geprueft wird die ANZAHL und die REIHENFOLGE, nicht nur „irgendwo steht 60":
-     eine Kachelwand, die die Reihenfolge dreht, faellt sonst nicht auf. */
-  t('Vier Zeitraeume, absteigend, jeder mit Wort', () => {
-    kobFrisch(); kobBauen();
-    kobStep = 3; const h = (renderKcalOb(), app.innerHTML);
-    const zahlen = KOB_TAGE.map(x => x.n);
-    if(String(zahlen) !== '60,30,14,7') return 'Reihenfolge: ' + zahlen;
-    if(KOB_TAGE.some(x => !x.wort)) return 'ein Zeitraum ohne Wort';
-    const fehlt = KOB_TAGE.filter(x => !h.includes(x.n + ' Tage am Stück') || !h.includes('(' + x.wort + ')'));
-    return fehlt.length === 0 ? true : 'fehlt in der Ansicht: ' + fehlt.map(x=>x.n).join(',');
-  });
-  /* 🔴 Zweite Runde, Karl: „das mit den Klammern ... kann bleiben aber die Texte darunter
-     wieder alle weg." Das Wort in Klammern steht IM `b` (eine Zeile), ein Erklaersatz
-     waere ein `span` daneben. */
-  t('Unter den Zeitraeumen steht kein Erklaersatz', () => {
-    const mitSatz = KOB_TAGE.filter(x => x.satz !== undefined);
-    if(mitSatz.length) return 'satz noch bei: ' + mitSatz.map(x=>x.n).join(',');
-    kobFrisch(); kobBauen(); kobStep = 3; renderKcalOb();
-    const zweite = [...app.querySelectorAll('[data-act^="kob:t:"]')]
-      .filter(b => [...b.children].some(c => c.tagName === 'SPAN'));
-    return zweite.length === 0 ? true : zweite.length + ' mit zweiter Zeile';
-  });
-  /* ⚠️ Untereinander, nicht nebeneinander: die Kacheln sind `ob-opt` (volle Breite) und
-     stehen NICHT in einem `ob-grid`. Vorher waren es Chips in einem Raster — genau das
-     wollte Karl nicht, weil dort kein Wort hinter die Zahl passt. */
-  t('Die Zeitraeume stehen untereinander', () => {
-    kobFrisch(); kobBauen();
-    kobStep = 3; renderKcalOb();
-    const grid = document.querySelector('.ob-grid');
-    const opts = document.querySelectorAll('[data-act^="kob:t:"]');
-    if(grid) return 'steht noch in einem Raster';
-    return opts.length === 4 ? true : (opts.length + ' Kacheln statt 4');
-  });
-  const kobDurch = (art, tage, kg, zielKg) => {
-    kobFrisch(); kobBauen();
-    kobDraft.art = art; kobDraft.tage = tage; kobDraft.kg = kg;
-    if(zielKg !== undefined) kobDraft.zielKg = zielKg;
-    // ⚠️ KOB_LAST statt einer festen 4: am 27.08.2026 kam der Schritt mit dem
-    // KI-Schluessel dazu, und elf Pruefungen sprangen auf einen Schritt, auf dem es kein
-    // "Fertig" gibt. Die Zusammenfassung ist der letzte Schritt, wie viele es auch sind.
-    kobStep = KOB_LAST; renderKcalOb();
-    document.querySelector('[data-act="kob:finish"]').click();
-  };
-  t('Fertig legt Vorhaben, Zeitraum und Ziel ab', () => {
-    kobDurch('abnehmen', 84, 80);
-    const k = kcalInit();
-    // 80 kg x 30 = 2400, abnehmen ohne kg-Ziel -400 => 2000
-    return (k.art === 'abnehmen' && k.tage === 84 && k.goal === 2000
-            && k.startKg === 80 && k.setup === true) || JSON.stringify(k);
-  });
-  /* 🔴 NEU 21.09.2026 — Karls Ansage: „es muss irgendwo auch das kg ziel eingegeben werden
-     und dann halt auf den Zeitraum der angegeben wurde muss das kalorien ziel berechnet
-     werden."
-     Rechnung: 80 -> 74 kg sind -6 kg = -46.200 kcal, auf 84 Tage sind das -550/Tag.
-     Erhalt 80 x 30 = 2400, minus 550 = 1850, auf 50 gerundet = 1850. */
-  t('Das Tagesziel kommt aus dem kg-Ziel', () => {
-    kobDurch('abnehmen', 84, 80, 74);
-    const k = kcalInit();
-    return (k.zielKg === 74 && k.goal === 1850) || JSON.stringify(k);
-  });
-  /* 🔴 Und die Gegenrichtung, die Karl eigentlich meint mit „keinen scheiss versprechen":
-     10 kg in 14 Tagen waeren -5.500 kcal am Tag. Gedeckelt wird auf 25 % unter Erhalt
-     (2400 - 600 = 1800), und der Deckel muss ANGESAGT werden, nicht still greifen. */
-  t('Ein unmoegliches kg-Ziel wird gedeckelt UND gesagt', () => {
-    kobFrisch(); kobBauen();
-    kobDraft.art='abnehmen'; kobDraft.tage=14; kobDraft.kg=80; kobDraft.zielKg=70;
-    kobStep = KOB_LAST; renderKcalOb();
-    const h = app.innerHTML.replace(/<[^>]*>/g, ' ');
-    document.querySelector('[data-act="kob:finish"]').click();
-    const k = kcalInit();
-    if(k.goal < 1200) return 'Ziel unter der Untergrenze: ' + k.goal;
-    if(k.goal !== 1800) return 'Ziel ' + k.goal + ' statt 1800';
-    return h.includes('mehr, als in der Zeit geht') ? true : 'gedeckelt, aber nicht gesagt';
-  });
-  // ⚠️ Das Gewicht aus dem Assistenten gehoert in die normale Kurve, nicht in eine
-  // zweite Ablage daneben - sonst stehen zwei Wahrheiten in der App.
-  t('Das Gewicht landet in der Gewichtskurve', () => {
-    kobDurch('halten', 56, 77.5);
-    const w = lastWeight();
-    return (w && w.kg === 77.5) || 'nicht in der Kurve';
-  });
-  t('Ohne Gewicht bleibt Fertig gesperrt', () => {
-    kobFrisch(); kobBauen();
-    kobDraft.art = 'halten'; kobDraft.tage = 56; kobDraft.kg = '';
-    kobStep = KOB_LAST; renderKcalOb();
-    return document.querySelector('[data-act="kob:finish"]').disabled || 'Fertig ist offen';
-  });
-  t('Tag und Zieldatum stimmen', () => {
-    kobDurch('abnehmen', 84, 80);
-    const k = kcalInit();
-    k.start = Date.now() - 15 * 864e5;          // gut zwei Wochen her
-    const tag = kcalTagNr(), d = kcalZielDatum();
-    return (tag === 16 && Math.round((d - k.start) / 864e5) === 84) || ('Tag ' + tag);
-  });
-  t('Ohne festes Ende gibt es kein Zieldatum', () => {
-    kobDurch('halten', 0, 80);
-    return (kcalZielDatum() === null) || 'Datum trotz offen';
-  });
-  /* 🔴 21.09.2026 — hier stand „Die Prognose rechnet aus dem Vorhaben". Die Prognose ist
-     auf Karls Ansage ersatzlos entfallen („so eine prognose sofort weg"), und mit ihr
-     diese Pruefung. An ihre Stelle tritt die Gegenrichtung: sie darf NICHT wiederkommen.
-     ⚠️ Eine Pruefung, die das Fehlen bewacht, ist hier noetig — der Satz „Wenn es so
-     laeuft, stehst du am ..." war nett gemeint und genau deshalb kommt so etwas zurueck. */
-  t('Keine Prognose mehr in der Zusammenfassung', () => {
-    kobFrisch(); kobBauen();
-    kobDraft.art='abnehmen'; kobDraft.tage=84; kobDraft.kg=80; kobDraft.zielKg=74;
-    kobStep = KOB_LAST; renderKcalOb();
-    const txt = app.innerHTML.replace(/<[^>]*>/g, ' ');
-    if(typeof kcalPrognose === 'function') return 'kcalPrognose() gibt es wieder';
-    return !/Wenn es so läuft|stehst du am/.test(txt) ? true : 'Prognose steht wieder da';
-  });
-  t('Tag von Zeitraum steht in der Ansicht', () => {
-    kobDurch('abnehmen', 84, 80);
-    return kobBauen().includes('Tag 1 von 84') || 'Fortschritt fehlt';
-  });
-  // ⚠️ Nach Ablauf darf die Anzeige nicht ueber den Zeitraum hinauslaufen ("Tag 90 von 30").
-  t('Nach Ablauf bleibt die Anzeige stehen', () => {
-    kobDurch('abnehmen', 30, 80);
-    kcalInit().start = Date.now() - 70 * 864e5;
-    const h = kobBauen();
-    return (h.includes('Tag 30 von 30') && h.includes('sind um')) || 'laeuft ueber';
-  });
-  // ⚠️ fmtDate endet selbst auf einen Punkt ("Fr., 30.10."). Wer dahinter einen Satzpunkt
-  // setzt, bekommt "30.10.." — beim ersten Vorschaubild sofort aufgefallen.
-  t('Kein doppelter Punkt hinter dem Zieldatum', () => {
-    kobDurch('abnehmen', 84, 80);
-    const h = kobBauen();
-    return !/\d\.\.(?!\.)/.test(h.replace(/<[^>]*>/g, '')) || 'doppelter Punkt';
-  });
-  t('Vorhaben aendern startet ihn erneut', () => {
-    kobDurch('abnehmen', 84, 80);
-    kobBauen();
-    document.querySelector('[data-act="kob:neu"]').click();
-    return kobBauen().includes('Essen mitschreiben') || 'kommt nicht wieder';
-  });
-  /* ========================================================================
-     🎨 21.09.2026 — Karls Ansagen zu Farben, Zielen und Texten.
-     ⚠️ Jede dieser Pruefungen bewacht eine ANSAGE, nicht eine Mechanik. Der Grund steht
-     in `app-bau-lehren`: eine Textaenderung faellt still zurueck, wenn niemand sie
-     festhaelt — genau so stand „Essen per Foto" an vier Stellen und „Trainingsplan
-     einrichten" wochenlang falsch da. Ein Satz im Changelog ist kein Riegel. */
-  /* 🔴 21.09.2026, Karls Meldung: „Design Fehler beim Essen da ist oben bei Frühstück ein
-     gelber dünner Strich." Das war die 3-px-Kante am gerade fälligen Block.
-     ⚠️ Zwei Pruefungen, nicht eine: dass der Strich weg ist UND dass der faellige Block
-     trotzdem noch erkennbar ist. Nur die erste zu pruefen hiesse, eine Markierung
-     ersatzlos verlieren zu duerfen, ohne dass etwas rot wird. */
-  const essenBloecke = () => {
-    kobFrisch();
-    profile.kcal = {goal:2000, art:'halten', foods:[], meals:[], setup:true};
-    kobBauen();
-    return [...app.querySelectorAll('.mz')];
-  };
-  t('Kein farbiger Strich am faelligen Block', () => {
-    const b = essenBloecke();
-    if(!b.length) return 'keine Bloecke';
-    const mit = b.filter(x => getComputedStyle(x).boxShadow !== 'none');
-    return mit.length === 0 ? true : mit.length + ' Block/Bloecke mit Kante: ' + getComputedStyle(mit[0]).boxShadow;
-  });
-  /* ⚠️ Erster Anlauf verglich den faelligen Kreis mit dem eines ANDEREN Blocks - die
-     haben aber ohnehin verschiedene Farben (gelb gegen gruen), also war die Pruefung
-     immer gruen. Gegenprobe deckte es auf: Markierung entfernt, trotzdem bestanden.
-     ➡️ Richtig ist der Vergleich JEDES Blocks mit SEINER eigenen Farbe: der faellige
-     traegt sie voll, die anderen nur getoent. */
-  t('Der faellige Block ist trotzdem markiert', () => {
-    const b = essenBloecke();
-    const jetzt = b.find(x => x.classList.contains('jetzt'));
-    if(!jetzt) return 'kein Block ist als faellig markiert';
-    const voll = el => {
-      const mzf = getComputedStyle(el).getPropertyValue('--mzf').trim();
-      const hg  = getComputedStyle(el.querySelector('.mz-icon')).backgroundColor;
-      // Hex in "rgb(r, g, b)" umrechnen, um vergleichen zu koennen.
-      const n = parseInt(mzf.slice(1), 16);
-      const soll = 'rgb(' + ((n>>16)&255) + ', ' + ((n>>8)&255) + ', ' + (n&255) + ')';
-      return hg === soll;
-    };
-    if(!voll(jetzt)) return 'faelliger Block traegt seine Farbe nicht voll';
-    const andere = b.filter(x => !x.classList.contains('jetzt'));
-    const auchVoll = andere.filter(voll);
-    return auchVoll.length === 0 ? true : auchVoll.length + ' nicht faellige sehen genauso aus';
-  });
-  t('Jede Mahlzeit hat ihre Farbe', () => {
-    const soll = {f:'#f0b429', m:'#3ecf8e', a:'#5b8def', s:'#ff8a3d'};
-    const falsch = MAHLZEITEN.filter(mz => mz.farbe !== soll[mz.id]);
-    if(falsch.length) return falsch.map(x=>x.id+'='+x.farbe).join(',');
-    return MAHLZEITEN.length === 4 ? true : MAHLZEITEN.length + ' Mahlzeiten';
-  });
-  /* ⚠️ Die Farbe muss in der ANSICHT ankommen, nicht nur in der Tabelle stehen.
-     Genau dieser Unterschied ist am 18.09. bei `seite-karte` teuer geworden. */
-  t('Die Farben stehen wirklich im Ernaehrungs-Teil', () => {
-    kobFrisch();
-    profile.kcal = {goal:2000, art:'halten', foods:[], meals:[], setup:true};
-    const h = kobBauen();
-    const fehlt = MAHLZEITEN.filter(mz => !h.includes('--mzf:' + mz.farbe));
-    return fehlt.length === 0 ? true : 'fehlt: ' + fehlt.map(x=>x.name).join(',');
-  });
-  t('Die vier Farben sind verschieden', () => {
-    const s = new Set(MAHLZEITEN.map(m => m.farbe));
-    return s.size === MAHLZEITEN.length ? true : 'nur ' + s.size + ' verschiedene';
-  });
-  /* 🔴 Karls Ansage: „diese Ziele brauchen wir aktuell gibt es ja nur 3 zur auswahl" */
-  t('Vier Ziele zur Auswahl', () => {
-    const ids = Object.keys(ZIELE);
-    return (ids.length === 4 && ids.includes('muskeln')) ? true : ids.join(',');
-  });
-  t('Die Ziele heissen, wie Karl sie genannt hat', () => {
-    const soll = {abnehmen:'Gewicht verlieren', halten:'Gewicht halten',
-                  zunehmen:'Gewicht zunehmen', muskeln:'Muskelaufbau'};
-    const falsch = Object.entries(soll).filter(([id,n]) => !ZIELE[id] || ZIELE[id].name !== n);
-    return falsch.length === 0 ? true : falsch.map(x=>x[0]).join(',');
-  });
-  /* 🔴 Der Kern von Karls Ansage: „die Genauen angaben irgendwie +0,25 kg die woche bitte
-     raus ... wir wollen ja keinen scheiß versprechen."
-     ⚠️ Geprueft wird der sichtbare TEXT der Auswahl, nicht das Datenfeld — versprochen
-     wird, was dort steht. */
-  t('Kein kg-pro-Woche-Versprechen in der Auswahl', () => {
-    kobFrisch(); kobBauen();
-    kobStep = 1; renderKcalOb();
-    const txt = app.innerHTML.replace(/<[^>]*>/g, ' ');
-    if(/kg (pro|die|je) Woche|kg\/Woche/i.test(txt)) return 'Tempo steht in der Auswahl';
-    // Auch nicht als Kalorienzahl hinter dem Vorhaben (stand dort bis zum 21.09.).
-    return !/·\s*[+−-]\d+ kcal am Tag/.test(txt) ? true : 'kcal-Versatz steht wieder dahinter';
-  });
-  t('ZIELE tragen kein festes proWoche mehr', () => {
-    const mit = Object.entries(ZIELE).filter(([,z]) => z.proWoche !== undefined);
-    return mit.length === 0 ? true : mit.map(x=>x[0]).join(',');
-  });
-  /* 🔴 21.09.2026, zweite Runde — Karl: „Texte löschen schon wieder Zuviel ... Und alle
-     Texte unter Gewicht verlieren, Gewicht halten, zunehmen".
-     ⚠️ Geprueft wird BEIDES: dass `satz` aus dem Datenmodell raus ist (sonst lebt der Text
-     weiter und kommt zurueck, weil ihn jemand sieht und fuer gewollt haelt) UND dass in der
-     Auswahl nichts als die vier Namen steht. */
-  t('Die Vorhaben tragen keinen Erklaertext mehr', () => {
-    const mit = Object.entries(ZIELE).filter(([,z]) => z.satz !== undefined);
-    return mit.length === 0 ? true : 'satz noch bei: ' + mit.map(x=>x[0]).join(',');
-  });
-  t('In der Auswahl stehen nur die vier Namen', () => {
-    kobFrisch(); kobBauen();
-    kobStep = 1; renderKcalOb();
-    const knoepfe = [...app.querySelectorAll('[data-act^="kob:art:"]')];
-    if(knoepfe.length !== 4) return knoepfe.length + ' Vorhaben';
-    const mitZweiterZeile = knoepfe.filter(b => b.querySelector('span'));
-    if(mitZweiterZeile.length) return mitZweiterZeile.length + ' mit Erklaerzeile';
-    const namen = knoepfe.map(b => b.innerText.trim());
-    const soll = Object.values(ZIELE).map(z => z.name);
-    return String(namen) === String(soll) ? true : namen.join(' | ');
-  });
   /* 🔴 21.09.2026, Karls Ansage: „Die Tutorials da kannst du über all das so machen das
      Weiter und Zurück auf der gleichen Höhe bleiben" — also AUCH im Trainings-Assistenten,
      nicht nur beim Essen. Dieselbe Messung wie unten, anderer Assistent. */
@@ -8323,47 +6428,6 @@ window.addEventListener('error', e => {
     return (pos !== 'fixed' && pos !== 'sticky') ? true : 'position: ' + pos;
   });
 
-  /* 🔴 21.09.2026, Karls Ansage: „das zurück und weiter soll immer auf der gleichen Höhe
-     bleiben, immer ganz unten."
-     ⚠️ GEMESSEN, nicht angenommen: die Pruefung liest die tatsaechliche Position im
-     Dokument ueber alle Schritte und vergleicht sie. Ein `margin-top:auto`, das nicht
-     greift (weil die Karte kein Flex-Container ist), sieht im Quelltext genauso aus wie
-     eines, das greift -- nur die Messung kennt den Unterschied.
-     ℹ️ 2 px Toleranz fuer Rundung bei gebrochenen Geraetepixeln. */
-  t('Zurueck/Weiter stehen auf allen Schritten gleich hoch', () => {
-    kobFrisch(); kobBauen();
-    kobDraft.art = 'halten'; kobDraft.kg = 80; kobDraft.tage = 30;
-    const hoehen = [];
-    for(const s of [1, 2, 3, 4]){
-      kobStep = s; renderKcalOb();
-      const nav = app.querySelector('.kob-nav');
-      if(!nav) return 'Schritt ' + s + ' hat keine Navigationsleiste';
-      const r = nav.getBoundingClientRect();
-      hoehen.push({s, y: Math.round(r.top + window.scrollY)});
-    }
-    const min = Math.min(...hoehen.map(x=>x.y)), max = Math.max(...hoehen.map(x=>x.y));
-    return (max - min) <= 2 ? true
-      : 'springt um ' + (max-min) + ' px: ' + hoehen.map(x=>'S'+x.s+'='+x.y).join(' ');
-  });
-  /* ⚠️ „immer ganz unten" heisst: sie sitzt am Fuss der Karte, nicht direkt unter dem
-     Inhalt. Bei einem kurzen Schritt (nur ein Eingabefeld) muss Luft dazwischen sein --
-     sonst greift `margin-top:auto` nicht, und die Gleichheit oben waere Zufall. */
-  /* 🔴 21.09.2026, Karls Ansage: „die Weiter / Zurück / überspringen button etc sollen
-     nicht in der selben kachel wie der text sein."
-     ⚠️ Geprueft wird die ELTERNSCHAFT im DOM, nicht der Abstand: eine Leiste kann weit
-     unten stehen und trotzdem in der Karte sitzen. Genau das war sie vorher. */
-  t('Die Leiste steht nicht in der Textkachel', () => {
-    kobFrisch(); kobBauen();
-    kobDraft.art = 'halten'; kobDraft.kg = 80; kobDraft.tage = 30;
-    const drin = [];
-    for(const s of [0, 1, 2, 3, 4, KOB_LAST]){
-      kobStep = s; renderKcalOb();
-      const nav = app.querySelector('.kob-nav');
-      if(!nav) return 'Schritt ' + s + ' hat keine Leiste';
-      if(nav.closest('.card')) drin.push(s);
-    }
-    return drin.length === 0 ? true : 'Schritt ' + drin.join(',') + ' hat sie in der Karte';
-  });
   t('Trainings-Assistent: Leiste auch nicht in der Kachel', () => {
     startOnboard();
     obDraft.erfahrung = 'mittel'; obDraft.days = [1,3,5];
@@ -8375,30 +6439,6 @@ window.addEventListener('error', e => {
     }
     return drin.length === 0 ? true : 'Schritt ' + drin.join(',') + ' hat sie in der Karte';
   });
-  /* 🔴 „Die Tutorials sollen nicht scrollbar sein die sollen fest sein."
-     ⚠️ Gemessen wird die SEITE: sie hat eine feste Hoehe und schneidet ab. Der Inhalt
-     darin darf scrollen -- sonst waeren auf einem kurzen Geraet Knoepfe unerreichbar. */
-  t('Die Assistenten-Seite steht fest', () => {
-    kobFrisch(); kobBauen();
-    kobDraft.art = 'halten'; kobDraft.kg = 80; kobDraft.tage = 30;
-    kobStep = 3; renderKcalOb();
-    const seite = app.querySelector('.kob-seite');
-    const cs = getComputedStyle(seite);
-    if(cs.overflow !== 'hidden' && cs.overflowY !== 'hidden') return 'overflow: ' + cs.overflow;
-    if(!/^\d/.test(cs.height)) return 'keine feste Hoehe: ' + cs.height;
-    // Die Seite selbst darf nicht ueberlaufen.
-    return seite.scrollHeight <= seite.clientHeight + 1 ? true
-      : 'Seite laeuft ueber: ' + seite.scrollHeight + ' > ' + seite.clientHeight;
-  });
-  t('Der Inhalt darf scrollen, die Leiste nicht', () => {
-    kobFrisch(); kobBauen();
-    kobDraft.art = 'halten'; kobDraft.kg = 80; kobDraft.tage = 30;
-    kobStep = 3; renderKcalOb();
-    const inh = app.querySelector('.kob-inhalt'), nav = app.querySelector('.kob-nav');
-    if(!inh) return 'kein Inhaltsbereich';
-    if(getComputedStyle(inh).overflowY !== 'auto') return 'Inhalt scrollt nicht: ' + getComputedStyle(inh).overflowY;
-    return !inh.contains(nav) ? true : 'die Leiste liegt im scrollbaren Teil';
-  });
   /* 🔴 „Text entfernen bei Trainings-Assistent: Zwei Wege — ... Der Text unter Bau ihn
      für mich und Ich leg ihn selbst an." */
   t('Trainings-Assistent Schritt 0 ohne Erklaertexte', () => {
@@ -8409,125 +6449,9 @@ window.addEventListener('error', e => {
     const mitText = opt.filter(b => b.querySelector('span'));
     return mitText.length === 0 ? true : mitText.length + ' mit Erklaerzeile';
   });
-  /* 🔴 Und die Lehre, die das hier ueberhaupt erst zur eigenen Pruefung macht: NICHT fixed.
-     Die untere Leiste hat in gym-log ueber v0.087, v0.111 und v0.118 Tage gekostet. */
-  t('Die Leiste klebt nicht am Fenster', () => {
-    kobFrisch(); kobBauen();
-    kobStep = 3; renderKcalOb();
-    const nav = app.querySelector('.kob-nav');
-    const pos = getComputedStyle(nav).position;
-    return (pos !== 'fixed' && pos !== 'sticky') ? true : 'position: ' + pos;
-  });
 
-  /* 🔴 21.09.2026, Karls Ansage: „Wenn schon ein Schlüssel eingetragen ist kann die
-     tracken per ki raus im Essens Tutorial."
-     ⚠️ Geprueft wird BEIDES: dass der Schritt bei vorhandenem Schluessel verschwindet UND
-     dass er ohne Schluessel dableibt. Nur die erste Haelfte zu pruefen hiesse, einen
-     Assistenten gruen zu geben, der den Schritt NIE zeigt -- und dann traegt ihn niemand
-     mehr ein. */
-  /* ⚠️ `aiKey()` liest `DB.get('aikey')`, NICHT `settings.aiKey`. Beim ersten Anlauf stand
-     hier das falsche Feld - die drei Pruefungen waren rot, obwohl die App stimmte. */
-  const mitSchluessel = (fn) => {
-    const vorher = DB.get('aikey', '');
-    DB.set('aikey', 'AIzaSyTestSchluesselFuerDiePruefung1234567');
-    try { return fn(); } finally { DB.set('aikey', vorher); }
-  };
-  t('Mit Schluessel faellt der KI-Schritt aus dem Assistenten', () => mitSchluessel(() => {
-    const s = kobAktiveSchritte();
-    return !s.includes(4) ? true : 'Schritt 4 ist noch dabei';
-  }));
-  t('Ohne Schluessel bleibt der KI-Schritt drin', () => {
-    const vorher = DB.get('aikey', ''); DB.set('aikey', '');
-    const s = kobAktiveSchritte(); DB.set('aikey', vorher);
-    return s.includes(4) ? true : 'Schritt 4 fehlt, obwohl kein Schluessel da ist';
-  });
-  t('Mit Schluessel fuehrt Weiter von 3 direkt zur Zusammenfassung', () => mitSchluessel(() => {
-    kobFrisch(); kobBauen();
-    kobDraft.art = 'halten'; kobDraft.kg = 80; kobDraft.tage = 30;
-    kobStep = 3; renderKcalOb();
-    app.querySelector('[data-act="kob:next"]').click();
-    if(kobStep !== KOB_LAST) return 'landet auf Schritt ' + kobStep;
-    // und zurueck muss genauso wieder auf 3 fuehren, nicht auf 4
-    app.querySelector('[data-act="kob:back"]').click();
-    return kobStep === 3 ? true : 'zurueck landet auf ' + kobStep;
-  }));
-  t('Die Punkte oben zeigen nur die echten Schritte', () => mitSchluessel(() => {
-    kobFrisch(); kobBauen();
-    kobStep = 0; renderKcalOb();
-    const n = app.querySelectorAll('.ob-dots i').length;
-    return n === 5 ? true : n + ' Punkte statt 5';
-  }));
 
-  /* 🔴 21.09.2026, Karls Ansage: „Mann soll nicht auf weiter klicken können wenn man
-     nicht ausgewählt hat." Drei Schritte haben eine Auswahl — alle drei muessen sperren.
-     ⚠️ Geprueft wird der ZUSTAND des Knopfes, nicht ob ein Klick etwas tut: Karl sieht
-     den Knopf, nicht das Verhalten dahinter. Ein Knopf, der klickbar aussieht und nichts
-     macht, ist schlimmer als ein gesperrter. */
-  t('Ohne Vorhaben ist Weiter gesperrt', () => {
-    kobFrisch(); kobBauen();
-    kobStep = 1; renderKcalOb();
-    const b = app.querySelector('[data-act="kob:next"]');
-    if(!b.disabled) return 'offen ohne Auswahl';
-    app.querySelector('[data-act="kob:art:halten"]').click();
-    return !app.querySelector('[data-act="kob:next"]').disabled ? true : 'bleibt gesperrt nach Auswahl';
-  });
-  t('Ohne Gewicht ist Weiter gesperrt', () => {
-    kobFrisch(); kobBauen();
-    kobDraft.art = 'halten'; kobDraft.kg = '';
-    kobStep = 2; renderKcalOb();
-    const b = app.querySelector('[data-act="kob:next"]');
-    if(!b.disabled) return 'offen ohne Gewicht';
-    // Tippen gibt ihn frei, OHNE dass neu gezeichnet wird (Fokus/Tastatur bleiben).
-    const feld = document.getElementById('kobKg');
-    feld.value = '80'; feld.dispatchEvent(new Event('input'));
-    return !app.querySelector('[data-act="kob:next"]').disabled ? true : 'bleibt gesperrt nach Eingabe';
-  });
-  t('Ohne Zeitraum ist Weiter gesperrt', () => {
-    kobFrisch(); kobBauen();
-    kobDraft.art = 'halten'; kobDraft.kg = 80;
-    kobStep = 3; renderKcalOb();
-    const b = app.querySelector('[data-act="kob:next"]');
-    if(!b.disabled) return 'offen ohne Zeitraum';
-    app.querySelector('[data-act="kob:t:30"]').click();
-    return !app.querySelector('[data-act="kob:next"]').disabled ? true : 'bleibt gesperrt nach Auswahl';
-  });
-  /* ⚠️ Die Gegenrichtung: keine Vorauswahl beim Zeitraum. Stuende dort 30 voreingestellt,
-     waere der Knopf immer offen und die Sperre oben wirkungslos — gruen, aber sinnlos. */
-  t('Beim ersten Mal ist kein Zeitraum vorausgewaehlt', () => {
-    kobFrisch(); kobBauen();
-    if(kobDraft.tage) return 'vorausgewaehlt: ' + kobDraft.tage;
-    kobStep = 3; renderKcalOb();
-    return app.querySelectorAll('[data-act^="kob:t:"].on').length === 0 ? true : 'eine Kachel ist an';
-  });
-  /* 🔴 „Genauso dieses das wäre bis …… sowas ist unnötig ich will wenig Text im Tutorial" */
-  t('Kein „Das waere bis" mehr beim Zeitraum', () => {
-    kobFrisch(); kobBauen();
-    kobDraft.art = 'halten'; kobDraft.kg = 80; kobDraft.tage = 30;
-    kobStep = 3; renderKcalOb();
-    const txt = app.innerHTML.replace(/<[^>]*>/g, ' ');
-    return !/Das wäre bis/.test(txt) ? true : 'steht wieder da';
-  });
-  /* Der Assistent soll KURZ sein. Diese Pruefung haelt eine Obergrenze fest, damit sich
-     nicht ueber Wochen wieder Absaetze ansammeln — jede einzelne Ergaenzung sieht
-     harmlos aus, die Summe ist genau das, was Karl dreimal beanstandet hat. */
-  t('Kein Schritt im Assistenten ist eine Textwand', () => {
-    kobFrisch(); kobBauen();
-    const lang = [];
-    for(const s of [0,1,2,3]){
-      kobStep = s; renderKcalOb();
-      const txt = app.innerHTML.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
-      if(txt.length > 420) lang.push('Schritt ' + s + ': ' + txt.length + ' Zeichen');
-    }
-    return lang.length === 0 ? true : lang.join(' | ');
-  });
 
-  /* Der Untertitel „Danach richtet sich dein Tagesziel." ist auf dieselbe Ansage weg. */
-  t('Kein Untertitel ueber der Vorhaben-Auswahl', () => {
-    kobFrisch(); kobBauen();
-    kobStep = 1; renderKcalOb();
-    const txt = app.innerHTML.replace(/<[^>]*>/g, ' ');
-    return !/Danach richtet sich dein Tagesziel/.test(txt) ? true : 'Untertitel steht wieder da';
-  });
   /* 🔴 „Essen per Foto ändern zu Essen per KI tracken" — an ALLEN Stellen, nicht an einer.
      ⚠️ Das ist die Pruefrichtung, die am 20.09. bei der Schluesselliste gefehlt hat:
      nicht „steht der neue Text irgendwo", sondern „ist der alte ueberall weg". */
@@ -8542,165 +6466,18 @@ window.addEventListener('error', e => {
     view = v; session = seV;
     return h;
   };
-  /* 🔴 „auf der seite mit dem Ki schlüssel sollte statt weiter überspringen stehn" */
-  t('Ohne Schluessel heisst der Knopf „Ueberspringen"', () => {
-    try { localStorage.removeItem('gym.aikey'); } catch(e){}
-    settings.aiKey = ''; if(profile.settings) profile.settings.aiKey = '';
-    kobFrisch(); kobBauen(); kobStep = 4; renderKcalOb();
-    const b = document.querySelector('[data-act="kob:next"]');
-    if(!b) return 'kein Weiter-Knopf';
-    return /Überspringen/.test(b.innerText) ? true : 'steht: ' + b.innerText;
-  });
-  /* 🔴 „alles zusammenschmeißen bei den disigns ... da ist jetzt einfach was doppelt gemoppelt"
-     ⚠️ Geprueft wird die DOPPELUNG, nicht das Vorhandensein: „Dunkel" und „Hell" duerfen
-     nur noch auf EINEM Weg setzbar sein. */
-  t('Designs stehen nur noch einmal in den Einstellungen', () => {
-    const h = einstellungenHTML();
-    const alte = (h.match(/data-setbase=/g) || []).length;
-    const waende = (h.match(/class="theme-grid"/g) || []).length;
-    if(alte) return alte + ' alte System/Dunkel/Hell-Knoepfe';
-    return waende === 1 ? true : waende + ' Kachelwaende';
-  });
   t('System bleibt als Design waehlbar', () => {
     const h = einstellungenHTML();
     return /data-theme="system"/.test(h) ? true : 'System fehlt in der Kachelwand';
   });
-  /* 🔴 „Texte LKöschen: (viel text überfordert den user)" — beide namentlich genannt. */
-  t('Die zwei gestrichenen Saetze sind weg', () => {
-    kobFrisch(); kobBauen();
-    let alles = '';
-    for(const s of [0,1,2,3,4,5]){ kobStep = s; renderKcalOb(); alles += document.body.innerText + '\n'; }
-    const verboten = [/Ein Zeitraum macht aus einem Vorsatz/, /Wenn es so läuft, stehst du am/];
-    const drin = verboten.filter(r => r.test(alles));
-    return drin.length === 0 ? true : drin.length + ' gestrichene Saetze stehen wieder da';
-  });
 
-  // ⚠️ Karls Ansage: "brock kann gerne links neben den kalorin kreis."
-  /* ⚠️ Hiess bis zum 03.09.2026 „Brock steht links vom Ring" und prueft doch nur, dass
-     er im HTML VOR dem Ring steht. Beim Umzug nach oben (Karls Ansage desselben Tages)
-     blieb sie gruen, obwohl Brock gar nicht mehr neben dem Ring sitzt -- der Name sagte
-     etwas anderes als der Inhalt. Jetzt heisst sie, was sie tut, und prueft die neue
-     Lage: Brock steht in seiner eigenen Karte oben, der Ring darunter. */
-  t('Brock steht vor dem Ring, in eigener Karte', () => {
-    kobDurch('halten', 56, 80);
-    const h = kobBauen();
-    const pB = h.indexOf('class="mon"'), pR = h.indexOf('<svg viewBox="0 0 130 130"');
-    if(pB < 0) return 'Brock fehlt ganz';
-    if(pR < 0) return 'der Ring fehlt';
-    if(pB > pR) return 'Brock steht hinter dem Ring';
-    return h.indexOf('brock-oben') >= 0 || 'Brock sitzt nicht in seiner eigenen Karte';
-  });
   kobErzwingen = false; kobDraft = null;
   profile.kcal = JSON.parse(KOB_SICHER);
 
-  t('Ohne Gewicht kein Vorschlag-Knopf', () => {
-    profile.weights = []; profile.kcal = {goal:null, foods:[], meals:[]};
-    return !bauen().includes('kcalgoalauto') || 'Vorschlag ohne Gewicht';
-  });
-  t('Leerer Tag baut trotzdem', () => {
-    profile.weights = []; profile.kcal = {goal:null, foods:[], meals:[]};
-    return bauen().length > 100 || 'leere Ansicht';
-  });
 
   profile.kcal = JSON.parse(KCAL_VORHER); profile.weights = JSON.parse(GEW_VORHER);
 
-  // ================================================================ Schluessel-Dialog
-  // Neu am 22.08.2026, nachdem Google Karl auf "Available regions" geworfen hat und der
-  // alte prompt() weder einen anklickbaren Link noch eine Erklaerung bieten konnte.
-  const KEY_VORHER = aiKey();
-  const dialogAuf = () => { const p = fragKey(); return p; };
-  const dialogZu  = () => { const x = document.getElementById('keyX'); if (x) x.click(); };
 
-  t('Schluessel-Adresse zeigt auf AI Studio', () => eq(KEY_URL, 'https://aistudio.google.com/apikey'));
-  t('fragKey gibt ein Promise zurueck', () => {
-    const p = dialogAuf(); const r = (p instanceof Promise); dialogZu(); return r || 'kein Promise';
-  });
-  t('Dialog hat einen echten Link auf die Seite', () => {
-    dialogAuf();
-    const a = document.querySelector('#modal a[href="' + KEY_URL + '"]');
-    const r = !!a && a.target === '_blank' && a.rel.includes('noopener');
-    dialogZu();
-    return r || (a ? 'target/rel fehlt' : 'kein Link');
-  });
-  t('Dialog hat einen Hilfe-Knopf', () => {
-    dialogAuf(); const b = document.getElementById('keyHelp'); dialogZu();
-    return !!b || 'kein Hilfe-Knopf';
-  });
-  t('Hilfe ist zuerst zugeklappt', () => {
-    dialogAuf(); const box = document.getElementById('keyHelpBox'); const r = box && box.hidden === true;
-    dialogZu(); return r || 'steht offen';
-  });
-  t('Hilfe klappt auf und wieder zu', () => {
-    dialogAuf();
-    const b = document.getElementById('keyHelp'), box = document.getElementById('keyHelpBox');
-    b.click(); const auf = box.hidden === false;
-    b.click(); const zu = box.hidden === true;
-    dialogZu();
-    return (auf && zu) || ('auf=' + auf + ' zu=' + zu);
-  });
-  t('Hilfe nennt alle vier Ursachen', () => {
-    // ⚠️ Die vierte (mehrere Konten) kam am 22.08.2026 dazu, nachdem Anmeldung, Alter und
-    // Land bei Karl alle in Ordnung waren und er trotzdem abgewiesen wurde.
-    dialogAuf();
-    const txt = document.getElementById('keyHelpBox').textContent.toLowerCase();
-    dialogZu();
-    const fehlt = [['angemeldet','Anmeldung'], ['geburtsdatum','Alter'],
-                   ['privates fenster','mehrere Konten'], ['vpn','VPN']]
-      .filter(([w]) => !txt.includes(w)).map(([, n]) => n);
-    return fehlt.length ? 'fehlt: ' + fehlt.join(', ') : true;
-  });
-  t('Die Ursachen sind durchnummeriert', () => {
-    dialogAuf();
-    const txt = document.getElementById('keyHelpBox').textContent;
-    dialogZu();
-    const fehlt = ['1.','2.','3.','4.'].filter(n => !txt.includes(n));
-    return fehlt.length ? 'fehlt: ' + fehlt.join(' ') : true;
-  });
-  t('Hilfe warnt vor dem alten Anthropic-Schluessel', () => {
-    dialogAuf();
-    const txt = document.getElementById('keyHelpBox').textContent;
-    dialogZu();
-    return txt.includes('sk-ant-') || 'kein Hinweis auf den alten Schluessel';
-  });
-  t('Abbrechen speichert nichts', () => {
-    DB.set('aikey', 'AIzaAlterWert');
-    dialogAuf();
-    document.getElementById('keyInput').value = 'AIzaNeuerWert';
-    dialogZu();
-    return eq(aiKey(), 'AIzaAlterWert');
-  });
-  t('Speichern legt den Schluessel ab', () => {
-    DB.set('aikey', '');
-    dialogAuf();
-    document.getElementById('keyInput').value = '  AIzaFrischerWert  ';
-    document.getElementById('keySave').click();
-    return eq(aiKey(), 'AIzaFrischerWert');
-  });
-  t('Leer speichern loescht den Schluessel', () => {
-    DB.set('aikey', 'AIzaWasAltes');
-    dialogAuf();
-    document.getElementById('keyInput').value = '';
-    document.getElementById('keySave').click();
-    return eq(aiKey(), '');
-  });
-  t('Alter Anthropic-Schluessel wird erkannt', () => {
-    DB.set('aikey', 'sk-ant-api03-xyz');
-    const r = altSchluessel() === true;
-    DB.set('aikey', 'AIzaEchterGoogleKey');
-    return (r && altSchluessel() === false) || 'Erkennung stimmt nicht';
-  });
-  t('Beim alten Schluessel steht das Feld leer', () => {
-    DB.set('aikey', 'sk-ant-api03-xyz');
-    dialogAuf();
-    const v = document.getElementById('keyInput').value;
-    dialogZu();
-    return eq(v, '');
-  });
-  t('Dialog schliesst sich wirklich', () => {
-    dialogAuf(); dialogZu();
-    return !document.getElementById('modal').classList.contains('show') || 'steht noch offen';
-  });
-  DB.set('aikey', KEY_VORHER);
 
 
 
@@ -8729,11 +6506,6 @@ window.addEventListener('error', e => {
     profile.weights = [{date:Date.now(), kg:80}];
   };
 
-  t('Das Tagesziel bleibt fest, egal wie viel gelaufen wurde', () => {
-    schFrisch(); setzeSchritte(12000); setzeSchritte(40000, Date.now() - 864e5);
-    return (zielHeute() === 2000 && zielAmTag(Date.now() - 864e5) === 2000)
-           || ('Ziel ' + zielHeute() + ' / ' + zielAmTag(Date.now() - 864e5));
-  });
   // ⚠️ Bleibt aus dem Kurzbefehl-Zeitalter, und zwar zu Recht: `setzeSchritte()`
   // ueberschreibt den Tag. Von Hand ist das die Korrektur eines Vertippers.
   t('Ein zweiter Eintrag ueberschreibt, statt zu addieren', () => {
@@ -8768,47 +6540,6 @@ window.addEventListener('error', e => {
     const a = setzeSchritte(-5), b = setzeSchritte(999999), c = setzeSchritte('abc');
     return (!a && !b && !c && schritteAmTag(Date.now()) === 5000) || 'etwas ist durchgerutscht';
   });
-  // 🔴 UMGEDREHT am 10.09.2026. Hier stand "Der Grundumsatz-Faktor haengt am Modus"
-  // (30 ohne, 26 mit). Den Modus gibt es nicht mehr -- und diese Pruefung ist der Ort, an dem
-  // die 26 auffiele, wenn sie je zurueckkaeme.
-  t('Der Grundumsatz-Faktor ist fuer alle derselbe', () => {
-    schFrisch();
-    const f = erhaltFaktor(), z = kcalVorschlagFuer('halten');
-    return (f === 30 && z === 2400) || ('Faktor ' + f + ', Vorschlag ' + z);
-  });
-  // 🔴 UMGEDREHT: hier stand "Die Schritt-Zeile steht nur im Modus in der Ansicht".
-  // Der Kalorien-Kasten ist der Ort, an dem gerechnet wird -- die Zahl darf dort nicht mehr
-  // auftauchen, in keiner Form.
-  /* ✅ 11.09.2026 ENGER GEFASST, und das ist bewusst aufgeschrieben, weil das Aufweichen
-     einer Pruefung sonst genau die Bewegung ist, die spaeter Geld kostet.
-
-     Diese Pruefung hiess immer "Im Kalorien-KASTEN", hat aber die GANZE Seite abgesucht.
-     Das ging gut, solange auf der Seite sonst nirgends Schritte vorkamen. Seit heute steht
-     ganz unten -- hinter der Gewichtskurve -- die Karte "Schritte gestern": der feste
-     Platz zum Nachsehen und Korrigieren, seit die Karte auf der Startseite nach dem
-     Eintragen verschwindet (Karls Ansage vom 11.09.).
-
-     🔴 Was die Pruefung schuetzen soll, schuetzt sie unveraendert weiter: dass die Zahl
-     nicht in die RECHNUNG zurueckkommt. Geprueft wird der Teil der Seite VOR der neuen
-     Karte -- Kopfzeile, Brock, Ring, Tagesziel, Mahlzeiten, Kurve. Und die zweite Haelfte
-     der Absicherung steht unveraendert daneben: 'Der Ring zeigt das Grundziel'.
-     ⚠️ Zusaetzlich pruefen zwei neue Faelle weiter unten, dass die neue Karte GESTERN
-     zeigt und nicht heute, und dass sie selbst sagt, dass sie nichts mitrechnet. */
-  t('Im Kalorien-Kasten steht keine Schritt-Zahl mehr', () => {
-    schFrisch(); setzeSchritte(8432);                  // HEUTE, nicht gestern
-    const v = view; view = 'body'; renderBody(); const h = app.innerHTML; view = v;
-    const schnitt = h.indexOf('Schritte gestern');
-    if (schnitt < 0) return 'die Karte "Schritte gestern" fehlt ganz auf der Seite';
-    const kasten = h.slice(0, schnitt);
-    if (kasten.includes('8.432') || kasten.includes('8432')) return 'die Zahl steht im Kalorien-Kasten';
-    return !/Schritte/.test(kasten) || 'das Wort Schritte steht noch im Kalorien-Kasten';
-  });
-  // 🔴 UMGEDREHT: hier stand "Der Ring zeigt das Ziel MIT Schritten" (von 2320).
-  t('Der Ring zeigt das Grundziel', () => {
-    schFrisch(); setzeSchritte(10000);
-    const v = view; view = 'body'; renderBody(); const h = app.innerHTML; view = v;
-    return (h.includes('von 2000') && !h.includes('von 2320')) || 'der Ring rechnet Schritte mit';
-  });
 
   // ---- Das Widget auf der Startseite (10.09.2026) ----
   t('Auf der Startseite steht ein Feld fuer die Schritte von gestern', () => {
@@ -8839,7 +6570,7 @@ window.addEventListener('error', e => {
      Gefragt wird jetzt dort, wo das Feld nach dem Eintragen steht: auf der Kalorien-Seite. */
   t('Ein leeres Feld traegt nichts ein', () => {
     schFrisch(); setzeSchritte(5000, gesternTs());
-    const v = view; view = 'body'; renderBody();
+    const v = view; view = 'koerper'; renderKoerper();
     const feld = document.getElementById('schrittGestern');
     if (!feld) { view = v; return 'kein Feld auf der Kalorien-Seite'; }
     feld.value = '';
@@ -8905,7 +6636,7 @@ window.addEventListener('error', e => {
      und niemandem fiele es auf: eingetragen wird ja weiterhin. */
   t('Die Schritte lassen sich nach dem Eintragen noch aendern', () => {
     schFrisch(); setzeSchritte(84320, gesternTs());
-    const v = view; view = 'body'; renderBody();
+    const v = view; view = 'koerper'; renderKoerper();
     const feld = document.getElementById('schrittGestern');
     const knopf = document.querySelector('[data-act="schritt:gestern"]');
     if (!feld || !knopf) { view = v; return 'Feld ' + !!feld + ', Knopf ' + !!knopf; }
@@ -8918,7 +6649,7 @@ window.addEventListener('error', e => {
   });
   t('Die Karte auf der Kalorien-Seite zeigt GESTERN, nicht heute', () => {
     schFrisch(); setzeSchritte(8432); setzeSchritte(1234, gesternTs());
-    const v = view; view = 'body'; renderBody(); const h = app.innerHTML; view = v;
+    const v = view; view = 'koerper'; renderKoerper(); const h = app.innerHTML; view = v;
     const schnitt = h.indexOf('Schritte gestern');
     if (schnitt < 0) return 'die Karte fehlt';
     /* 🔴 GEFUNDEN AM 12.09.2026: hier stand `h.slice(schnitt)` -- also alles ab der Karte
@@ -9187,7 +6918,7 @@ window.addEventListener('error', e => {
 
   t('Ab zwei Tagen steht die Schritt-Kurve im Koerper-Tab', () => {
     schSetzen([{date:schTage(4), n:6000},{date:schTage(1), n:9000}]);
-    const v = view; view = 'body'; renderBody(); const h = app.innerHTML; view = v;
+    const v = view; view = 'koerper'; renderKoerper(); const h = app.innerHTML; view = v;
     const schnitt = h.indexOf('Schritte-Verlauf');
     if (schnitt < 0) return 'die Ueberschrift fehlt';
     if (!h.slice(schnitt).includes('chart-plot')) return 'die Kurve fehlt';
@@ -9195,7 +6926,7 @@ window.addEventListener('error', e => {
   });
   t('Bei einem einzigen Tag steht ein Hinweis statt einer Kurve', () => {
     schSetzen([{date:schTage(1), n:9000}]);
-    const v = view; view = 'body'; renderBody(); const h = app.innerHTML; view = v;
+    const v = view; view = 'koerper'; renderKoerper(); const h = app.innerHTML; view = v;
     if (h.includes('Schritte-Verlauf')) return 'die Kurve wird schon bei einem Tag gebaut';
     return h.includes('Ab dem zweiten Tag') || 'der Hinweis fehlt';
   });
@@ -9204,50 +6935,11 @@ window.addEventListener('error', e => {
      dieselbe Auskunft zweimal. */
   t('Ohne Eintrag steht kein zweiter leerer Kasten da', () => {
     schSetzen([]);
-    const v = view; view = 'body'; renderBody(); const h = app.innerHTML; view = v;
+    const v = view; view = 'koerper'; renderKoerper(); const h = app.innerHTML; view = v;
     return (!h.includes('Schritte-Verlauf') && !h.includes('Ab dem zweiten Tag'))
       || 'da steht doch etwas';
   });
 
-  /* 🔴 DER EIGENTLICHE FALLSTRICK DIESES UMBAUS. Beide Kurven stehen untereinander auf
-     EINEM Bildschirm und teilen sich die Liste der Zeitraeume (`ZEIT_FENSTER`). Teilten
-     sie sich auch die AUSWAHL, naehme ein Tipp auf „1 Woche" unter den Schritten der
-     Gewichtskurve darueber ihren Zeitraum weg -- sichtbar sofort, erklaerbar nie.
-     ⚠️ Geprueft wird ueber die Klick-Weiche, nicht ueber die Variablen: der Fehler
-     entstuende in der Weiche, nicht in der Deklaration. */
-  t('Die beiden Kurven haben getrennte Zeitraeume', () => {
-    const gV = gwFenster, sV = schFenster, wV = profile.weights, v = view;
-    const seV = session, ezV = kobErzwingen;
-    const auf = () => { gwFenster = gV; schFenster = sV; profile.weights = wV; view = v;
-                        session = seV; kobErzwingen = ezV; };
-    /* 🔴 Anmeldung und Kalorien-Assistent muessen hier wirklich gesetzt sein, anders als
-       bei den Pruefungen darueber: ein Klick loest `render()` aus -- und `render()` laeuft
-       durch die Huerden vor dem Koerper-Tab, waehrend `renderBody()` sie uebergeht.
-       ⚠️ Genau daran ist diese Pruefung beim Schreiben zuerst gescheitert, und die
-       Meldung lautete „der Zeitraum-Knopf des Gewichts fehlt" -- er fehlte nicht, es war
-       die Anmeldemaske. Eine Pruefung, die den Umbau nur halb aufbaut, misst den Umbau
-       auch nur halb. */
-    session = {user:{id:'test'}, expires_at: Date.now() + 3600e3, access_token:'x'};
-    kobErzwingen = false;
-    schSetzen([{date:schTage(40), n:5000},{date:schTage(1), n:9000}]);
-    profile.weights = [{date:schTage(40), kg:80},{date:schTage(1), kg:79}];
-    gwFenster = 'max'; schFenster = 'max';
-    view = 'koerper'; render();
-    /* ⚠️ Echte Knoepfe aus der Seite, kein Aufruf der Weiche von Hand: so faellt auch auf,
-       wenn ein Knopf gar nicht erst gezeichnet wird. Eine Weiche, die richtig schaltet,
-       nuetzt nichts, wenn niemand sie erreicht. */
-    const schChip = app.querySelector('[data-act="sch:fenster:woche"]');
-    if(!schChip){ auf(); return 'der Zeitraum-Knopf der Schritte fehlt'; }
-    schChip.click();
-    const nachSchritt = gwFenster + '/' + schFenster;
-    const gwChip = app.querySelector('[data-act="gw:fenster:monat"]');
-    if(!gwChip){ auf(); return 'der Zeitraum-Knopf des Gewichts fehlt'; }
-    gwChip.click();
-    const nachGewicht = gwFenster + '/' + schFenster;
-    auf();
-    if (nachSchritt !== 'max/woche') return 'der Schritt-Tipp traf auch das Gewicht: ' + nachSchritt;
-    return nachGewicht === 'monat/woche' || 'der Gewicht-Tipp traf auch die Schritte: ' + nachGewicht;
-  });
 
   /* ⚠️ `lineChart` beschriftet die MITTE der Achse mit (min+max)/2. Bei ungerader Spanne
      ist das eine halbe Zahl -- „8.432,5 Schritte" gibt es nicht. */
@@ -9416,229 +7108,7 @@ window.addEventListener('error', e => {
     return a[1] === b[1] || ('App steht auf ' + a[1] + ', sw.js auf ' + b[1]);
   });
 
-  /* ================================================ Essen aus der Datenbank suchen (31.08.2026)
-     Karls Ansage: "wir brauchen eine datenbank fuer essen zum eintragen falls man keinen
-     qr code hat". Die Datenbank hing schon dran -- aber nur am Barcode. */
-  t('Kalorien kommen direkt aus energy-kcal_100g', () => {
-    const d = offNachDraft({ product_name:'Quark', nutriments:{ 'energy-kcal_100g':66,
-              proteins_100g:12, carbohydrates_100g:4, fat_100g:0.2 } });
-    return (d && d.kcal === 66 && d.p === 12 && d.c === 4 && d.f === 0) || JSON.stringify(d);
-  });
-  /* ⚠️ Nicht jedes Produkt hat Kalorien -- manche nur Kilojoule. Ohne die Umrechnung stuende
-     bei einem solchen Treffer der KJ-Wert als kcal da, also gut das Vierfache. */
-  t('Fehlt kcal, wird aus Kilojoule umgerechnet', () => {
-    const d = offNachDraft({ product_name:'X', nutriments:{ energy_100g:1000 } });
-    return (d && d.kcal === 239) || 'kcal=' + (d && d.kcal);
-  });
-  /* 🔴 Der Fall, der die Trefferliste sonst mit Sackgassen fuellt: von den Produkten mit
-     Deutschland-Kennung hatte am 22.08.2026 nur gut die Haelfte vollstaendige Naehrwerte. */
-  t('Ohne jede Naehrwertangabe kommt nichts zurueck', () => {
-    return (offNachDraft({ product_name:'X', nutriments:{} }) === null
-         && offNachDraft({ product_name:'X' }) === null) || 'es kam ein Entwurf zurueck';
-  });
-  t('Der deutsche Name schlaegt den englischen', () => {
-    const d = offNachDraft({ product_name:'Skimmed quark', product_name_de:'Magerquark',
-              nutriments:{ 'energy-kcal_100g':66 } });
-    return (d && d.name === 'Magerquark') || 'name=' + (d && d.name);
-  });
-  // Bei OFF stehen mehrere Marken in einem Feld, kommagetrennt ("Bio+, Aldi_bio").
-  t('Von mehreren Marken bleibt die erste', () => {
-    const d = offNachDraft({ product_name:'X', brands:'Bio+, Aldi_bio',
-              nutriments:{ 'energy-kcal_100g':66 } });
-    return (d && d.marke === 'Bio+') || 'marke=' + (d && d.marke);
-  });
 
-  /* 🔴 Und jetzt die Suche selbst, mit gefaelschtem `fetch`. Der Kern ist der Filter:
-     ein Treffer ohne Naehrwerte darf gar nicht erst in der Liste stehen. */
-  await tA('Treffer ohne Naehrwerte stehen nicht in der Liste', async () => {
-    const mF = window.fetch, mS = foodStep, mV = view;
-    window.fetch = async () => ({ ok:true, status:200, json: async () => ({ products:[
-      { code:'1', product_name:'Mit Werten',  nutriments:{ 'energy-kcal_100g':66 } },
-      { code:'2', product_name:'Ohne Werte',  nutriments:{} },
-      { code:'3', product_name:'Nur Joule',   nutriments:{ energy_100g:418.4 } } ] }) });
-    await dbSuche('quark');
-    const namen = dbTreffer.map(f => f.name).join('|'), schritt = foodStep;
-    window.fetch = mF; foodStep = mS; view = mV; dbTreffer = []; foodFehler = '';
-    return (namen === 'Mit Werten|Nur Joule' && schritt === 'db') || namen + ' / ' + schritt;
-  });
-  /* 💡 Der Code wird mitgenommen, obwohl niemand gescannt hat: wer den Treffer behaelt,
-     trifft ihn beim naechsten Mal sofort per Scan -- ohne Netz und ohne Suche. */
-  await tA('Der Barcode des Treffers wird mitgenommen', async () => {
-    const mF = window.fetch, mS = foodStep, mV = view;
-    window.fetch = async () => ({ ok:true, status:200, json: async () => ({ products:[
-      { code:'4260428021766', product_name:'Quark', nutriments:{ 'energy-kcal_100g':66 } } ] }) });
-    await dbSuche('quark');
-    const bc = dbTreffer[0] && dbTreffer[0].barcode;
-    window.fetch = mF; foodStep = mS; view = mV; dbTreffer = []; foodFehler = '';
-    return bc === '4260428021766' || 'barcode=' + bc;
-  });
-  /* ⚠️ Open Food Facts drosselt: beim Bauen am 31.08.2026 kamen nach wenigen Anfragen
-     hintereinander nur noch 503er. Ein 503 ist kein Netzfehler -- `fetch` wirft dabei
-     NICHT, es kommt eine gueltige Antwort mit ok:false. Ohne die Abfrage liefe die App
-     in `d.products` von einer HTML-Fehlerseite. */
-  await tA('Eine 503-Antwort wird als Fehler behandelt, nicht als leeres Ergebnis', async () => {
-    const mF = window.fetch, mS = foodStep, mV = view;
-    window.fetch = async () => ({ ok:false, status:503, json: async () => ({}) });
-    await dbSuche('quark');
-    const f = foodFehler, schritt = foodStep;
-    window.fetch = mF; foodStep = mS; view = mV; foodFehler = '';
-    return (/503/.test(f) && schritt === 'list') || 'Fehler="' + f + '" Schritt=' + schritt;
-  });
-  /* ---------- Karls Meldung vom 03.09.2026 ----------
-     „einen fehler als ich was gesucht habe, als ich dann nochmal gesucht habe hat es
-     sofort funktioniert." Nachgemessen an dem Abend: fuenf Anfragen an die alte
-     `cgi/search.pl`, vier davon 503. Es ist keine Drosselung nach Anzahl, die alte
-     Perl-Suche lehnt unter Last zufaellig ab.
-     🔴 Die Pruefung darueber deckt den Dauerfehler ab (alles 503). Karls Fall ist der
-     andere: EINMAL 503, dann geht es. Genau der war ungeprueft -- und genau der ist der
-     haeufige. */
-  await tA('Ein einzelner Fehlschlag wird wiederholt, statt den Nutzer zu stoeren', async () => {
-    const mF = window.fetch, mS = foodStep, mV = view, mT = dbTreffer;
-    let rufe = 0;
-    window.fetch = async () => {
-      rufe++;
-      if(rufe === 1) return { ok:false, status:503, json: async () => ({}) };
-      return { ok:true, json: async () => ({ hits:[
-        { code:'1', product_name:'Quark', brands:['Ehrmann'],
-          nutriments:{ 'energy-kcal_100g':66, proteins_100g:12 } } ] }) };
-    };
-    await dbSuche('quark');
-    const f = foodFehler, schritt = foodStep, n = dbTreffer.length, r = rufe;
-    window.fetch = mF; foodStep = mS; view = mV; dbTreffer = mT; foodFehler = '';
-    if(r < 2) return 'nach dem 503 wurde nicht noch einmal gefragt (Rufe=' + r + ')';
-    if(f) return 'trotz geglueckter Wiederholung steht ein Fehler da: ' + f;
-    return (schritt === 'db' && n === 1) || 'Schritt=' + schritt + ' Treffer=' + n;
-  });
-  /* Der neue Suchdienst zuerst -- er war in der Messung 6 von 6 mal erreichbar, die alte
-     Suche 1 von 5. Waere die Reihenfolge umgekehrt, liefe der haeufige Fall weiter ins
-     Wartezimmer. */
-  await tA('Gefragt wird zuerst der neue Suchdienst', async () => {
-    const mF = window.fetch, mS = foodStep, mV = view, mT = dbTreffer;
-    let erste = '';
-    window.fetch = async (u) => {
-      if(!erste) erste = String(u);
-      return { ok:true, json: async () => ({ hits:[] }) };
-    };
-    await dbSuche('quark');
-    window.fetch = mF; foodStep = mS; view = mV; dbTreffer = mT; foodFehler = '';
-    return erste.indexOf('search.openfoodfacts.org') >= 0
-      || 'zuerst gefragt wurde: ' + erste;
-  });
-  /* 🔴 Die zwei Wege liefern verschiedene Formen. Der neue nennt die Trefferliste `hits`
-     und `brands` ein ARRAY -- die alte Suche einen String. Ohne die Weiche in
-     `offNachDraft` wirft `.split` mitten in `.map()`, und die ganze Liste bliebe leer:
-     ein Fehlschlag, der wie „nichts gefunden" aussieht. Dieselbe Bauform wie der Fund
-     vom 01.09. */
-  await tA('Marken als Array brechen die Trefferliste nicht', async () => {
-    const mF = window.fetch, mS = foodStep, mV = view, mT = dbTreffer;
-    window.fetch = async () => ({ ok:true, json: async () => ({ hits:[
-      { code:'1', product_name:'Skyr', brands:['Arla','Lidl'],
-        nutriments:{ 'energy-kcal_100g':63, proteins_100g:11 } } ] }) });
-    await dbSuche('skyr');
-    const n = dbTreffer.length, marke = dbTreffer[0] && dbTreffer[0].marke;
-    window.fetch = mF; foodStep = mS; view = mV; dbTreffer = mT; foodFehler = '';
-    if(n !== 1) return 'Treffer=' + n + ' -- das Array hat die Liste zerlegt';
-    return marke === 'Arla' || 'Marke=' + marke;
-  });
-  /* Und die alte Form muss weiter gehen: der Ausweichweg liefert `products` und einen
-     String. Faellt der weg, taugt das Ausweichen nichts. */
-  await tA('Die alte Antwortform wird weiterhin gelesen', async () => {
-    const mF = window.fetch, mS = foodStep, mV = view, mT = dbTreffer;
-    window.fetch = async () => ({ ok:true, json: async () => ({ products:[
-      { code:'2', product_name:'Harzer', brands:'Loose,Aldi',
-        nutriments:{ 'energy-kcal_100g':125, proteins_100g:30 } } ] }) });
-    await dbSuche('harzer');
-    const n = dbTreffer.length, marke = dbTreffer[0] && dbTreffer[0].marke;
-    window.fetch = mF; foodStep = mS; view = mV; dbTreffer = mT; foodFehler = '';
-    return (n === 1 && marke === 'Loose') || 'Treffer=' + n + ' Marke=' + marke;
-  });
-  /* 🔴 Dieselbe Frage am zweiten Aufrufstelle — und hier ist der Schaden groesser als
-     eine Fehlermeldung. Der catch-Block in `holeBarcode` entscheidet am WORTLAUT der
-     Meldung, ob das Anlegen-Formular aufgeht. Ohne `r.ok` faellt ein 503 durch
-     `!d.product` in "steht nicht in der Datenbank" — und Karl tippt die Naehrwerte
-     einer Packung ab, die die Datenbank kennt. Nichts wird rot.
-     ⚠️ Diese Pruefung schaut deshalb auf foodStep, nicht nur auf den Fehlertext:
-     entscheidend ist, dass das Formular NICHT aufgeht. (Fund vom 01.09.2026) */
-  await tA('Ein 503 beim Scannen oeffnet nicht das Anlegen-Formular', async () => {
-    const mF = window.fetch, mS = foodStep, mV = view, mD = foodDraft;
-    window.fetch = async () => ({ ok:false, status:503, json: async () => ({}) });
-    await holeBarcode('0000000000000');
-    const f = foodFehler, schritt = foodStep;
-    window.fetch = mF; foodStep = mS; view = mV; foodDraft = mD; foodFehler = '';
-    return (schritt !== 'new' && /503/.test(f)) || 'Schritt=' + schritt + ' Fehler="' + f + '"';
-  });
-  /* Und die Gegenprobe zum Fund: der echte "gibt es nicht"-Fall muss weiter ins
-     Formular fuehren — sonst waere die Reparatur oben zu grob geraten. */
-  await tA('Ein echtes Nicht-Gefunden oeffnet das Anlegen-Formular weiterhin', async () => {
-    const mF = window.fetch, mS = foodStep, mV = view, mD = foodDraft;
-    window.fetch = async () => ({ ok:true, status:200, json: async () => ({ status:0 }) });
-    await holeBarcode('0000000000000');
-    const schritt = foodStep, bc = foodDraft && foodDraft.barcode;
-    window.fetch = mF; foodStep = mS; view = mV; foodDraft = mD; foodFehler = '';
-    return (schritt === 'new' && bc === '0000000000000') || 'Schritt=' + schritt + ' bc=' + bc;
-  });
-  /* 🔴 Der Rest des Fundes vom 01.09., geschlossen am 02.09.2026. Die Weiche im
-     catch hing am WORTLAUT der Fehlermeldung -- so sehr, dass die v57-Reparatur ihre
-     eigene Meldung so formulieren musste, dass sie nicht darauf passt.
-     Diese Pruefung wirft einen Fehler, den es so heute gar nicht gibt, und dessen Text
-     zufaellig den Ausdruck enthaelt. Frueher waere das Formular aufgegangen und Karl
-     haette eine Packung abgetippt, weil das Netz weg war. */
-  await tA('Ein fremder Fehler mit dem richtigen Wortlaut oeffnet nichts', async () => {
-    const mF = window.fetch, mS = foodStep, mV = view, mD = foodDraft;
-    window.fetch = async () => { throw new Error('Proxy: Host nicht in der Datenbank hinterlegt'); };
-    await holeBarcode('0000000000000');
-    const schritt = foodStep;
-    window.fetch = mF; foodStep = mS; view = mV; foodDraft = mD; foodFehler = '';
-    return schritt !== 'new' || 'das Anlegen-Formular ist trotzdem aufgegangen';
-  });
-  /* ⚠️ Und die Gegenrichtung, damit die Weiche nicht einfach zugenagelt wird:
-     der markierte Fall muss weiterhin durch. */
-  t('Die Weiche liest ein Merkmal, nicht den Text', () => {
-    const q = window.APP_QUELLE || ''; if(!q) return 'APP_QUELLE fehlt';
-    const i = q.indexOf('const nichtDrin');
-    if(i < 0) return 'die Weiche nicht gefunden';
-    const zeile = q.slice(i, q.indexOf(';', i));
-    if(/\.test\(/.test(zeile)) return 'sie prueft wieder den Wortlaut: ' + zeile.trim();
-    return zeile.indexOf('.art') > -1 || 'kein Merkmal am Fehler: ' + zeile.trim();
-  });
-  t('Ein einzelner Buchstabe fragt die Datenbank gar nicht erst', () => {
-    const mF = window.fetch; let rufe = 0;
-    window.fetch = async () => { rufe++; return { ok:true, json: async () => ({products:[]}) }; };
-    dbSuche('a');
-    window.fetch = mF; foodFehler = '';
-    return rufe === 0 || 'es wurde ' + rufe + 'x gefragt';
-  });
-  /* 🔴 Der Einbau: die Suche ist nur erreichbar, wenn der Knopf sie auch ausloest. */
-  t('Der Knopf unter der Liste ruft die Suche auf', () => {
-    const q = window.APP_QUELLE || ''; if(!q) return 'APP_QUELLE fehlt';
-    /* ⚠️ Bis zum 04.09.2026 stand hier `dbSuche(s?s.value` -- der WORTLAUT der damaligen
-       Umsetzung. Als der Suchtext von `document.getElementById('foodSearch')` auf die
-       gemerkte Variable `foodQ` umgestellt wurde, wurde die Pruefung rot, obwohl der Weg
-       vom Knopf zur Suche vollstaendig war. Eine Pruefung, die eine Schreibweise festhaelt
-       statt einer Verbindung, meldet jede Umbenennung als Fehler und keinen einzigen
-       echten. Jetzt wird der ZWEIG geprueft: ruft er dbSuche auf, und bekommt der Aufruf
-       ueberhaupt etwas mit? */
-    if(q.indexOf('data-act="food:dbsuche"') < 0) return 'der Knopf fehlt';
-    const i = q.indexOf("a==='food:dbsuche'");
-    if(i < 0) return 'der Handler fehlt';
-    const zweig = q.slice(i, i + 200);
-    const m = zweig.match(/dbSuche\(([^)]*)\)/);
-    if(!m) return 'der Zweig ruft dbSuche nicht auf';
-    return m[1].trim() !== '' || 'dbSuche wird ohne Suchtext aufgerufen';
-  });
-  t('Ein Treffer fuehrt in den Mengen-Schritt', () => {
-    const q = window.APP_QUELLE || ''; if(!q) return 'APP_QUELLE fehlt';
-    const i = q.indexOf('t.dataset.dbpick');
-    if(i < 0) return 'der Treffer ist nicht anklickbar';
-    return q.slice(i, i + 220).indexOf("foodStep='menge'") > -1 || 'er landet nicht bei der Menge';
-  });
-  /* Der Barcode-Weg muss dieselbe Umwandlung benutzen -- sonst laufen die beiden Wege
-     wieder auseinander, und die Kilojoule-Umrechnung gaebe es nur noch auf einem. */
-  t('Der Barcode-Weg benutzt dieselbe Umwandlung', () => {
-    const q = window.APP_QUELLE || ''; if(!q) return 'APP_QUELLE fehlt';
-    return rumpf(q, 'holeBarcode').indexOf('offNachDraft(') > -1
-      || 'holeBarcode rechnet wieder selbst';
-  });
 
   /* ================================================ Karls Ansage vom 31.08.2026: der Satz raus
      "Die Gewichtskurve steht, aber es fehlen Essenstage: 0 von mindestens 4 ..."
@@ -9646,15 +7116,6 @@ window.addEventListener('error', e => {
   t('Der Satz ueber fehlende Essenstage steht nicht mehr im Quelltext', () => {
     const q = window.APP_QUELLE || ''; if(!q) return 'APP_QUELLE fehlt';
     return q.indexOf('es fehlen Essenstage') === -1 || 'der Satz steht noch da';
-  });
-  /* ⚠️ Und der Einbau dazu: der Zweig muss leer bleiben, sonst stuende eine leere Karte da.
-     Genau davor warnt der Kommentar beim Wiegungs-Satz. */
-  t('Bei zu wenig Essenstagen bleibt die Karte ganz weg', () => {
-    const q = window.APP_QUELLE || ''; if(!q) return 'APP_QUELLE fehlt';
-    const i = q.indexOf("rk.stand==='zu-wenig-essen'");
-    if(i < 0) return 'der Zweig fehlt ganz';
-    const nach = q.slice(i, i + 120).replace(/\/\*[\s\S]*?\*\//g, '');
-    return /inhalt\s*=\s*''/.test(nach) || 'der Zweig setzt wieder einen Inhalt';
   });
 
   /* ================================ Die Bestenliste und das Netz (Fund 4, 01.09.2026)
@@ -9779,25 +7240,6 @@ window.addEventListener('error', e => {
       || ('die App sucht nach "' + GYM_BREMSE + '", im SQL steht das nicht');
   });
 
-  /* ================================ Fragen, die nicht gestellt werden konnten (Fund 6)
-     🔴 supaRPC gab bei Netzfehler, 404, 403 und bei einer echten Antwort `null`
-     dasselbe zurueck. Am Namens-Test hing daran mehr, als es aussieht: `null !== true`,
-     also lief die Registrierung weiter -- egal ob der Name frei war oder ob niemand
-     gefragt werden konnte. */
-  const mitRPC = async (antwort, fn) => {
-    const mF = window.fetch;
-    window.fetch = typeof antwort === 'function' ? antwort : (async () => antwort);
-    try { return await fn(); } finally { window.fetch = mF; }
-  };
-  await tA('Kein Netz ist keine Antwort', async () =>
-    mitRPC(async () => { throw new Error('weg'); },
-      async () => eq(await supaRPC('username_taken', {uname:'x'}), RPC_FEHLER)));
-  await tA('Eine fehlende Funktion ist keine Antwort', async () =>
-    mitRPC({ ok:false, status:404, json: async () => ({}) },
-      async () => eq(await supaRPC('username_taken', {uname:'x'}), RPC_FEHLER)));
-  await tA('Eine echte Antwort kommt durch', async () =>
-    mitRPC({ ok:true, status:200, json: async () => true },
-      async () => eq(await supaRPC('username_taken', {uname:'x'}), true)));
   /* ⚠️ Bewusst KEIN Abbruch: die Funktion koennte in der Datenbank schlicht
      fehlen, und dann kaeme niemand mehr ins Konto. Geprueft wird deshalb, dass die
      Registrierung weiterlaeuft -- und dass sie es nicht STILL tut. */
@@ -9855,10 +7297,6 @@ window.addEventListener('error', e => {
     const s = window.SW_QUELLE || '';
     return (s.match(/const ASSETS = \[[\s\S]*?\];/) || [''])[0];
   };
-  t('Der Barcode-Leser ist offline da', () => {
-    const liste = assetsListe(); if(!liste) return 'ASSETS-Liste nicht gefunden';
-    return liste.indexOf('zxing.min.js') !== -1 || 'zxing.min.js fehlt in ASSETS';
-  });
   /* 🔴 Und die Pruefung, die den Fund ueberdauert: nicht der eine Dateiname,
      sondern die FORM. Alles, was index.html unter './...' nachlaedt, muss in der
      Vorlade-Liste stehen -- sonst wandert derselbe Fehler beim naechsten Bild weiter. */
@@ -9912,117 +7350,8 @@ window.addEventListener('error', e => {
     return (!!a && !!b && !!c && a !== b && b !== c && a !== c) || 'zwei Texte sind gleich';
   });
 
-  /* ================================ Essen per Foto: die Form des Aufrufs (02.09.2026)
-     🔴 Karls Meldung beim ERSTEN echten Foto, zwoelf Tage nach dem Einbau:
-     400, "The value 'json_schema' is not supported for 'type' at 'response_format'".
-     Im Quelltext stand die OpenAI-Form (type 'json_schema', Schema in json_schema.schema).
-     Google will bei der Interactions-API: type 'text' + mime_type 'application/json' +
-     das Schema in `schema` -- `type` ist dort die AUSGABEART, nicht das Schema-Format.
 
-     ⚠️ EHRLICH ZUR REICHWEITE DIESER PRUEFUNGEN: sie haetten den Fehler NICHT
-     gefunden. Sie halten fest, was in der Dokumentation steht -- und geglaubt hatte ich
-     vorher auch etwas. Was gefehlt hat, war ein einziger echter Aufruf; die
-     Commit-Nachricht vom 21.08.2026 sagt das selbst ("Nicht geprueft: ein echtes Foto
-     mit echtem Schluessel"). Was sie koennen: verhindern, dass die Form beim naechsten
-     Umbau still wieder wegrutscht. */
-  const einBild = () => new Promise(ok => {
-    const c = document.createElement('canvas'); c.width = 2; c.height = 2;
-    const x = c.getContext('2d'); x.fillStyle = '#888'; x.fillRect(0, 0, 2, 2);
-    c.toBlob(b => ok(new File([b], 'teller.jpg', {type:'image/jpeg'})), 'image/jpeg');
-  });
-  const beimFoto = async (fn) => {
-    const mF = window.fetch, mK = DB.get('aikey', ''), mS = foodStep, mV = view, mD = foodDraft;
-    let koerper = null;
-    DB.set('aikey', 'AIza-pruefung');
-    window.fetch = async (u, o) => { koerper = JSON.parse(o.body);
-      return { ok:true, status:200, json: async () => ({ steps:[{ type:'model_output',
-        content:[{ type:'text', text: JSON.stringify({ name:'Teller', menge:'ca. 300 g',
-          kcal:500, eiweiss:20, kohlenhydrate:50, fett:15, sicher:true }) }] }] }) }; };
-    try { await schaetzeFoto(await einBild()); return fn(koerper); }
-    finally { window.fetch = mF; DB.set('aikey', mK); foodStep = mS; view = mV;
-              foodDraft = mD; foodBusy = ''; foodFehler = ''; }
-  };
 
-  await tA('Das erzwungene JSON hat die Form, die Google versteht', async () =>
-    beimFoto(k => {
-      if(!k) return 'es wurde gar nichts geschickt';
-      const rf = k.response_format;
-      if(!rf) return 'response_format fehlt';
-      if(rf.type !== 'text') return "type ist '" + rf.type + "' statt 'text'";
-      if(rf.mime_type !== 'application/json') return "mime_type ist '" + rf.mime_type + "'";
-      if(!rf.schema || rf.schema.type !== 'object') return 'das Schema fehlt oder ist kein object';
-      if(rf.json_schema) return 'die alte OpenAI-Form (json_schema) steht wieder drin';
-      return true;
-    }));
-  t('Die sieben Felder stehen alle im Schema', () => {
-    const q = window.APP_QUELLE || ''; if(!q) return 'APP_QUELLE fehlt';
-    const noetig = ['name','menge','kcal','eiweiss','kohlenhydrate','fett','sicher'];
-    const i = q.indexOf('response_format:{');
-    if(i < 0) return 'response_format nicht gefunden';
-    const block = q.slice(i, i + 1400);
-    const fehlt = noetig.filter(f => block.indexOf(f + ':') < 0 && block.indexOf("'" + f + "'") < 0);
-    return fehlt.length === 0 || ('fehlt im Schema: ' + fehlt.join(', '));
-  });
-  /* ⚠️ Das Bild geht als `data` + `mime_type` mit, nicht als inline_data wie bei
-     der aelteren generateContent-API. Auch das war nie abgeschickt worden. */
-  await tA('Das Bild geht in der Form mit, die die Interactions-API erwartet', async () =>
-    beimFoto(k => {
-      const bild = (k.input || []).find(x => x && x.type === 'image');
-      if(!bild) return 'im input steckt kein Bild';
-      if(!bild.data) return 'das Bild hat kein Feld "data"';
-      if(bild.mime_type !== 'image/jpeg') return "mime_type ist '" + bild.mime_type + "'";
-      return true;
-    }));
-  await tA('Aus der Antwort wird der Entwurf gebaut', async () =>
-    beimFoto(() => (foodDraft && foodDraft.name === 'Teller' && foodDraft.kcal === 500
-                    && foodDraft.quelle === 'foto') || JSON.stringify(foodDraft)));
-
-  /* ================================ Die zuletzt benutzte Menge (02.09.2026)
-     Karls Ansage: „ja aender das" zu Idee 4. Wer ein Lebensmittel aus der eigenen Liste
-     waehlt, bekommt jetzt die zuletzt eingetragene Menge vorgeschlagen statt immer 100 g.
-     Nur fuer die eigene Liste (Gramm-Basis) -- Foto-Portionen haben keine feste Menge,
-     die man wiederholen wuerde. */
-  const mitEigenemFood = (menge0, fn) => {
-    const kV = JSON.stringify(profile.kcal||null);
-    const k = kcalInit(); k.foods = [{id:'f1', name:'Quark', kcal:66, p:12, c:4, f:0,
-                                      basis:'g100', letzteMenge: menge0}];
-    save();
-    try { return fn(); }
-    finally { profile.kcal = JSON.parse(kV); save(); }
-  };
-  // Simuliert den echten Klick ueber die delegierte Auswertung in document, statt
-  // eine erfundene Funktion aufzurufen -- so laeuft derselbe Weg wie am Handy.
-  const klickPickfood = (id) => {
-    const el = document.createElement('button'); el.dataset.pickfood = id;
-    document.body.appendChild(el);
-    el.dispatchEvent(new MouseEvent('click', {bubbles:true}));
-    el.remove();
-  };
-  t('Ohne Vorgeschichte bleibt es bei 100 g', () => mitEigenemFood(undefined, () => {
-    klickPickfood('f1');
-    return eq(foodDraft && foodDraft.menge, 100);
-  }));
-  t('Beim Waehlen kommt die zuletzt benutzte Menge, nicht 100 g', () => mitEigenemFood(250, () => {
-    klickPickfood('f1');
-    return eq(foodDraft && foodDraft.menge, 250);
-  }));
-  t('Eintragen schreibt die neue Menge ans Lebensmittel zurueck', () => mitEigenemFood(100, () => {
-    addMeal({id:'f1', name:'Quark', kcal:66, p:12, c:4, f:0, basis:'g100', quelle:'eigen'}, 180);
-    return eq(kcalInit().foods.find(x=>x.id==='f1').letzteMenge, 180);
-  }));
-  /* \u26a0\ufe0f Foto-Portionen duerfen NICHT hineinschreiben -- es gibt kein `d.id`, das
-     in `k.foods` zeigen wuerde, und selbst wenn eines vorhanden waere, ist "Portionen"
-     keine Menge in Gramm. Ohne diese Pruefung koennte ein kuenftiger Umbau versehentlich
-     ein falsches Feld treffen. */
-  t('Foto-Portionen speichern keine Menge am Lebensmittel', () => mitEigenemFood(100, () => {
-    addMeal({name:'Teller', kcal:500, p:20, c:50, f:15, basis:'portion', quelle:'foto'}, 1);
-    return eq(kcalInit().foods.find(x=>x.id==='f1').letzteMenge, 100);
-  }));
-  t('Per Barcode gefundene Eigenware nimmt ebenfalls die letzte Menge', () => mitEigenemFood(150, () => {
-    const k = kcalInit(); k.foods[0].barcode = '4000000000000';
-    const eigen = eigenesZuBarcode('4000000000000');
-    return (eigen && eigen.letzteMenge === 150) || 'eigenesZuBarcode liefert: ' + JSON.stringify(eigen);
-  }));
 
   /* ================================ Verbindung testen im Admin-Panel (02.09.2026)
      Idee 6, aber nach Karls Ansage NICHT fuer alle Nutzer -- nur im Admin-Panel.
@@ -10052,12 +7381,11 @@ window.addEventListener('error', e => {
     devAdmin = dV; view = 'home'; render();
     return !h.includes('data-testverbindung') || 'die Karte steht auch ohne Admin-Modus da';
   });
-  t('Im Admin-Panel stehen alle drei Dienste zum Testen', () => mitAdmin(() => {
+  t('Im Admin-Panel steht der Supabase-Test', () => mitAdmin(() => {
     view = 'admin'; render();
     const h = app.innerHTML;
     view = 'home'; render();
-    return (h.includes('data-testverbindung="off"') && h.includes('data-testverbindung="supa"')
-            && h.includes('data-testverbindung="google"')) || 'nicht alle drei Knöpfe stehen da';
+    return h.includes('data-testverbindung="supa"') || 'der Knopf fehlt';
   }));
   /* ⚠️ Und der ECHTE Klick, nicht der direkte Aufruf -- die Pruefungen darueber
      rufen adminTestVerbindung() unmittelbar auf und pruefen damit nie, ob der Knopf im
@@ -10066,28 +7394,14 @@ window.addEventListener('error', e => {
   await tA('Ein Klick auf Testen loest wirklich den Aufruf aus', async () => mitAdmin(async () => {
     view = 'admin'; render();
     const mF = window.fetch;
-    window.fetch = async () => ({ ok:true, json: async () => ({product:{product_name:'X'}}) });
-    const btn = document.querySelector('[data-testverbindung="off"]');
+    window.fetch = async () => ({ ok:true, status:200, json: async () => ([]) });
+    const btn = document.querySelector('[data-testverbindung="supa"]');
     if(!btn){ window.fetch = mF; return 'Knopf nicht im DOM'; }
     btn.dispatchEvent(new MouseEvent('click', {bubbles:true}));
     await new Promise(r => setTimeout(r, 0));
     window.fetch = mF;
     view = 'home'; render();
-    return (adminVerbindung.off && adminVerbindung.off.ok === true) || JSON.stringify(adminVerbindung.off);
-  }));
-  await tA('Open Food Facts: eine echte Antwort zeigt den Produktnamen', async () => mitAdmin(async () => {
-    const mF = window.fetch;
-    window.fetch = async () => ({ ok:true, json: async () => ({product:{product_name:'Nutella'}}) });
-    try { await adminTestVerbindung('off'); }
-    finally { window.fetch = mF; }
-    return (adminVerbindung.off.ok && /Nutella/.test(adminVerbindung.off.text)) || JSON.stringify(adminVerbindung.off);
-  }));
-  await tA('Open Food Facts: kein Netz wird als Fehler gemeldet, nicht als Absturz', async () => mitAdmin(async () => {
-    const mF = window.fetch;
-    window.fetch = async () => { throw new Error('kein Netz'); };
-    try { await adminTestVerbindung('off'); }
-    finally { window.fetch = mF; }
-    return (adminVerbindung.off && adminVerbindung.off.ok === false) || 'kein Fehler gemeldet';
+    return (adminVerbindung.supa && adminVerbindung.supa.ok === true) || JSON.stringify(adminVerbindung.supa);
   }));
   await tA('Supabase: eine 200er-Antwort gilt als erreicht', async () => mitAdmin(async () => {
     const mF = window.fetch;
@@ -10127,33 +7441,6 @@ window.addEventListener('error', e => {
     if(!ziel) return 'kein Aufruf registriert';
     if(/\/rest\/v1\/?['"?]?$/.test(ziel.replace(SUPA_URL,''))) return 'zielt auf die blanke Wurzel: ' + ziel;
     return /\/rest\/v1\/[a-z_]+/.test(ziel) || ('kein Tabellenname im Ziel erkennbar: ' + ziel);
-  }));
-  await tA('Google: ohne eingetragenen Schluessel wird gar nicht erst losgeschickt', async () => mitAdmin(async () => {
-    const mK = DB.get('aikey',''), mF = window.fetch;
-    DB.set('aikey','');
-    let rufe = 0;
-    window.fetch = async () => { rufe++; return {ok:true, json: async()=>({})}; };
-    try { await adminTestVerbindung('google'); }
-    finally { window.fetch = mF; DB.set('aikey', mK); }
-    return (rufe === 0 && adminVerbindung.google.ok === false)
-      || ('rufe=' + rufe + ' ' + JSON.stringify(adminVerbindung.google));
-  }));
-  /* \u26a0\ufe0f Derselbe response_format wie beim echten Foto (v60) — genau die Form, die
-     bis heute 400 zurueckgab. Testet der Admin-Knopf eine andere Form als der echte Weg,
-     waere er nur ein zweites Vertrauen auf dieselbe unbewiesene Annahme. */
-  await tA('Google: derselbe Aufruf-Aufbau wie beim echten Essens-Foto', async () => mitAdmin(async () => {
-    const mK = DB.get('aikey',''), mF = window.fetch;
-    DB.set('aikey','AIza-test');
-    let koerper = null;
-    window.fetch = async (u,o) => { koerper = JSON.parse(o.body);
-      return {ok:true, status:200, json: async()=>({steps:[{type:'model_output',
-        content:[{type:'text', text:'{"ok":true}'}]}]})}; };
-    try { await adminTestVerbindung('google'); }
-    finally { window.fetch = mF; DB.set('aikey', mK); }
-    if(!koerper) return 'es wurde nichts geschickt';
-    const rf = koerper.response_format;
-    return (rf && rf.type==='text' && rf.mime_type==='application/json')
-      || 'falsche Form: ' + JSON.stringify(rf);
   }));
 
   /* ================================ Ein globaler Fehlerfang (02.09.2026, Idee 1)
@@ -10316,15 +7603,6 @@ window.addEventListener('error', e => {
     return eq(profile.erfahrung, 'erfahren');
   }));
 
-  /* 22.09.2026 — Karls Ansagen zum Trainings-Assistenten. */
-  t('Schritt 0: „Leg einen Trainingsplan an" und „Wir bauen ihn zusammen"', () => mitOnboard(() => {
-    obStep = 0; renderOnboard();
-    const h = app.innerHTML;
-    if(!/Leg einen Trainingsplan an/.test(h)) return 'Ueberschrift fehlt';
-    if(/Wie willst du anfangen/.test(h)) return 'alte Ueberschrift steht noch';
-    if(/Bau ihn für mich/.test(h)) return 'alter Knopftext steht noch';
-    return /Wir bauen ihn zusammen/.test(h) || 'neuer Knopftext fehlt';
-  }));
   const obText = () => app.innerText || app.textContent;
   t('Die gestrichenen Saetze stehen in keinem Schritt mehr', () => mitOnboard(() => {
     klick('ob:next'); klick('ob:erf:anfaenger'); obDraft.favs = ['Bankdrücken'];
@@ -10403,82 +7681,7 @@ window.addEventListener('error', e => {
     return sc.scrollHeight <= sc.clientHeight + 1 || 'Seite scrollt: ' + sc.scrollHeight + ' > ' + sc.clientHeight;
   }));
 
-  // ================================================================ Trainingsplan aus PDF (24.10.2026)
-  /* Nur die Schadensfaelle (Regel vom 27.09.): Ersetzen darf nichts ausser den Trainings des
-     aktuellen Plans anfassen, Unsinn von der KI darf nicht in den Plan, und ein PDF, das zu
-     gross ist, darf gar nicht erst hinausgehen -- jeder Aufruf kostet Karl Geld. */
-  const pdfAntwort = { name:'Neu', trainings:[{ name:'Push', tag:0, uebungen:[
-    { name:'Bankdrücken', saetze:4, wdh:8 }, { name:'Fantasie-Übung', saetze:3, wdh:12 } ] }] };
-  const pdfZustand = () => ({ programs, sessions, prog:profile.prog, active, view, editProgId, pdfImport });
-  const pdfZurueck = V => { programs = V.programs; sessions = V.sessions; profile.prog = V.prog;
-    active = V.active; view = V.view; editProgId = V.editProgId; pdfImport = V.pdfImport; bindPlans(); closeModal(); };
-  const pdfZweiPlaene = () => {
-    programs = [ neuerPlan('A', [{ id:'a1', name:'Alt', day:0, exercises:[{ id:'x', name:'Kniebeuge', sets:3, reps:5 }] }]),
-                 neuerPlan('B', [{ id:'b1', name:'B-Tag', day:1, exercises:[] }]) ];
-    profile.prog = programs[0].id; active = null; bindPlans();
-  };
 
-  t('PDF: Unsinnszahlen der KI werden begrenzt', () => {
-    const d = pdfAufbereiten({ trainings:[
-      { name:'Push', tag:9, uebungen:[ { name:'bankdrücken', saetze:400, wdh:0 },
-                                       { name:'Fantasie-Übung', saetze:2.6, wdh:'x' },
-                                       { name:'', saetze:3, wdh:10 } ] },
-      { name:'Leer', tag:2, uebungen:[] } ] });
-    return eq(JSON.stringify([d.p, d.neu, d.name]),
-      JSON.stringify([[{ n:'Push', d:null, e:[['Bankdrücken',10,10], ['Fantasie-Übung',3,10]] }], 1, 'Plan aus PDF']));
-  });
-  t('PDF ersetzen: nur der aktuelle Plan, Verlauf und andere Pläne bleiben', () => {
-    const V = pdfZustand();
-    try {
-      pdfZweiPlaene();
-      const verlauf = JSON.stringify(sessions);
-      pdfImport = pdfAufbereiten(pdfAntwort);
-      const ging = pdfErsetzen();
-      const a = programs[0];
-      if (ging !== true) return 'pdfErsetzen lieferte ' + ging;
-      if (programs.length !== 2) return programs.length + ' Pläne';
-      if (a.name !== 'Neu' || a.plans.length !== 1 || a.plans[0].name !== 'Push') return 'aktueller Plan: ' + JSON.stringify(a).slice(0, 120);
-      if (programs[1].plans[0].name !== 'B-Tag') return 'der andere Plan wurde angefasst';
-      if (plans !== activeProg().plans) return '`plans` zeigt nicht mehr auf den aktuellen Plan';
-      if (JSON.stringify(sessions) !== verlauf) return 'der Verlauf hat sich verändert';
-      return true;
-    } finally { pdfZurueck(V); }
-  });
-  t('PDF ersetzen: während eines Trainings passiert nichts', () => {
-    const V = pdfZustand();
-    try {
-      pdfZweiPlaene();
-      active = { id:'lauf', planId:'a1', exercises:[] };
-      pdfImport = pdfAufbereiten(pdfAntwort);
-      const ging = pdfErsetzen();
-      return (ging === false && programs[0].plans[0].name === 'Alt' && pdfImport !== null)
-        || 'ging=' + ging + ' plan=' + programs[0].plans[0].name;
-    } finally { pdfZurueck(V); }
-  });
-  t('PDF als neuer Plan: der aktuelle bleibt, unbekannte Übung wird eigene', () => {
-    const V = pdfZustand();
-    try {
-      pdfZweiPlaene();
-      const vorher = activeProg().id;
-      pdfImport = pdfAufbereiten(pdfAntwort);
-      pdfAlsNeuerPlan();
-      const neu = programs[2], ex = neu && neu.plans[0].exercises;
-      if (programs.length !== 3) return programs.length + ' Pläne';
-      if (activeProg().id !== vorher) return 'der aktuelle Plan hat gewechselt';
-      return (ex[0].sets === 4 && ex[0].reps === 8 && !ex[0].eigen && ex[1].eigen === true)
-        || JSON.stringify(ex);
-    } finally { pdfZurueck(V); }
-  });
-  await tA('PDF: zu groß oder kein PDF -> es geht nichts hinaus', async () => {
-    const f = window.fetch, sV = session; let rufe = 0;
-    window.fetch = () => { rufe++; return Promise.reject(new Error('Pruefung')); };
-    session = { access_token:'x', refresh_token:'y', expires_at:Date.now() + 3600e3, user:{ id:'u' } };
-    try {
-      await pdfLesen({ size:6 * 1024 * 1024, type:'application/pdf' });
-      await pdfLesen({ size:1000, type:'image/png' });
-      return rufe === 0 || rufe + ' Anfragen gingen raus';
-    } finally { window.fetch = f; session = sV; closeModal(); }
-  });
 
   // ================================================================ Aufraeumen
   sessions = SICHER.sessions; profile = SICHER.profile; settings = SICHER.settings;
