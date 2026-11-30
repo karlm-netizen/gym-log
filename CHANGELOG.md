@@ -4,6 +4,26 @@ Neueste zuerst. Jede Zeile nennt den Commit, damit man zurückfindet.
 
 ## 2026-11-30
 
+### v0.133 — Code entrümpelt, sichtbar ändert sich nichts (`799085d`)
+
+Karl: *„kürz mal jetzt alles unnötige aus dem code herraus dann dauert das prüfen etc nicht solange also alle
+unbenutzen features raus"*.
+
+- **Raus aus `index.html`** (10.605 → 7.887 Zeilen, 710 → 537 KB): alles, was seit v0.129 keinen Knopf mehr
+  hatte. Das sind Essen und Kalorien-Assistent, Lebensmittelsuche, Barcode-Scanner, Essens-Foto mit KI und der
+  Schlüssel-Dialog dazu, Freunde, PDF-Import, Daten-Export, Wochen-Serie und Aufgaben-Zähler. Dazu der knopflose
+  Behandler zum Löschen eines Gewichtseintrags, 63 CSS-Regeln ohne Element und drei Animationen ohne Nutzer.
+- **`zxing.min.js` gelöscht** (328 KB, Barcode-Leser fürs iPhone), auch aus der Vorlade-Liste in `sw.js`.
+- **Admin-Konsole:** Der Verbindungstest prüft nur noch Supabase (Open Food Facts und Google sind mit dem Essen
+  raus). Das Ernährungs-Tutorial fehlt dort entsprechend.
+- **Prüfstand** (10.555 → 7.758 Zeilen): 1.180 → 869 Prüfungen, alle grün. Gestrichen sind nur Prüfungen auf
+  entfernte Teile; drei Admin-Prüfungen sind auf Supabase allein umgestellt.
+- **Bewusst geblieben:** der Abgleich für Mahlzeiten, Lebensmittel und Schritte (ältere Geräte schicken diese
+  Daten noch, die Schritte liegen in `profile.kcal`), die Grabsteine und die Bestenlisten-Aufrufe in
+  „Alles zurücksetzen" und „Konto löschen" (damit die Server-Zeile mitgeht). Die SQL-Dateien für Freunde und
+  PDF-Import bleiben als Beschreibung dessen, was auf dem Server liegt.
+- Geprüft: alle sechs Ansichten in Dunkel und Hell pixelgleich gegen v0.132, bis auf Brocks Wipp-Animation.
+
 ### v0.132 — Rang als Menü von unten, Einstellungen aufgeräumt
 
 - **Rang-Menü** (Karl: *„wenn mann auf den rang klickt dann soll das nur so als menu hochkommen was mann
