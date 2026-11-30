@@ -4,6 +4,17 @@ Neueste zuerst. Jede Zeile nennt den Commit, damit man zurückfindet.
 
 ## 2026-11-30
 
+### v0.132 — Rang als Menü von unten, Einstellungen aufgeräumt
+
+- **Rang-Menü** (Karl: *„wenn mann auf den rang klickt dann soll das nur so als menu hochkommen was mann
+  runterwischen kann"*): Der Tipp auf die Rang-Karte öffnet keine eigene Seite mehr, sondern ein Blatt, das
+  von unten hochfährt. Inhalt wie vorher (Rang-Karte, XP-Verlauf, Rang-Leiter, Designs). Zu geht es durch
+  Runterwischen (am Griff immer, im Inhalt nur ganz oben), Tipp auf den dunklen Rand oder Esc am PC.
+  Rang- und Design-Kacheln wirken darin wie bisher, das Blatt zeigt sofort den neuen Stand.
+- **Pausen-Timer** steht ganz oben in den Einstellungen (*„Pausentimer einstellung nac oben"*).
+- Die Sätze unter „Alles zurücksetzen" und „Konto löschen" sind raus (*„sachen raus"*). Beide Knöpfe
+  fragen weiter doppelt nach.
+
 ### v0.131 — Download-Knopf raus
 
 Der Knopf „Meine Daten herunterladen" in den Einstellungen ist weg (Karl mit Bild: *„das weg"*).

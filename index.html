@@ -99,7 +99,7 @@ var SPLASH_HOECHSTENS = 5000;
    aber genau dann zu sehen, wenn das noch nicht gelaufen ist. Deshalb hier oben, und
    Problemmeldungen lesen dieselbe Zahl.
    ⚠️ mit der Cacheversion in sw.js gleichziehen */
-var APP_FASSUNG = 'v0.131';
+var APP_FASSUNG = 'v0.132';
 function splashFassung(){ return 'Beta-Version · ' + APP_FASSUNG; }
 var NEUE_FASSUNG_KEY = 'gymlog:neue-fassung';
 var NEUE_FASSUNG = false;
@@ -1152,6 +1152,29 @@ setTimeout(function(){
     #navblase{background:color-mix(in srgb, var(--accent) 16%, transparent);
       box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--accent) 26%, transparent)}
   }
+  /* ---------- Rang als Blatt von unten (30.11.2026, v0.132) -- Begruendung bei rangBlattAuf() ---------- */
+  #rangblatt{position:fixed; inset:0; z-index:60}
+  #rangblatt.zu{display:none}
+  #rangblatt .blatt-grund{position:absolute; inset:0; background:rgba(0,0,0,.55); opacity:0;
+    transition:opacity .3s ease}
+  #rangblatt.auf .blatt-grund{opacity:1}
+  #rangblatt .blatt-box{position:absolute; left:0; right:0; bottom:0; max-width:520px; margin:0 auto;
+    max-height:88vh; max-height:88dvh; display:flex; flex-direction:column;
+    background:var(--bg); background:color-mix(in srgb, var(--txt) 3%, var(--bg));
+    border:1px solid var(--glas-rand); border-bottom:none; border-radius:26px 26px 0 0;
+    box-shadow:inset 0 1px 0 var(--glas-licht), 0 -18px 50px rgba(0,0,0,.5);
+    transform:translateY(100%); transition:transform .34s cubic-bezier(.2,.9,.25,1);
+    padding-bottom:env(safe-area-inset-bottom)}
+  #rangblatt.auf .blatt-box{transform:translateY(0)}
+  #rangblatt .blatt-griff{flex:0 0 auto; padding:10px 0 4px; display:flex; justify-content:center;
+    cursor:grab; touch-action:none}
+  #rangblatt .blatt-griff i{display:block; width:40px; height:5px; border-radius:99px; background:var(--muted);
+    background:color-mix(in srgb, var(--txt) 28%, transparent)}
+  #rangblatt .blatt-inhalt{overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain;
+    padding:4px var(--sp) 24px}
+  body.blatt-offen{overflow:hidden}
+  @media (min-width: 900px){ #rangblatt .blatt-box{left:232px; max-width:640px} }
+  @media (prefers-reduced-motion: reduce){ #rangblatt .blatt-box, #rangblatt .blatt-grund{transition:none} }
 </style>
 </head>
 <body>
@@ -3020,6 +3043,7 @@ function render(){
      im Training, sondern beim naechsten Bild danach. */
   if(window.neueFassungPruefen) window.neueFassungPruefen();
   ({home:renderHome, progs:renderProgs, plans:renderPlans, onboard:renderOnboard, plan:renderPlan, workout:renderWorkout, history:renderHistory, session:renderSession, exdetail:renderExDetail, training:renderTraining, rang:renderRang, profil:renderProfil, koerper:renderKoerper, settings:renderSettings, xpliste:renderXPListe, admin:renderAdmin, meldung:renderMeldung, erfolge:renderErfolge, comeback:renderComeback}[view]||renderHome)();
+  rangBlattAuffrischen();   // v0.132: das Rang-Blatt zeigt nach jedem Antippen den neuen Stand
   syncSessionClock();
   /* Den Kurzcode fuers Teilen im Hintergrund bauen, solange noch niemand geklickt hat.
      Genau hier, weil auf diesen zwei Seiten der Teilen-Knopf steht -- und weil ein Umbau am
@@ -4169,11 +4193,12 @@ function xpKurveHTML(){
       fmt:n=>Math.round(n).toLocaleString('de-DE')})}</div>`;
 }
 
-function renderRang(){
+function rangInhaltHTML(imBlatt){
   // `unlocked` ist am 16.09.2026 hier weggefallen -- es wurde nur von den Design-Kacheln
   // gebraucht, und die holen es sich jetzt selbst in `designGridHTML()`.
   const lp=levelFromXP(profile.xp), real=rankForLevel(lp.level), shown=equippedRank(), nx=nextRank(lp.level);
-  let h=rankCardHTML();
+  /* Im Blatt ohne `data-nav`: die Karte oeffnet das Blatt, in dem sie selbst steht. */
+  let h=imBlatt ? rankCardHTML().replace(' data-nav="rang"','') : rankCardHTML();
   h+=`<div class="tiny muted" style="text-align:center;margin:-4px 0 8px">Gesamt-XP: ${profile.xp}${nx?` · Nächster Rang „${esc(nx.name)}" ab Level ${nx.min}`:' · Höchster Rang erreicht'}</div>`;
   h+=xpKurveHTML();
   // Brock steht nicht mehr hier, sondern oben auf der Startseite.
@@ -4195,8 +4220,93 @@ function renderRang(){
   if(profile.rankSkin!=null) h+=`<button class="btn ghost sm" style="margin-top:4px" data-skin="${profile.rankSkin}">Wieder meinen echten Rang zeigen</button>`;
   // Designs
   h+=`<div class="row between" style="margin:18px 4px 4px"><h2>Designs</h2></div>`+designGridHTML();
-  app.innerHTML=h;
+  return h;
 }
+function renderRang(){ app.innerHTML=rangInhaltHTML(false); }
+
+/* ---------- Rang als Blatt von unten (30.11.2026, v0.132) ----------
+   Karls Ansage: *„wenn mann auf den rang klickt dann soll das nur so als menu hochkommen was
+   mann runterwischen kann"*. Vorher war das eine eigene Seite (`view='rang'`).
+   ➡️ Der Inhalt ist DERSELBE (`rangInhaltHTML`), nur der Rahmen ist neu. `renderRang()` bleibt
+   stehen, damit nichts ins Leere zeigt, falls `view` doch einmal 'rang' ist.
+   ⚠️ Rang-Kacheln und Design-Kacheln rufen nach dem Antippen `render()` -- dort wird das Blatt
+   mit aufgefrischt (`rangBlattAuffrischen`), sonst zeigte es den alten Haken.
+   Zu geht es: runterwischen (am Griff immer, im Inhalt nur ganz oben), Tipp auf den dunklen
+   Rand, Esc am PC. */
+let rangBlattOffen = false;
+function rangBlattAuf(){
+  let b = document.getElementById('rangblatt');
+  if(!b){
+    b = document.createElement('div'); b.id = 'rangblatt';
+    b.innerHTML = `<div class="blatt-grund"></div>
+      <div class="blatt-box" role="dialog" aria-modal="true" aria-label="Rang">
+        <div class="blatt-griff" aria-hidden="true"><i></i></div>
+        <div class="blatt-inhalt"></div></div>`;
+    document.body.appendChild(b);
+    const grund = b.querySelector('.blatt-grund');
+    grund.addEventListener('click', rangBlattZu);
+    grund.addEventListener('touchmove', e => e.preventDefault(), {passive:false});
+    blattWischen(b);
+  }
+  rangBlattOffen = true;
+  rangBlattAuffrischen();
+  b.querySelector('.blatt-inhalt').scrollTop = 0;
+  document.body.classList.add('blatt-offen');
+  b.classList.remove('zu');
+  // Zwei Bilder warten: erst steht das Blatt unten, dann faehrt es hoch.
+  requestAnimationFrame(() => requestAnimationFrame(() => { if(rangBlattOffen) b.classList.add('auf'); }));
+}
+function rangBlattZu(){
+  const b = document.getElementById('rangblatt');
+  if(!b || !rangBlattOffen) return;
+  rangBlattOffen = false;
+  const box = b.querySelector('.blatt-box');
+  box.style.transition = ''; box.style.transform = '';
+  b.classList.remove('auf');
+  document.body.classList.remove('blatt-offen');
+  setTimeout(() => { if(!rangBlattOffen) b.classList.add('zu'); }, 340);
+}
+function rangBlattAuffrischen(){
+  if(!rangBlattOffen) return;
+  const b = document.getElementById('rangblatt'); if(!b) return;
+  const inhalt = b.querySelector('.blatt-inhalt'), y = inhalt.scrollTop;
+  inhalt.innerHTML = rangInhaltHTML(true);
+  inhalt.scrollTop = y;            // nach dem Antippen einer Kachel nicht nach oben springen
+}
+function blattWischen(b){
+  const box = b.querySelector('.blatt-box'), inhalt = b.querySelector('.blatt-inhalt');
+  let y0 = null, t0 = 0, dy = 0, zieht = false;
+  box.addEventListener('touchstart', e => {
+    y0 = null;
+    if(e.touches.length !== 1) return;
+    // Im Inhalt nur, wenn er ganz oben steht -- sonst ist Runterwischen Zurueckscrollen.
+    if(!e.target.closest('.blatt-griff') && inhalt.scrollTop > 0) return;
+    y0 = e.touches[0].clientY; t0 = Date.now(); dy = 0; zieht = false;
+  }, {passive:true});
+  box.addEventListener('touchmove', e => {
+    if(y0 === null) return;
+    dy = e.touches[0].clientY - y0;
+    if(!zieht){
+      if(dy < -6){ y0 = null; return; }      // nach oben: normales Scrollen
+      if(dy < 8) return;
+      zieht = true; box.style.transition = 'none';
+    }
+    e.preventDefault();
+    box.style.transform = 'translateY(' + Math.max(0, dy).toFixed(1) + 'px)';
+  }, {passive:false});
+  const los = () => {
+    if(y0 === null) return;
+    const tempo = dy / Math.max(1, Date.now() - t0);   // px je ms
+    y0 = null;
+    if(!zieht) return;
+    zieht = false; box.style.transition = '';
+    if(dy > 110 || (dy > 40 && tempo > 0.6)) rangBlattZu();
+    else box.style.transform = '';
+  };
+  box.addEventListener('touchend', los, {passive:true});
+  box.addEventListener('touchcancel', los, {passive:true});
+}
+document.addEventListener('keydown', e => { if(e.key === 'Escape' && rangBlattOffen) rangBlattZu(); });
 
 /* ---------- Die Design-Kacheln (16.09.2026 herausgezogen) ----------
    Karls Ansage: „die disings die man freigeschaltet hat sollen auch in den Einstellungen
@@ -6781,7 +6891,13 @@ function renderSettings(){
   // 06.08.: „Alle Trainingspläne" ist auch hier weg (Karls Ansage). Der Weg dorthin steht auf
   // „Trainieren" — Trainingssachen gehoeren dorthin, nicht in die Einstellungen. Falls es
   // zurueck soll: dieselbe Karte wie in renderHome, data-nav="progs".
+  /* ➡️ v0.132 (30.11.2026), Karls Ansage: *„Pausentimer einstellung nac oben"*. Ganz oben,
+     noch vor dem Verlauf. */
   let h=`${zurueckPfeil('data-nav="profil"', 'Profil')}
+    <div class="card">
+      <div class="field" style="margin:0"><label>Pausen-Timer (Sekunden)</label>
+        <input id="restInput" type="number" inputmode="numeric" value="${settings.rest}" min="10" step="5"></div>
+    </div>
     <div class="card" data-nav="history" style="cursor:pointer">
       <div class="row between"><div class="row" style="gap:10px">
         <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 3v5h5"/><path d="M12 8v4l3 2"/></svg>
@@ -6849,10 +6965,7 @@ function renderSettings(){
   h+=`<div class="card">
       <label class="tiny muted" style="display:block;margin-bottom:10px">Designs</label>
       ${designGridHTML()}</div>`;
-  h+=`<div class="card">
-      <div class="field" style="margin:0"><label>Pausen-Timer (Sekunden)</label>
-        <input id="restInput" type="number" inputmode="numeric" value="${settings.rest}" min="10" step="5"></div>
-    </div>`;
+  /* ➡️ v0.132: Die Pausen-Timer-Karte steht jetzt ganz oben (Karl: „Pausentimer einstellung nac oben"). */
   /* 🔴 21.09.2026: HIER stand eine zweite Designs-Karte (16.09.2026, „die disings die man
      freigeschaltet hat sollen auch in den Einstellungen zusehen sein"). Sie ist weg —
      nicht die Kacheln, nur die Doppelung: dieselbe Wand steht jetzt ein Stück weiter oben,
@@ -6908,10 +7021,10 @@ function renderSettings(){
            Konto loeschen (alles weg). In der Ansicht-Karte stand er zwischen Design und
            Pausen-Timer, also zwischen lauter Harmlosem. -->
       <button class="btn danger" data-act="resetall">Alles zurücksetzen</button>
-      <div class="tiny muted" style="margin:6px 0 16px">Löscht alle Trainings, Einheiten und den Fortschritt.</div>
+      <!-- v0.132: Die beiden Erklaersaetze unter Zuruecksetzen und Konto loeschen sind raus
+           (Karls Ansage: „sachen raus"). Beide Knoepfe fragen weiter doppelt nach. -->
+      <div style="margin-bottom:16px"></div>
       <button class="btn danger" data-act="delaccount">Konto löschen</button>
-      <div class="tiny muted" style="margin-top:6px">Löscht dein Konto und <b>alle</b> Daten dauerhaft.
-        Das lässt sich nicht rückgängig machen.</div>
     </div>`;
   if(devAdmin) h+=`<button class="btn ghost" data-nav="admin" style="margin-top:14px;color:var(--muted)">Admin / Test</button>`;
   app.innerHTML=h;
@@ -9623,6 +9736,7 @@ document.addEventListener('click',ev=>{
   if(t.dataset.theme){ const lvl=levelFromXP(profile.xp).level;
     if(t.dataset.theme==='system' || unlockedThemes(lvl).has(t.dataset.theme)){
       profile.theme=t.dataset.theme; save(); applyTheme(); render(); } return; }
+  if(t.dataset.nav==='rang'){ rangBlattAuf(); return; }   // v0.132: Rang als Blatt von unten
   if(t.dataset.nav){
     // Zwischen zwei Reitern mit Bewegung, sonst wie bisher -- ein Sprung aus dem Verlauf
     // zurueck in die Einstellungen ist kein Nachbarwechsel und braucht keine Richtung.
@@ -10299,7 +10413,7 @@ function reiterZeigen(ziel){
    ⚠️ Weiter ausgeschlossen: Eingabefelder (dort wischt man Text), seitlich Scrollbares, und
    alles, was UEBER der Seite schwebt -- Leiste, Pausenuhr, Fenster, Hinweisleisten. Ein Wisch
    ueber die untere Leiste soll nicht die Seite wegziehen. */
-const WISCH_NICHT = 'input,textarea,select,#nav,#timerbar,.modal,#neufassung,#speicherwarnung,#fehlerbanner,#offlineband,#splash';
+const WISCH_NICHT = 'input,textarea,select,#nav,#timerbar,.modal,#rangblatt,#neufassung,#speicherwarnung,#fehlerbanner,#offlineband,#splash';
 (function(){
   const el = document.getElementById('app'); if(!el) return;
   let x0=0, y0=0, t0=0, laeuft=false, zieht=false;
