@@ -4,6 +4,17 @@ Neueste zuerst. Jede Zeile nennt den Commit, damit man zurückfindet.
 
 ## 2026-11-30
 
+### v0.134 — Kommentare auf Warnungen gekürzt
+
+Karls Wahl auf die Frage, ob auch die Kommentare kürzer werden sollen: *„Auf Warnungen kürzen"*.
+
+- `index.html` 7.887 → 5.269 Zeilen, 537 → 352 KB. Kommentare machen jetzt 17 % der Datei aus statt 45 %.
+- **Geblieben:** von jedem Hinweis mit ⚠️ oder 🔴 der erste Satz (höchstens zwei je Stelle), die Titel der Abschnitte
+  und kurze Einzeiler ohne Zitat.
+- **Raus:** Geschichte, Zitate und „hier stand früher …". Die stehen in diesem Changelog und in der Git-Geschichte.
+- Geprüft: Der Code ohne Kommentare ist Token für Token derselbe (esprima, alle vier Skripte, 52.191 Token), CSS und
+  HTML ebenso. Prüfstand 869 grün.
+
 ### v0.133 — Code entrümpelt, sichtbar ändert sich nichts (`799085d`)
 
 Karl: *„kürz mal jetzt alles unnötige aus dem code herraus dann dauert das prüfen etc nicht solange also alle
