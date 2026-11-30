@@ -99,7 +99,7 @@ var SPLASH_HOECHSTENS = 5000;
    aber genau dann zu sehen, wenn das noch nicht gelaufen ist. Deshalb hier oben, und
    Problemmeldungen lesen dieselbe Zahl.
    ⚠️ mit der Cacheversion in sw.js gleichziehen */
-var APP_FASSUNG = 'v0.130';
+var APP_FASSUNG = 'v0.131';
 function splashFassung(){ return 'Beta-Version · ' + APP_FASSUNG; }
 var NEUE_FASSUNG_KEY = 'gymlog:neue-fassung';
 var NEUE_FASSUNG = false;
@@ -6881,10 +6881,9 @@ function renderSettings(){
       <button class="btn danger" data-act="delkey">Entfernen</button>
       <div class="tiny muted" style="margin-top:6px">Wurde fürs Essens-Foto gebraucht, das es nicht mehr gibt.</div>
     </div>`;
-  /* 🗑️ v0.129: Hier stand der Weg zur Datenschutzerklaerung -- die ist raus. Der Knopf
-     „Meine Daten herunterladen" stand auf jener Seite und ist hierher umgezogen. */
-  h+=`<div class="card">
-      <button class="btn" data-act="export">${ic('runter')} Meine Daten herunterladen</button></div>`;
+  /* 🗑️ v0.129: Hier stand der Weg zur Datenschutzerklaerung -- die ist raus.
+     🗑️ v0.131: Der Knopf „Meine Daten herunterladen", der von dort hierher umgezogen war, ist
+     auf Karls Ansage auch raus (*„das weg"*, mit Bild). Der Handler `export` bleibt im Code. */
   const offen = postfachUngelesen(), wartend = meldungenLesen().length;
   /* ➡️ 10.09.2026, Karls Ansage: „Problem melden in rot." Rot sitzt am Warndreieck und
      am Wort, nicht am ganzen Kasten — ein durchgehend roter Block neben „Datenschutz"

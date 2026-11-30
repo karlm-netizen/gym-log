@@ -4,6 +4,11 @@ Neueste zuerst. Jede Zeile nennt den Commit, damit man zurückfindet.
 
 ## 2026-11-30
 
+### v0.131 — Download-Knopf raus
+
+Der Knopf „Meine Daten herunterladen" in den Einstellungen ist weg (Karl mit Bild: *„das weg"*).
+Er war in v0.129 von der Datenschutz-Seite hierher umgezogen. Der Export-Code bleibt liegen.
+
 ### v0.130 — Design „Schwarz-Orange"
 
 Karl hat aus fünf Farb-Kombis in der echten App „Schwarz + Orange" gewählt, dann: *„mach aber nur
