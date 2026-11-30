@@ -4,6 +4,14 @@ Neueste zuerst. Jede Zeile nennt den Commit, damit man zurückfindet.
 
 ## 2026-11-30
 
+### v0.130 — Design „Schwarz-Orange"
+
+Karl hat aus fünf Farb-Kombis in der echten App „Schwarz + Orange" gewählt, dann: *„mach aber nur
+als weitere einstellung"*. Neues freies Design neben „Schlicht Dunkel" (bleibt Türkis): dieselben
+Flächen, Orange (#FF8A3D) für Hauptknopf, Haken, Schalter und den aktiven Reiter. Orange ist die
+Gegenfarbe zu Brocks Türkis. Freigeschaltet sind jetzt alle Designs mit `free:true`, nicht mehr fest
+nur Dunkel und Hell.
+
 ### v0.129 — Aufgeräumt und Glas-Look
 
 **Karl:** *„lass mal die gym app heute abschließen ich will das disign komplett überarbeiten und

@@ -99,7 +99,7 @@ var SPLASH_HOECHSTENS = 5000;
    aber genau dann zu sehen, wenn das noch nicht gelaufen ist. Deshalb hier oben, und
    Problemmeldungen lesen dieselbe Zahl.
    ⚠️ mit der Cacheversion in sw.js gleichziehen */
-var APP_FASSUNG = 'v0.129';
+var APP_FASSUNG = 'v0.130';
 function splashFassung(){ return 'Beta-Version · ' + APP_FASSUNG; }
 var NEUE_FASSUNG_KEY = 'gymlog:neue-fassung';
 var NEUE_FASSUNG = false;
@@ -1256,6 +1256,11 @@ const THEMES = {
      Hauptknopf und gruenem `--ok`. */
   dark:    {label:'Schlicht Dunkel', free:true, vars:{'--bg':'#050607','--card':'#16191d','--card2':'#1f2328','--line':'#2a2f35','--txt':'#f2f4f7','--muted':'#8f96a0','--accent':'#30d5c8','--accent-ink':'#032b28','--ok':'#30d5c8','--danger':'#ff5d5d','--gold':'#f0b429','--gold-txt':'#f5c542'}},
   light:   {label:'Schlicht Hell', free:true, vars:{'--bg':'#f4f6fa','--card':'#ffffff','--card2':'#eef1f6','--line':'#e0e4ea','--txt':'#141821','--muted':'#5c6472','--accent':'#181b22','--accent-ink':'#ffffff','--ok':'#1f9d63','--danger':'#e23b3b','--gold':'#f0b429','--gold-txt':'#9a6b00'}},
+  /* ➡️ v0.130 (30.11.2026): Karl hat aus fuenf Kombis „Schwarz + Orange" gewaehlt -- und dann:
+     *„mach aber nur als weitere einstellung"*. Tuerkis bleibt der Standard, Orange ist ein
+     freies Design daneben. Dieselben Flaechen wie „Schlicht Dunkel", nur Akzent und `--ok`.
+     Orange ist die Gegenfarbe zu Brocks Tuerkis -- er sticht darauf am staerksten heraus. */
+  orange:  {label:'Schwarz-Orange', free:true, vars:{'--bg':'#050607','--card':'#16191d','--card2':'#1f2328','--line':'#2a2f35','--txt':'#f2f4f7','--muted':'#8f96a0','--accent':'#ff8a3d','--accent-ink':'#2a1203','--ok':'#ff8a3d','--danger':'#ff5d5d','--gold':'#f0b429','--gold-txt':'#f5c542'}},
   midnight:{label:'Mitternacht', vars:{'--bg':'#0a0f1e','--card':'#111a30','--card2':'#182446','--line':'#24325c','--txt':'#eaf0ff','--muted':'#8493b8','--accent':'#5b8def','--accent-ink':'#08122b','--ok':'#43d9a3','--danger':'#ff6b81','--gold':'#f0b429','--gold-txt':'#f5c542'}},
   crimson: {label:'Crimson', vars:{'--bg':'#120a0c','--card':'#1e1113','--card2':'#2b171a','--line':'#3d2024','--txt':'#ffeef0','--muted':'#b88a90','--accent':'#ff4d5e','--accent-ink':'#2a0508','--ok':'#3ecf8e','--danger':'#ff8a94','--gold':'#f0b429','--gold-txt':'#f5c542'}},
   gold:    {label:'Schwarz-Gold', vars:{'--bg':'#0e0d0a','--card':'#1a1712','--card2':'#26211a','--line':'#38301f','--txt':'#fbf3e2','--muted':'#b3a07a','--accent':'#e8b23a','--accent-ink':'#241a05','--ok':'#3ecf8e','--danger':'#ff6b6b','--gold':'#f0b429','--gold-txt':'#f5c542'}},
@@ -1320,7 +1325,8 @@ function levelFromXP(xp){ let lvl=1, need=XP_LEVEL_ERSTES; while(xp>=need){ xp-=
 function xpForLevel(t){ let xp=0, need=XP_LEVEL_ERSTES; for(let l=1;l<t;l++){ xp+=need; need+=xpLevelPlus(l+1); } return xp; }
 function rankForLevel(l){ let r=RANKS[0]; for(const x of RANKS) if(l>=x.min) r=x; return r; }
 function nextRank(l){ for(const x of RANKS) if(x.min>l) return x; return null; }
-function unlockedThemes(level){ const s=new Set(['dark','light']); if(settings.devUnlockAll){ Object.keys(THEMES).forEach(k=>s.add(k)); return s; } RANKS.forEach(r=>{ if(r.unlock && level>=r.min) s.add(r.unlock); }); return s; }
+/* v0.130: frei sind alle Designs mit free:true, nicht mehr fest dark/light. */
+function unlockedThemes(level){ const s=new Set(Object.keys(THEMES).filter(k=>THEMES[k].free)); if(settings.devUnlockAll){ Object.keys(THEMES).forEach(k=>s.add(k)); return s; } RANKS.forEach(r=>{ if(r.unlock && level>=r.min) s.add(r.unlock); }); return s; }
 const STAR='M12 2l2.4 4.9 5.4.8-3.9 3.8.9 5.4-4.8-2.5-4.8 2.5.9-5.4L3.2 7.7l5.4-.8z';
 function rankBadge(r,size,ctx){
   if(r&&r.grad){ const id='rg'+r.min+(ctx||'');

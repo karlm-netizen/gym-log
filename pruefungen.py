@@ -175,9 +175,10 @@ window.addEventListener('error', e => {
     const fehlen = RANKS.filter(r => r.unlock && !THEMES[r.unlock]).map(r => r.name + '->' + r.unlock);
     return fehlen.length ? fehlen.join(', ') : true;
   });
-  t('Level 1: nur hell und dunkel', () => {
+  // ➡️ v0.130: Schwarz-Orange ist als drittes freies Design dazugekommen (Karls Wahl).
+  t('Level 1: nur die freien Designs (Dunkel, Hell, Schwarz-Orange)', () => {
     settings.devUnlockAll = false;
-    return eq([...unlockedThemes(1)].sort().join(','), 'dark,light');
+    return eq([...unlockedThemes(1)].sort().join(','), 'dark,light,orange');
   });
   t('Level 10 schaltet midnight frei', () => unlockedThemes(10).has('midnight') || 'fehlt');
   t('Level 9 hat midnight noch nicht',  () => !unlockedThemes(9).has('midnight') || 'zu frueh da');
