@@ -4749,16 +4749,8 @@ window.addEventListener('unhandledrejection', e => {
     const fehlt = ['Dein Rang', 'Level', 'Einheiten bisher'].filter(x => txt.indexOf(x) === -1);
     return fehlt.length === 0 || 'fehlt: ' + fehlt.join(', ');
   });
-  // \u26a0\ufe0f Wichtiger als das Lob: die Ansage, dass nichts verfallen ist. Sonst liest sich
-  // eine Pause wie eine Strafe.
-  t('Die Ansicht sagt, dass nichts verfallen ist', () => {
-    const m = cbSichern();
-    sessions = cbEinheit(); comebackTage = 21;
-    view = 'comeback'; renderComeback();
-    const txt = document.getElementById('app').textContent;
-    cbZurueck(m);
-    return /Nichts davon ist weg/.test(txt) || 'der Satz fehlt';
-  });
+  // 01.12.2026 (v0.140): \u201eDie Ansicht sagt, dass nichts verfallen ist" ist raus -- der Satz selbst
+  // ist raus (Karl: \u201eDeine ganzen kleinen Texte sollen weg", ganze App).
   t('Aus der Ansicht kommt man wieder heraus', () => {
     const m = cbSichern();
     sessions = cbEinheit(); comebackTage = 21;
@@ -6685,7 +6677,9 @@ window.addEventListener('unhandledrejection', e => {
     if (karte.includes('noch in XP')) return 'der alte Satz behauptet weiter, XP gaebe es nicht';
     // ➡️ v0.129: Essen ist raus -- der Satz zum Kalorienziel darf NICHT mehr dastehen.
     if (karte.includes('Kalorien')) return 'der Satz zum Kalorienziel steht noch da';
-    return karte.includes('100 XP') || 'die Karte sagt nicht, dass es XP gibt';
+    // 01.12.2026 (v0.140): der Satz „Ab 10.000 Schritten gibt es 100 XP" ist auf Karls Ansage raus
+    // („Deine ganzen kleinen Texte sollen weg"). Geprueft bleibt, dass die alten falschen Saetze nicht zurueckkommen.
+    return true;
   });
 
   /* ================= Schritte geben XP (16.09.2026, Karls Ansage) =================
@@ -6826,9 +6820,10 @@ window.addEventListener('unhandledrejection', e => {
   t('Die Kurve faellt nie', () => mitVerlauf(
     [{ date: xpTag(2), xp: 500 }, { date: xpTag(1), xp: 490 }, { date: xpTag(0), xp: 600 }],
     () => eq(xpStandProTag().map(x => x.xp).join(','), '500,500,600')));
-  t('Die Kurve sagt es, wenn sie noch nicht genug Tage hat', () => mitVerlauf(
+  // 01.12.2026 (v0.140): ohne zwei Tage steht gar nichts da statt eines Erklaersatzes.
+  t('Mit nur einem Tag wird keine Kurve gezeichnet', () => mitVerlauf(
     [{ date: xpTag(0), xp: 10 }],
-    () => xpKurveHTML().includes('mindestens zwei Tage') || 'der erklaerende Satz fehlt'));
+    () => !xpKurveHTML().includes('<svg') || 'die Kurve wird schon bei einem Tag gezeichnet'));
   t('Mit zwei Tagen zeichnet die Kurve den Stand', () => mitVerlauf(
     [{ date: xpTag(1), xp: 100 }, { date: xpTag(0), xp: 450 }],
     () => {
@@ -6838,13 +6833,15 @@ window.addEventListener('unhandledrejection', e => {
       return h.includes('>450') || 'die Kurve zeigt nicht den Stand';
     }));
   /* 🔴 „unter xp" ist die Ansage, nicht „irgendwo auf der Seite". */
-  t('Die XP-Kurve steht unter der Gesamt-XP-Zeile', () => {
+  // ⚠️ Seit v0.140 erscheint die Kurve erst ab zwei Tagen -- deshalb hier mit zwei Tagen Verlauf.
+  t('Die XP-Kurve steht unter der Gesamt-XP-Zeile', () => mitVerlauf(
+    [{ date: xpTag(1), xp: 100 }, { date: xpTag(0), xp: 450 }], () => {
     const v = view; view = 'rang'; renderRang(); const h = app.innerHTML; view = v;
     const xp = h.indexOf('Gesamt-XP'), kurve = h.indexOf('XP-Verlauf');
     if (xp < 0) return 'die Gesamt-XP-Zeile fehlt';
     if (kurve < 0) return 'die XP-Kurve fehlt auf der Rang-Seite';
     return kurve > xp || 'die Kurve steht ueber der XP-Zeile';
-  });
+  }));
   /* ⚠️ `renderSettings()` liest `session.username` -- im Prueframen ist niemand angemeldet,
      und ohne Sitzung wirft es. Dieselbe Attrappe wie bei den Freundes-Pruefungen. */
   const beideSeiten = () => {
@@ -6926,11 +6923,11 @@ window.addEventListener('unhandledrejection', e => {
     if (!h.slice(schnitt).includes('chart-plot')) return 'die Kurve fehlt';
     return h.slice(schnitt).includes('sch:fenster:') || 'die Zeitraum-Wahl fehlt';
   });
-  t('Bei einem einzigen Tag steht ein Hinweis statt einer Kurve', () => {
+  // 01.12.2026 (v0.140): der Hinweis „Ab dem zweiten Tag …" ist raus (Karl: kleine Texte weg).
+  t('Bei einem einzigen Tag wird keine Kurve gebaut', () => {
     schSetzen([{date:schTage(1), n:9000}]);
     const v = view; view = 'koerper'; renderKoerper(); const h = app.innerHTML; view = v;
-    if (h.includes('Schritte-Verlauf')) return 'die Kurve wird schon bei einem Tag gebaut';
-    return h.includes('Ab dem zweiten Tag') || 'der Hinweis fehlt';
+    return !h.includes('Schritte-Verlauf') || 'die Kurve wird schon bei einem Tag gebaut';
   });
   /* ⚠️ Ohne einen einzigen Eintrag steht BEWUSST nichts da: die Karte darueber sagt
      schon „noch nichts" und bietet das Feld an. Zwei leere Kaesten untereinander waeren

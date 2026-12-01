@@ -50,7 +50,7 @@ var SPLASH_HOECHSTENS = 5000;
 /* ---------- Wie lange der Schirm MINDESTENS steht (23.08.2026) */
 /* ⚠️ Gezaehlt wird ab dem OEFFNEN der Seite, nicht ab dem Fertigwerden. */
 /* ⚠️ Muss unter SPLASH_HOECHSTENS liegen, sonst laufen zwei Uhren gegeneinander: die Obergrenze raeumte den Schirm weg, waehrend die Mindestzeit ihn noch haelt. */
-var APP_FASSUNG = 'v0.139';
+var APP_FASSUNG = 'v0.140';
 function splashFassung(){ return 'Beta-Version · ' + APP_FASSUNG; }
 var NEUE_FASSUNG_KEY = 'gymlog:neue-fassung';
 var NEUE_FASSUNG = false;
@@ -1315,7 +1315,7 @@ function renderLibList(q){ const list=document.getElementById('libList'); if(!li
   const genau=EXLIB.some(x=>x.name.toLowerCase()===q);
   let h=items.map(libRowHTML).join('');
   if(roh && !genau) h+=libNewHTML(roh);                      // eigene Uebung als letzte Zeile
-  if(!h) h=`<div class="empty" style="padding:20px">Tipp einen Namen ein, um eine eigene Übung anzulegen.</div>`;
+  if(!h) h=`<div class="empty" style="padding:20px">Nichts gefunden.</div>`;
   list.innerHTML=h;
   const z=document.getElementById('libZahl'); if(z) z.textContent=items.length;
 }
@@ -1737,19 +1737,11 @@ function renderComeback(){
       <div class="row between"><span class="muted">Einheiten bisher</span><b>${sessions.length}</b></div>
       ${letzte ? `<div class="row between"><span class="muted">Letzte Einheit</span><b>${fmtDate(letzte.date)}</b></div>` : ''}
     </div>
-    <div class="tiny muted" style="margin-top:12px;line-height:1.7">
-      <b style="color:var(--txt)">Nichts davon ist weg.</b> Level, Rang und Erfolge bleiben —
-      hier verfällt nichts, weil man mal länger nicht da war.
-      <br>Nur die Wochen-Serie fängt wieder bei null an. Die misst, was gerade läuft.</div>
     </div>`;
   h += `<div class="card">
     <h2 style="margin-top:0">Womit anfangen?</h2>
-    <p class="muted tiny" style="margin-bottom:12px">Nach einer Pause ist die erste Einheit die
-      schwerste — und die einzige, die zählt. Mach sie kleiner als sonst.</p>
     <button class="btn primary" style="width:100%" data-act="cb:los">Zum Training</button>
     <button class="btn" style="width:100%;margin-top:8px" data-act="cb:plan">Erst den Plan ansehen</button>
-    <div class="tiny muted" style="margin-top:12px">${ic('warn')} Dein Plan steht noch so da, wie du ihn
-      verlassen hast. Wenn er nicht mehr passt, änder ihn lieber, als ihn zu ignorieren.</div>
     </div>`;
   app.innerHTML = h;
 }
@@ -2068,7 +2060,6 @@ function renderAuthGate(err){
     app.innerHTML=`<div class="gate-hero">
         <div style="display:flex;justify-content:center;margin-bottom:6px">${monster(104,'happy')}</div>
         <div class="big">Passwort vergessen</div>
-        <div class="tiny muted">Wir schicken dir einen Link, mit dem du ein neues setzt.</div>
       </div>
       <div class="card">
         <div class="field" style="margin:0 0 10px"><label>E-Mail</label>
@@ -2087,8 +2078,6 @@ function renderAuthGate(err){
         <div class="tiny muted">Wir haben einen Link an <b>${esc(resetMail)}</b> geschickt.</div>
       </div>
       <div class="card">
-        <p class="tiny muted" style="margin:0 0 12px">Der Link führt zurück in diese App. Kommt nichts an,
-          sieh im Spam nach — und prüfe, ob die Adresse stimmt.</p>
         <p class="tiny muted" style="margin:0 0 12px">${ic('warn')} Ein neuer Link geht erst in einer Stunde.</p>
         <button class="btn" data-act="authBack">Zurück zum Anmelden</button>
       </div>`;
@@ -2099,7 +2088,6 @@ function renderAuthGate(err){
     app.innerHTML=`<div class="gate-hero">
         <div style="display:flex;justify-content:center;margin-bottom:6px">${monster(104,'happy')}</div>
         <div class="big">Neues Passwort</div>
-        <div class="tiny muted">Zweimal eingeben, damit kein Vertipper drin bleibt.</div>
       </div>
       <div class="card">
         <div class="field" style="margin:0 0 10px"><label>Neues Passwort</label>
@@ -2115,7 +2103,6 @@ function renderAuthGate(err){
   app.innerHTML=`<div class="gate-hero">
       <div style="display:flex;justify-content:center;margin-bottom:6px">${monster(104,'happy')}</div>
       <div class="big">${login?'Willkommen zurück':'Leg los'}</div>
-      <div class="tiny muted">${login?'Melde dich an, um deine Trainings zu sehen.':'Erstelle ein Konto — deine Daten sind dann auf jedem Gerät da.'}</div>
     </div>
     <div class="card">
       ${login?'':`<div class="field" style="margin:0 0 10px"><label>Username</label><input id="au_user" autocomplete="username" placeholder="dein Name"></div>`}
@@ -2372,7 +2359,6 @@ function renderOnboard(){
 
   else if(obStep===1){ h+=`<div class="card">
     <h2 style="margin-top:0">Wie lange trainierst du schon?</h2>
-    <p class="muted tiny" style="margin-bottom:14px">Am Anfang bringt Ganzkörper mehr als ein Split — danach richten wir uns, du kannst es aber jederzeit ändern.</p>
     <button class="ob-opt ${d.erfahrung==='anfaenger'?'on':''}" data-act="ob:erf:anfaenger">
       <b>Anfänger</b><span>Weniger als 1 Jahr dabei.</span></button>
     <button class="ob-opt ${d.erfahrung==='fortgeschritten'?'on':''}" data-act="ob:erf:fortgeschritten">
@@ -2402,8 +2388,7 @@ function renderOnboard(){
       ${anf?'<small class="ob-empf">empfohlen</small>':''}<b>Viel Volumen — 8–12 Wdh</b><span>4 Sätze je Übung, mehr Wiederholungen. Längere Einheiten.</span></button>
     <div class="tiny muted" style="margin:18px 0 8px">Aufwärmsatz</div>
     <button class="ob-opt ${d.warm?'on':''}" data-act="ob:warm:1">
-      <small class="ob-empf">empfohlen</small><b>Mit Aufwärmsatz</b><span>Vor jeder Übung ein lockerer Satz mit rund 70 % des Arbeitsgewichts.
-      Er zählt nicht für Volumen, XP oder die Steigerung.</span></button>
+      <small class="ob-empf">empfohlen</small><b>Mit Aufwärmsatz</b><span>Vor jeder Übung ein lockerer Satz mit rund 70 % des Arbeitsgewichts.</span></button>
     <button class="ob-opt ${d.warm?'':'on'}" data-act="ob:warm:0">
       <b>Ohne</b><span>Direkt mit dem Arbeitsgewicht anfangen.</span></button>
     </div>${obNav()}`; }
@@ -2488,8 +2473,7 @@ function renderHome(){
           <input id="schrittGestern" type="number" inputmode="numeric" step="1" min="0" max="200000"
                  placeholder="z. B. 8432"></div>
         <button class="btn" style="width:auto;padding:12px 18px" data-act="schritt:gestern">Eintragen</button>
-      </div>
-      <div class="tiny muted" style="margin-top:6px">Ab 10.000 Schritten gibt es 100 XP.</div></div>`;
+      </div></div>`;
   }
 
   if(!offen){
@@ -2560,8 +2544,7 @@ function renderProgs(){
       <button class="btn" data-act="ob:start">Bauen lassen</button>
       <button class="btn" data-act="newprog">Leer anlegen</button>
       ${PDF_AN?'<button class="btn" data-act="pdf:waehlen">Aus PDF</button>':''}</div>
-    <div class="tiny muted" style="text-align:center;margin-top:8px">„Bauen lassen" fragt nach Tagen und Volumen und stellt die Trainings zusammen.
-      ${PDF_AN?'„Aus PDF" liest einen Trainingsplan aus einer PDF-Datei.':''}</div>`;
+`;
   app.innerHTML=h;
 }
 
@@ -2572,9 +2555,9 @@ function renderPlans(){
       <button class="iconbtn" data-shareprog="${pr.id}" aria-label="Trainingsplan teilen" title="Trainingsplan teilen">${ICON_TEILEN}</button></div>
     <div class="field" style="margin:0 0 12px"><label>Name des Trainingsplans</label>
       <input id="progName" value="${esc(pr.name)}" placeholder="z.B. PPL 3er"></div>
-    ${ist?'':`<div class="tiny muted" style="margin:0 4px 12px">Nicht dein aktueller Plan — zum Trainieren erst unter „Alle Trainingspläne" auswählen.</div>`}`;
+`;
   const liste=editPlans();
-  if(liste.length===0){ h+=`<div class="empty">Noch keine Trainings.<br>Leg eins von Hand an — oder lass dir einen Plan bauen.</div>`; }
+  if(liste.length===0){ h+=`<div class="empty">Noch keine Trainings.</div>`; }
   else liste.slice().sort((a,b)=>(a.day==null?9:a.day)-(b.day==null?9:b.day)).forEach(p=>{ h+=`<div class="card">
     <div class="row between">
       <div><div class="plan-chip"><span class="dot"></span><b>${esc(p.name)}</b>${p.day!=null?`<span class="pill" style="margin-left:8px">${DAYNAME[p.day]}</span>`:''}</div>
@@ -2651,7 +2634,7 @@ function renderWorkout(){
       <div class="row" style="gap:10px">${iconTile(e.name,e.icon,44)}<div class="name">${esc(e.name)||'Übung'}</div></div>
       <div class="muted tiny">${arbeit(e.sets).filter(s=>s.done).length}/${arbeit(e.sets).length}</div></div>`;
     if(on){ h+=`<div class="ex-body">${sg?`<div class="hint ${sg.up?'up':''}">${sg.up?'↑ ':''}${sg.text}</div>`
-        :`<div class="hint">Erstes Mal — leg los.</div>`}
+        :''}
       <div class="set-head"><span>#</span><span>kg</span><span>Wdh</span><span></span></div>`;
       let nr=0;
       e.sets.forEach((s,si)=>{ if(!s.warm) nr++;
@@ -2672,7 +2655,7 @@ function renderHistory(){
   /* ⚠️ Seit dem 10.09.2026 stehen hier nur noch die Einheiten. */
   let h;
   if(sessions.length===0){
-    h = back + `<div class="empty">Noch keine Einheiten.<br>Starte dein erstes Training.</div>`;
+    h = back + `<div class="empty">Noch keine Einheiten.</div>`;
   } else {
     h = back+jahresRaster()
       +`<div class="row between" style="margin:22px 4px 4px"><h2>Einheiten</h2></div>`;
@@ -2682,8 +2665,7 @@ function renderHistory(){
       <div style="text-align:right"><b>${volume(s.entries)}</b><div class="tiny muted">kg Vol.</div></div></div></div>`; });
     const names=[...new Set(sessions.flatMap(s=>s.entries.map(e=>e.name)))];
     const prs=names.map(n=>({n,pr:prFor(n)})).filter(x=>x.pr);
-    if(prs.length){ h+=`<div class="row between" style="margin:22px 4px 4px"><h2>Rekorde</h2>
-        <span class="tiny muted">antippen für Verlauf</span></div><div class="card">`;
+    if(prs.length){ h+=`<h2 style="margin:22px 4px 4px">Rekorde</h2><div class="card">`;
       prs.forEach(x=>{ h+=`<div class="sess" data-openex="${esc(x.n)}" style="cursor:pointer">
         <span>${esc(x.n)} <span class="muted">›</span></span><b>${fmtKg(x.pr.w)} kg${x.pr.r?' × '+x.pr.r:''}</b></div>`; }); h+=`</div>`; }
   }
@@ -2764,7 +2746,7 @@ function renderExDetail(){
         <span class="tiny muted">kg pro Einheit</span></div>
       <div class="card" style="padding:10px 8px">${lineChart(hist.map(x=>x.vol),300,110,{x:hist.map(x=>x.date),einheit:'kg',fmt:v=>Math.round(v).toLocaleString('de-DE')})}</div>`;
   } else {
-    h+=`<div class="empty" style="margin-top:16px">Ab der zweiten Einheit siehst du hier eine Kurve.</div>`;
+
   }
   h+=`<div class="row between" style="margin:20px 4px 6px"><h2>Einheiten</h2></div><div class="card">`;
   [...hist].reverse().forEach(x=>{ h+=`<div class="sess"><span>${fmtDate(x.date)}</span>
@@ -2799,8 +2781,6 @@ function renderSession(){
     <div class="row between" style="margin:6px 4px 4px"><h2>${esc(s.planName)}</h2>
       <button class="btn sm ghost link" data-act="sessedit">${sessEdit?'Fertig':'Bearbeiten'}</button></div>
     <div class="tiny muted" style="margin:0 4px 10px">${fmtDate(s.date)} · ${fmtTime(s.date)}${dauer?` · <b style="color:var(--txt)">${dauer}</b>`:''} · <span data-sessvol>${volume(s.entries)}</span> kg Vol.</div>`;
-  if(sessEdit) h+=`<div class="tiny muted" style="margin:0 4px 12px">kg und Wdh lassen sich ändern, ${ic('x')} wirft einen Satz raus.
-    Volumen, Rekorde, Kurven und XP rechnen sich danach neu.</div>`;
   let leer=true;
   s.entries.forEach((e,ei)=>{ const d=e.sets.filter(x=>x.done); if(!d.length && !sessEdit) return;
     leer=false;
@@ -2821,7 +2801,7 @@ function renderSession(){
     });
     if(sessEdit) h+=`<button class="link" data-sadd="${ei}" style="margin-top:6px">+ Satz</button>`;
     h+=`</div></div>`; });
-  if(leer) h+=`<div class="empty">In dieser Einheit steht nichts mehr.<br>Du kannst sie unten löschen.</div>`;
+  if(leer) h+=`<div class="empty">In dieser Einheit steht nichts mehr.</div>`;
   h+=`<button class="btn danger" data-act="delsess" style="margin-top:12px">Einheit löschen</button>`;
   app.innerHTML=h;
 }
@@ -2848,12 +2828,7 @@ function xpStandProTag(){
 }
 function xpKurveHTML(){
   const s = xpStandProTag();
-  if(s.length < 2){
-    return `<div class="card" style="padding:12px">
-      <div class="row between" style="margin-bottom:4px"><b class="tiny">XP-Verlauf</b></div>
-      <div class="tiny muted">Die Kurve entsteht ab jetzt — sie braucht mindestens zwei Tage.
-      ${s.length ? 'Heute ist der erste eingetragen.' : ''}</div></div>`;
-  }
+  if(s.length < 2) return '';
   const zu = s[s.length-1].xp - s[0].xp, tage = s.length - 1;
   return `<div class="card" style="padding:10px 8px">
     <div class="row between" style="margin:0 4px 6px">
@@ -2871,7 +2846,7 @@ function rangInhaltHTML(imBlatt){
   h+=`<div class="tiny muted" style="text-align:center;margin:-4px 0 8px">Gesamt-XP: ${profile.xp}${nx?` · Nächster Rang „${esc(nx.name)}" ab Level ${nx.min}`:' · Höchster Rang erreicht'}</div>`;
   h+=xpKurveHTML();
   h+=`<div class="row between" style="margin:16px 4px 4px"><h2>Rang-Leiter</h2></div>
-      <div class="tiny muted" style="margin:0 4px 8px">Tipp einen erreichten Rang an, um sein Aussehen zu tragen.</div>`;
+`;
   RANKS.forEach(r=>{ const reached=lp.level>=r.min, isReal=r.min===real.min, isShown=r.min===shown.min;
     const sparks=(r.aura||0)>=4?'<i class="spark" style="left:9%;top:30%"></i><i class="spark" style="left:88%;top:34%;animation-delay:.6s"></i><i class="spark" style="left:70%;top:64%;animation-delay:1s"></i>':'';
     h+=`<div class="card rankcard aura-${r.aura||0}" ${reached?`data-skin="${r.min}" style="--rc:${r.color};margin:8px 0;padding:12px;cursor:pointer${isShown?';border-color:var(--rc)':''}"`:`style="--rc:${r.color};margin:8px 0;padding:12px;opacity:.82"`}>
@@ -3058,10 +3033,9 @@ function koerperHTML(){
                  placeholder="${cur?fmtKg(cur.kg)+' kg':'z. B. 78,5 kg'}"></div>
         <button class="btn primary" style="width:auto;padding:12px 18px" data-act="addweight">Eintragen</button>
       </div>
-      <div class="tiny muted" style="margin-top:6px">Am besten immer morgens vor dem Essen wiegen.</div>
     </div>`;
 
-  if(w.length===0){ h+=`<div class="empty">Trag dein Gewicht ein, dann entsteht hier deine Kurve.</div>`; }
+  if(w.length===0){ h+=`<div class="empty">Noch kein Gewicht eingetragen.</div>`; }
   else {
   const first=w[0], diff=cur.kg-first.kg;
   h+=`<div class="grid3" style="margin-top:14px">
@@ -3081,12 +3055,10 @@ function koerperHTML(){
     if(wf.length>1){
       h+=`<div class="card" style="padding:10px 8px">${lineChart(wf.map(x=>x.kg),300,110,{x:wf.map(x=>x.date),einheit:'kg'})}</div>`;
     } else {
-      const passt = ZEIT_FENSTER.find(f=>weightImFenster(f.id).length>1);
-      h+=`<div class="empty" style="margin-top:4px">${wf.length?'Nur ein Eintrag':'Kein Eintrag'} in diesem Zeitraum — eine Kurve braucht zwei.${
-        passt&&passt.id!==gwFenster?`<br>Unter „${passt.name}" siehst du eine.`:''}</div>`;
+      h+=`<div class="empty" style="margin-top:4px">${wf.length?'Nur ein Eintrag':'Kein Eintrag'} in diesem Zeitraum.</div>`;
     }
   } else {
-    h+=`<div class="empty" style="margin-top:4px">Ab dem zweiten Eintrag siehst du hier eine Kurve.</div>`;
+
   }
   }   // Ende "es gibt Gewichtseintraege"
 
@@ -3103,7 +3075,7 @@ function koerperHTML(){
                  placeholder="${schGestern===null?'z. B. 8432':schGestern}"></div>
         <button class="btn" style="width:auto;padding:12px 18px" data-act="schritt:gestern">${schGestern===null?'Eintragen':'Ändern'}</button>
       </div>
-      ${schGestern===null ? `<div class="tiny muted" style="margin-top:6px">Ab 10.000 Schritten gibt es 100 XP.</div>` : ''}</div>`;
+</div>`;
 
   /* ---------- Schritte-Kurve (12.09.2026) */
   /* ⚠️ Die Ueberschrift heisst „Schritte-Verlauf" und nicht „Verlauf" wie beim Gewicht: auf dieser Seite steht weiter oben schon ein „Verlauf", und zwei gleich benannte ... */
@@ -3118,12 +3090,10 @@ function koerperHTML(){
     if(sf.length>1){
       h+=`<div class="card" style="padding:10px 8px">${lineChart(sf.map(x=>x.n),300,110,{x:sf.map(x=>x.date),fmt:fmtSchritt})}</div>`;
     } else {
-      const passt = ZEIT_FENSTER.find(f=>schritteImFenster(f.id).length>1);
-      h+=`<div class="empty" style="margin-top:4px">${sf.length?'Nur ein Tag':'Kein Tag'} in diesem Zeitraum — eine Kurve braucht zwei.${
-        passt&&passt.id!==schFenster?`<br>Unter „${passt.name}" siehst du eine.`:''}</div>`;
+      h+=`<div class="empty" style="margin-top:4px">${sf.length?'Nur ein Tag':'Kein Tag'} in diesem Zeitraum.</div>`;
     }
   } else if(sAlle.length === 1){
-    h+=`<div class="empty" style="margin-top:4px">Ab dem zweiten Tag siehst du hier eine Kurve.</div>`;
+
   }
   /* ⚠️ Bei NULL Eintraegen steht hier bewusst nichts: die Karte darueber sagt schon „noch nichts" und bietet das Feld an. */
   return h;
@@ -3461,7 +3431,7 @@ function renderXPListe(){
   h += `<div class="card" data-xp-block="taeglich">
     <div class="row between" style="align-items:baseline"><b>Jeden Tag</b>
       <span class="tiny muted">zusammen ${AUFGABEN_MAX} XP</span></div>
-    <div class="tiny muted" style="margin-top:4px">Jede Aufgabe zählt einmal je Tag — auch wer sich dreimal wiegt, bekommt sie einmal.</div>`;
+`;
   AUFGABEN.forEach(a => {
     h += `<div class="row between" style="margin-top:12px;align-items:center;gap:10px">
         <div style="min-width:0"><b>${esc(a.name)}</b>
@@ -3475,7 +3445,7 @@ function renderXPListe(){
   h += `<div class="card" data-xp-block="training">
     <div class="row between" style="align-items:baseline"><b>Für ein Training</b>
       <span class="tiny muted">meist ${XP_EINHEIT + 12*XP_SATZ}–${XP_EINHEIT + 18*XP_SATZ + 2*XP_REKORD + VOL_XP_MAX} XP</span></div>
-    <div class="tiny muted" style="margin-top:4px">Zählt zusammen, was in der Einheit steckt. Aufwärmsätze zählen nirgends mit.</div>`;
+`;
   [['Einheit abgeschlossen', 'Einmal je Einheit, egal wie groß sie war', '+' + XP_EINHEIT],
    ['Je Arbeitssatz',        'Für jeden abgehakten Satz',                 '+' + XP_SATZ],
    ['Neuer Rekord',          'Je Übung einmal am Tag, wenn du dein bisheriges Höchstgewicht schlägt — beim ersten Mal noch nicht', '+' + XP_REKORD],
@@ -3495,7 +3465,7 @@ function renderXPListe(){
   h += `<div class="card" data-xp-block="erfolge">
     <div class="row between" style="align-items:baseline"><b>Erfolge</b>
       <span class="tiny muted">zusammen ${erfolgSumme.toLocaleString('de-DE')} XP</span></div>
-    <div class="tiny muted" style="margin-top:4px">Jeder genau einmal. Wie weit du bist, steht im Reiter <b style="color:var(--txt)">Erfolge</b>.</div>`;
+`;
   gruppen.forEach(g => {
     h += `<div class="tiny muted" style="margin-top:14px;font-weight:700">${esc(g.name)}</div>`;
     g.liste.forEach(e => {
@@ -3507,8 +3477,6 @@ function renderXPListe(){
   });
   h += `</div>`;
 
-  h += `<div class="tiny muted" style="margin:14px 4px 0;line-height:1.6">
-      Die Ränge und was sie kosten stehen unter <b style="color:var(--txt)">Profil › Rang</b>.</div>`;
   app.innerHTML = h;
 }
 
@@ -3558,7 +3526,7 @@ function renderSettings(){
   h+=`<div class="card" data-nav="meldung" style="cursor:pointer">
       <div class="row between"><div class="row" style="gap:10px">
         <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="var(--danger)" stroke-width="2"><path d="M12 9v4"/><path d="M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>
-        <div><b style="color:var(--danger)">Problem melden</b><div class="tiny muted">${wartend?wartend+' wartet auf Verbindung':'Etwas kaputt? Sag Bescheid'}</div></div></div>
+        <div><b style="color:var(--danger)">Problem melden</b>${wartend?`<div class="tiny muted">${wartend} wartet auf Verbindung</div>`:''}</div></div>
         <span class="row" style="gap:8px">${offen?`<span class="rotzahl">${offen}</span>`:''}<span class="muted">›</span></span></div></div>`;
   h+=`<div class="card">
       <label class="tiny muted" style="display:block;margin-bottom:10px">Konto</label>
@@ -4143,12 +4111,8 @@ function sharePlan(progId){
     <div class="tiny muted" style="margin-bottom:14px">${pr.plans.length} Trainings · ${url.length} Zeichen</div>
     ${navigator.share?`<button class="btn primary" data-act="teile-app" style="width:100%">Teilen…</button>`:''}
     <button class="btn" data-act="teile-discord" style="width:100%;margin-top:8px">Für Discord kopieren</button>
-    <div class="tiny muted" style="margin:4px 2px 0">Dort steht nur „${esc(pr.name)}" — die Adresse ist unsichtbar.</div>
     <button class="btn" data-act="teile-reich" style="width:100%;margin-top:12px">Als Link kopieren</button>
-    <div class="tiny muted" style="margin:4px 2px 0">Für E-Mail und Notizen — fügt als anklickbares Wort ein.</div>
     <button class="btn" data-act="teile-roh" style="width:100%;margin-top:12px">Nur die Adresse</button>
-    <div class="tiny muted" style="margin:4px 2px 0">Für WhatsApp. ${ic('warn')} Dort zeigt WhatsApp die
-      Adresse immer als Text — das lässt sich von hier aus nicht abstellen.</div>
     </div>`;
   m.classList.add('show');
   m.dataset.url=url; m.dataset.titel=pr.name; m.dataset.text=text;

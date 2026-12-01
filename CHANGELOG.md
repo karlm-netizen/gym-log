@@ -4,6 +4,24 @@ Neueste zuerst. Jede Zeile nennt den Commit, damit man zurückfindet.
 
 ## 2026-12-01
 
+### v0.140 — Kleine Erklärtexte in der ganzen App raus
+
+Karl zu v0.139: *„Deine ganzen kleinen Texte sollen weg"*, auf die Rückfrage: *„Ganze App"*. Nach den
+Vorher/Nachher-Bildern: *„Ja, so live"*.
+
+- Raus (rund 40 Stellen): Comeback („Nichts davon ist weg …", „Nach einer Pause …", Plan-Warnung), Anmelden/Passwort
+  (Untertitel, Spam-Hinweis, „Zweimal eingeben …"), Assistent („Am Anfang bringt Ganzkörper …", Aufwärm-Nachsatz),
+  Schritte („Ab 10.000 Schritten …"), Gewicht („Am besten morgens …"), Trainingspläne („Bauen lassen fragt …",
+  „Nicht dein aktueller Plan …"), Training („Erstes Mal — leg los."), Verlauf („antippen für Verlauf",
+  Bearbeiten-Erklärung), Rang („Tipp einen erreichten Rang an …"), Wofür es XP gibt (die vier Fußnoten), Problem melden
+  („Etwas kaputt?"), Teilen (die drei Erklärungen unter den Knöpfen).
+- Kurven-Hinweise gekürzt („Nur ein Eintrag in diesem Zeitraum."), „Ab dem zweiten … siehst du eine Kurve" ganz raus.
+  Die XP-Kurve erscheint erst ab zwei Tagen, vorher steht dort nichts.
+- Leere Listen sagen nur noch den ersten Satz („Noch keine Einheiten.").
+- Geblieben: Daten (Datum, Zähler, XP, kg), Feldnamen, Statusmeldungen, Warnungen vor Datenverlust (Löschen, Abgleich,
+  Import), die Steigerungs-Empfehlung im Training, der Split-Hinweis im Assistenten, der Admin-Bereich.
+- Prüfstand: vier Text-Prüfungen umgestellt (sie prüfen jetzt, was sie eigentlich schützen), eine entfällt. 868 grün.
+
 ### v0.139 — Training bearbeiten entrümpelt, Muskel-Übersicht
 
 Karl zu „Training erstellen": gewählt *„Bearbeiten entrümpeln"* und *„Muskel-Übersicht je Training"*. Zum ersten Bild:
