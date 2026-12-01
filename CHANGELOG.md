@@ -4,6 +4,24 @@ Neueste zuerst. Jede Zeile nennt den Commit, damit man zurückfindet.
 
 ## 2026-12-01
 
+### v0.141 — Verlauf, Übung, Profil und Rang aufgeräumt
+
+Karl: *„Verlauf & Übungsansicht, Profil & Rang"*, aus meinen Vorschlägen gewählt: Einheit kompakter, Übung: eine Kurve,
+Profil: letzte Einheiten, Designs in Einstellungen, XP-Kurve mit Zeitraum, Rang-Leiter kompakter. Nach den Bildern:
+*„Ja, so live"*.
+
+- **Einheit im Verlauf:** je Übung eine Zeile mit allen Sätzen („52,5×8 · 55×8 · 57,5×8", Aufwärmsatz mit „W"), oben
+  ein Körper für die ganze Einheit. Beim Bearbeiten bleibt die Satz-für-Satz-Ansicht mit Feldern.
+- **Übungsansicht:** statt zwei Kurven eine mit Umschalter Gewicht/Volumen und Zeitraum (1 Woche bis Max). Die
+  Einheiten-Liste zeigt die letzten 10, „Alle N zeigen" darunter.
+- **Profil:** die letzten 3 Einheiten mit Körper, darunter „Alle Einheiten" zum Verlauf. Der Zurück-Pfeil im Verlauf
+  führt jetzt dorthin zurück, woher man kam (Profil oder Einstellungen).
+- **Rang:** Designs stehen nur noch in den Einstellungen (vorher an beiden Orten, Ansage vom 16.09.). XP-Kurve mit
+  Zeitraum. Rang-Leiter: erreichte Ränge als Reihe kleiner Kacheln (antippen = tragen, wie bisher), steht beim Öffnen
+  am eigenen Rang; der nächste Rang groß mit Fortschrittsbalken, die übrigen gesperrten wie bisher. Auren unverändert,
+  auch an den kleinen Kacheln.
+- Prüfstand: Design-Prüfungen auf „nur in den Einstellungen" umgestellt, Verlauf-Prüfung auf den Zurück-Pfeil. 867 grün.
+
 ### v0.140 — Kleine Erklärtexte in der ganzen App raus
 
 Karl zu v0.139: *„Deine ganzen kleinen Texte sollen weg"*, auf die Rückfrage: *„Ganze App"*. Nach den

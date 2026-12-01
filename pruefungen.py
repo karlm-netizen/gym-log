@@ -6183,12 +6183,16 @@ window.addEventListener('unhandledrejection', e => {
     if (schnitt < 0) return 'die Einstellungen fehlen im Profil';
     return !/background:var\(--danger\)/.test(h.slice(schnitt)) || 'eine rote Zahl ohne Anlass';
   });
-  /* \u26a0\ufe0f Und der Verlauf auch nicht: sein Zurueck-Pfeil sagt "Zurueck zu
-     Einstellungen" -- von hier aus waere das gelogen. */
-  t('Der Verlauf wird aus dem Profil NICHT verlinkt', () => {
-    renderProfil();
-    const h = document.getElementById('app').innerHTML;
-    return h.indexOf('data-nav="history"') < 0 || 'der Verlauf haengt am Profil';
+  /* \ud83d\udd01 01.12.2026 (v0.141): Der Verlauf haengt jetzt auch am Profil (\u201eAlle Einheiten", Karls Wahl
+     \u201eProfil: letzte Einheiten"). Der Grund der alten Pruefung bleibt: der Zurueck-Pfeil darf nicht
+     \u201eEinstellungen" sagen, wenn man aus dem Profil kam. Deshalb merkt sich histVon die Herkunft. */
+  t('Aus dem Profil fuehrt der Verlauf zurueck ins Profil', () => {
+    const merk = histVon;
+    histVon = 'profil'; renderHistory(); const ausProfil = app.innerHTML;
+    histVon = 'settings'; renderHistory(); const ausSet = app.innerHTML;
+    histVon = merk;
+    if (ausProfil.indexOf('data-nav="profil"') < 0) return 'der Pfeil fuehrt nicht ins Profil';
+    return ausSet.indexOf('data-nav="settings"') >= 0 || 'aus den Einstellungen fuehrt er nicht mehr zurueck';
   });
 
   // Aufraeumen, damit die Reihenfolge der Pruefungen egal bleibt.
@@ -6852,28 +6856,17 @@ window.addEventListener('unhandledrejection', e => {
     view = v; session = mSess;
     return { rang, set };
   };
-  /* 🔴 Karls Ansage sagt „AUCH in den Einstellungen" -- beide Orte, nicht umgezogen. */
-  t('Die Designs stehen auf der Rang-Seite UND in den Einstellungen', () => {
+  /* 🔁 01.12.2026 (v0.141): bis heute „AUCH in den Einstellungen" (16.09.), also an beiden Orten.
+     Karls Wahl heute: „Designs in Einstellungen" -- die Rang-Seite zeigt nur noch Rang, Kurve und Leiter. */
+  t('Die Designs stehen in den Einstellungen, nicht mehr auf der Rang-Seite', () => {
     const { rang, set } = beideSeiten();
-    if (rang.indexOf('theme-grid') < 0) return 'auf der Rang-Seite fehlen die Designs';
     if (set.indexOf('theme-grid') < 0) return 'in den Einstellungen fehlen die Designs';
-    return true;
+    return rang.indexOf('theme-grid') < 0 || 'auf der Rang-Seite stehen sie noch';
   });
-  /* ⚠️ Dieselben Kacheln, nicht eine zweite Fassung: in beiden muss JEDES Design stehen. */
-  t('Beide Orte zeigen jedes Design', () => {
-    const { rang, set } = beideSeiten();
-    for (const k in THEMES) {
-      const label = THEMES[k].label;
-      if (rang.indexOf(label) < 0) return label + ' fehlt auf der Rang-Seite';
-      if (set.indexOf(label) < 0) return label + ' fehlt in den Einstellungen';
-    }
+  t('Die Einstellungen zeigen jedes Design', () => {
+    const { set } = beideSeiten();
+    for (const k in THEMES) if (set.indexOf(THEMES[k].label) < 0) return THEMES[k].label + ' fehlt in den Einstellungen';
     return true;
-  });
-  t('Die Design-Kacheln kommen aus einer Quelle', () => {
-    const q = window.APP_QUELLE || ''; if(!q) return 'APP_QUELLE fehlt';
-    const treffer = (q.match(/designGridHTML\(\)/g) || []).length;
-    return treffer >= 3
-      || 'designGridHTML() steht nur ' + treffer + 'x im Quelltext (Definition + 2 Aufrufe erwartet)';
   });
 
   /* ================= Schritte-Kurve (12.09.2026) =================

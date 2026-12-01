@@ -50,7 +50,7 @@ var SPLASH_HOECHSTENS = 5000;
 /* ---------- Wie lange der Schirm MINDESTENS steht (23.08.2026) */
 /* ⚠️ Gezaehlt wird ab dem OEFFNEN der Seite, nicht ab dem Fertigwerden. */
 /* ⚠️ Muss unter SPLASH_HOECHSTENS liegen, sonst laufen zwei Uhren gegeneinander: die Obergrenze raeumte den Schirm weg, waehrend die Mindestzeit ihn noch haelt. */
-var APP_FASSUNG = 'v0.140';
+var APP_FASSUNG = 'v0.141';
 function splashFassung(){ return 'Beta-Version · ' + APP_FASSUNG; }
 var NEUE_FASSUNG_KEY = 'gymlog:neue-fassung';
 var NEUE_FASSUNG = false;
@@ -457,6 +457,16 @@ setTimeout(function(){
   .plan-zeile.offen .plan-pfeil{transform:rotate(90deg)}
   .plan-body{padding:0 0 14px}
   .plan-body .chip:disabled{opacity:.3}
+  /* Rang-Leiter: erreichte Ränge als Reihe (v0.141). Auren kommen unverändert aus .aura-N. */
+  .rang-reihe{display:flex; gap:8px; overflow-x:auto; margin:6px -16px 4px; padding:8px 16px 10px; scrollbar-width:none}
+  .rang-reihe::-webkit-scrollbar{display:none}
+  .card.rang-mini{flex:0 0 auto; width:86px; margin:0; padding:10px 6px 9px; display:flex; flex-direction:column;
+    align-items:center; gap:6px; cursor:pointer; color:var(--txt); font:inherit; font-size:11.5px; font-weight:600;
+    text-align:center; line-height:1.2}
+  .card.rang-mini.getragen{border-color:var(--rc)}
+  .rang-mini .echt{color:var(--accent)}
+  .rang-fortschritt{position:relative; z-index:2; height:6px; border-radius:9px; background:var(--card2); overflow:hidden; margin-top:10px}
+  .rang-fortschritt i{display:block; height:100%; background:var(--rc)}
 
   .theme-grid{display:grid; grid-template-columns:1fr 1fr; gap:10px}
   .theme-cell{border:1px solid var(--line); border-radius:14px; padding:12px; position:relative; cursor:pointer}
@@ -2570,9 +2580,14 @@ function renderPlans(){
 }
 
 let planOffen=null;   // id der aufgeklappten Übung in „Training bearbeiten"
-function planMuskeln(p){ const P=new Set(), S=new Set();
-  p.exercises.forEach(e=>{ if(!e.name) return; const m=muskelnVon(e.name); m.p.forEach(c=>P.add(c)); m.s.forEach(c=>S.add(c)); });
+/* Muskeln mehrerer Übungen zusammen (Training, Einheit): Haupt = irgendwo Haupt, hilft = sonst irgendwo dabei. */
+function muskelnAus(namen){ const P=new Set(), S=new Set();
+  namen.forEach(n=>{ if(!n) return; const m=muskelnVon(n); m.p.forEach(c=>P.add(c)); m.s.forEach(c=>S.add(c)); });
   return {p:[...P], s:[...S].filter(c=>!P.has(c))}; }
+function planMuskeln(p){ return muskelnAus(p.exercises.map(e=>e.name)); }
+function sessMuskeln(s){ return muskelnAus(s.entries.filter(e=>e.sets.some(x=>x.done)).map(e=>e.name)); }
+function muskelLegende(mk){ return `<div class="mk-legende"><span><i></i>${esc(mk.p.map(c=>MK_NAME[c]).join(', '))}</span>${
+  mk.s.length?`<span><i class="s"></i>hilft: ${esc(mk.s.map(c=>MK_NAME[c]).join(', '))}</span>`:''}</div>`; }
 function renderPlan(){
   const p=editPlans().find(x=>x.id===editPlanId); if(!p){ view='home'; return render(); }
   const belegt={}; editPlans().forEach(x=>{ if(x.id!==p.id && x.day!=null) belegt[x.day]=x.name; });
@@ -2650,8 +2665,10 @@ function renderWorkout(){
   app.innerHTML=h;
 }
 
+/* v0.141: Der Verlauf ist auch aus dem Profil erreichbar („Alle Einheiten") -- der Pfeil führt dorthin zurück, woher man kam. */
+let histVon='settings';
 function renderHistory(){
-  const back=`${zurueckPfeil('data-nav="settings"', 'Einstellungen')}`;
+  const back = histVon==='profil' ? zurueckPfeil('data-nav="profil"', 'Profil') : zurueckPfeil('data-nav="settings"', 'Einstellungen');
   /* ⚠️ Seit dem 10.09.2026 stehen hier nur noch die Einheiten. */
   let h;
   if(sessions.length===0){
@@ -2724,6 +2741,7 @@ function lineChart(vals,w,h,opt){
     +`<div class="chart-plot">${svg}</div>`
     +(xTxt?`<div class="chart-x">${xTxt}</div>`:'')+`</div>`;
 }
+let exKurve='w', exFenster='max', exAlle=false;   // Blickrichtung, nicht gespeichert (wie gwFenster)
 function renderExDetail(){
   const name=detailExName, hist=exHistory(name), mk=muskelnVon(name);
   /* Kleiner Körper im Kopf nur, wenn darunter kein großer steht -- sonst zweimal dasselbe Bild. */
@@ -2738,20 +2756,28 @@ function renderExDetail(){
       <div class="stat"><b>${hist.length}</b><span>Einheiten</span></div>
       <div class="stat"><b>${pr?fmtKg(pr.w):'—'}</b><span>Bestes kg</span></div>
       <div class="stat"><b>${diff>0?'+':''}${fmtKg(diff)}</b><span>kg seit Start</span></div></div>`;
+  /* v0.141 (Karls Wahl „Übung: eine Kurve"): Gewicht ODER Volumen, mit Zeitraum wie bei Gewicht & Schritte. */
   if(hist.length>1){
-    h+=`<div class="row between" style="margin:20px 4px 6px"><h2>Gewicht</h2>
-        <span class="tiny muted">${fmtKg(Math.min(...hist.map(x=>x.w)))}–${fmtKg(Math.max(...hist.map(x=>x.w)))} kg</span></div>
-      <div class="card" style="padding:10px 8px">${lineChart(hist.map(x=>x.w),300,110,{x:hist.map(x=>x.date),einheit:'kg'})}</div>`;
-    h+=`<div class="row between" style="margin:18px 4px 6px"><h2>Volumen</h2>
-        <span class="tiny muted">kg pro Einheit</span></div>
-      <div class="card" style="padding:10px 8px">${lineChart(hist.map(x=>x.vol),300,110,{x:hist.map(x=>x.date),einheit:'kg',fmt:v=>Math.round(v).toLocaleString('de-DE')})}</div>`;
-  } else {
-
+    const hf=imFenster(hist, exFenster), gew=exKurve!=='vol';
+    h+=`<div class="row between" style="margin:20px 4px 6px"><h2>Verlauf</h2>
+        <div class="zeitwahl">
+          <button class="chip ${gew?'on':''}" data-act="exk:w">Gewicht</button>
+          <button class="chip ${gew?'':'on'}" data-act="exk:vol">Volumen</button></div></div>
+      <div class="zeitwahl" style="margin:0 4px 8px">${ZEIT_FENSTER.map(f=>
+        `<button class="chip ${f.id===exFenster?'on':''}" data-act="exk:fenster:${f.id}">${f.name}</button>`).join('')}</div>`;
+    h+= hf.length>1
+      ? `<div class="card" style="padding:10px 8px">${gew
+          ? lineChart(hf.map(x=>x.w),300,110,{x:hf.map(x=>x.date),einheit:'kg'})
+          : lineChart(hf.map(x=>x.vol),300,110,{x:hf.map(x=>x.date),einheit:'kg',fmt:v=>Math.round(v).toLocaleString('de-DE')})}</div>`
+      : `<div class="empty" style="margin-top:4px">${hf.length?'Nur eine Einheit':'Keine Einheit'} in diesem Zeitraum.</div>`;
   }
-  h+=`<div class="row between" style="margin:20px 4px 6px"><h2>Einheiten</h2></div><div class="card">`;
-  [...hist].reverse().forEach(x=>{ h+=`<div class="sess"><span>${fmtDate(x.date)}</span>
+  /* Nur die letzten 10, der Rest auf Tipp (exAlle). */
+  const liste=[...hist].reverse(), zeig=exAlle?liste:liste.slice(0,10);
+  h+=`<h2 style="margin:20px 4px 6px">Einheiten</h2><div class="card">`;
+  zeig.forEach(x=>{ h+=`<div class="sess"><span>${fmtDate(x.date)}</span>
     <b>${fmtKg(x.w)} kg <span class="muted" style="font-weight:400">· ${x.sets} Sätze · ${x.reps} Wdh</span></b></div>`; });
   h+=`</div>`;
+  if(liste.length>10 && !exAlle) h+=`<button class="btn ghost" data-act="exalle" style="margin-top:8px">Alle ${liste.length} zeigen</button>`;
   app.innerHTML=h;
 }
 
@@ -2782,7 +2808,18 @@ function renderSession(){
       <button class="btn sm ghost link" data-act="sessedit">${sessEdit?'Fertig':'Bearbeiten'}</button></div>
     <div class="tiny muted" style="margin:0 4px 10px">${fmtDate(s.date)} · ${fmtTime(s.date)}${dauer?` · <b style="color:var(--txt)">${dauer}</b>`:''} · <span data-sessvol>${volume(s.entries)}</span> kg Vol.</div>`;
   let leer=true;
-  s.entries.forEach((e,ei)=>{ const d=e.sets.filter(x=>x.done); if(!d.length && !sessEdit) return;
+  /* v0.141 (01.12.2026, Karls Wahl „Einheit kompakter"): je Übung eine Zeile mit allen Sätzen, oben der Körper der
+     ganzen Einheit. Beim Bearbeiten bleibt die alte Satz-für-Satz-Ansicht mit den Feldern. */
+  if(!sessEdit){
+    const mkS=sessMuskeln(s);
+    if(mkS.p.length) h+=`<div class="card mk-karte">${muskelkarte(mkS,170,'beide')}${muskelLegende(mkS)}</div>`;
+    const zeilen=s.entries.map(e=>{ const d=e.sets.filter(x=>x.done); if(!d.length) return '';
+      const saetze=d.map(st=>`${st.warm?'<span class="muted">W </span>':''}${fmtKg(+st.weight||0)}×${st.reps||0}`).join(' · ');
+      return `<div class="plan-zeile"><div class="plan-kopf">${iconTile(e.name,e.icon,36)}
+        <span class="plan-name"><b>${esc(e.name)}</b><small>${saetze}</small></span></div></div>`; }).filter(Boolean);
+    if(zeilen.length){ leer=false; h+=`<div class="card plan-liste">${zeilen.join('')}</div>`; }
+  }
+  if(sessEdit) s.entries.forEach((e,ei)=>{ const d=e.sets.filter(x=>x.done); if(!d.length && !sessEdit) return;
     leer=false;
     h+=`<div class="card"><div class="row between"><div class="row" style="gap:10px">${iconTile(e.name,e.icon,40)}<b>${esc(e.name)}</b></div>
       ${sessEdit?`<button class="del-x" data-sdelex="${ei}" aria-label="Übung aus der Einheit entfernen">${ic('x')}</button>`:''}</div>
@@ -2826,17 +2863,21 @@ function xpStandProTag(){
   }
   return raus;
 }
+let xpFenster='max';   // v0.141 (Karls Wahl „XP-Kurve mit Zeitraum"), Blickrichtung wie gwFenster
 function xpKurveHTML(){
-  const s = xpStandProTag();
-  if(s.length < 2) return '';
-  const zu = s[s.length-1].xp - s[0].xp, tage = s.length - 1;
+  const alle = xpStandProTag();
+  if(alle.length < 2) return '';
+  const s = imFenster(alle, xpFenster);
+  const zu = s.length ? s[s.length-1].xp - s[0].xp : 0, tage = Math.max(0, s.length - 1);
   return `<div class="card" style="padding:10px 8px">
     <div class="row between" style="margin:0 4px 6px">
       <b class="tiny">XP-Verlauf</b>
-      <span class="tiny muted">+${zu.toLocaleString('de-DE')} XP in ${tage} ${tage===1?'Tag':'Tagen'}</span>
+      ${s.length>1?`<span class="tiny muted">+${zu.toLocaleString('de-DE')} XP in ${tage} ${tage===1?'Tag':'Tagen'}</span>`:''}
     </div>
-    ${lineChart(s.map(x=>x.xp), 300, 110, {x:s.map(x=>x.date),
-      fmt:n=>Math.round(n).toLocaleString('de-DE')})}</div>`;
+    <div class="zeitwahl" style="margin:0 4px 8px">${ZEIT_FENSTER.map(f=>
+      `<button class="chip ${f.id===xpFenster?'on':''}" data-act="xpf:${f.id}">${f.name}</button>`).join('')}</div>
+    ${s.length>1 ? lineChart(s.map(x=>x.xp), 300, 110, {x:s.map(x=>x.date),
+      fmt:n=>Math.round(n).toLocaleString('de-DE')}) : `<div class="empty" style="margin:4px 0">Nur ein Tag in diesem Zeitraum.</div>`}</div>`;
 }
 
 function rangInhaltHTML(imBlatt){
@@ -2845,26 +2886,35 @@ function rangInhaltHTML(imBlatt){
   let h=imBlatt ? rankCardHTML().replace(' data-nav="rang"','') : rankCardHTML();
   h+=`<div class="tiny muted" style="text-align:center;margin:-4px 0 8px">Gesamt-XP: ${profile.xp}${nx?` · Nächster Rang „${esc(nx.name)}" ab Level ${nx.min}`:' · Höchster Rang erreicht'}</div>`;
   h+=xpKurveHTML();
-  h+=`<div class="row between" style="margin:16px 4px 4px"><h2>Rang-Leiter</h2></div>
-`;
-  RANKS.forEach(r=>{ const reached=lp.level>=r.min, isReal=r.min===real.min, isShown=r.min===shown.min;
-    const sparks=(r.aura||0)>=4?'<i class="spark" style="left:9%;top:30%"></i><i class="spark" style="left:88%;top:34%;animation-delay:.6s"></i><i class="spark" style="left:70%;top:64%;animation-delay:1s"></i>':'';
-    h+=`<div class="card rankcard aura-${r.aura||0}" ${reached?`data-skin="${r.min}" style="--rc:${r.color};margin:8px 0;padding:12px;cursor:pointer${isShown?';border-color:var(--rc)':''}"`:`style="--rc:${r.color};margin:8px 0;padding:12px;opacity:.82"`}>
-      ${sparks}
+  h+=`<h2 style="margin:16px 4px 4px">Rang-Leiter</h2>`;
+  const sparksVon=r=>(r.aura||0)>=4?'<i class="spark" style="left:9%;top:30%"></i><i class="spark" style="left:88%;top:34%;animation-delay:.6s"></i><i class="spark" style="left:70%;top:64%;animation-delay:1s"></i>':'';
+  /* v0.141 (Karls Wahl „Rang-Leiter kompakter"): erreichte Ränge als kleine Reihe, der nächste groß mit Fortschritt,
+     die gesperrten darunter wie bisher. ⚠️ Auren unverändert: dieselben Klassen rankcard aura-N, auch an den kleinen. */
+  const erreicht=RANKS.filter(r=>lp.level>=r.min), gesperrt=RANKS.filter(r=>lp.level<r.min);
+  h+=`<div class="rang-reihe">${erreicht.map(r=>{ const isReal=r.min===real.min, isShown=r.min===shown.min;
+    return `<button class="card rankcard aura-${r.aura||0} rang-mini${isShown?' getragen':''}" data-skin="${r.min}" style="--rc:${r.color}" aria-label="${esc(r.name)}${isReal?' (dein Rang)':''}">
+      ${sparksVon(r)}<div class="badge" style="width:40px;height:40px">${rankMon(r,40,false)}</div>
+      <span${isReal?' class="echt"':''}>${esc(r.name)}</span></button>`; }).join('')}</div>`;
+  gesperrt.forEach((r,i)=>{
+    const naechster=i===0, von=xpForLevel(real.min), bis=xpForLevel(r.min);
+    const anteil=naechster ? Math.max(0,Math.min(1,(profile.xp-von)/Math.max(1,bis-von))) : 0;
+    h+=`<div class="card rankcard aura-${r.aura||0}" style="--rc:${r.color};margin:8px 0;padding:12px;${naechster?'':'opacity:.82'}">
+      ${sparksVon(r)}
       <div class="rc-body row between">
         <div class="row" style="gap:10px">
-          <div class="badge" style="width:46px;height:46px;flex:0 0 46px">${rankMon(r,46,!reached)}</div>
-          <div><b>${esc(r.name)}</b> ${isReal?'<span class="pill" style="background:var(--accent);color:var(--accent-ink)">dein Rang</span>':''}${isShown&&!isReal?'<span class="pill" style="background:var(--rc);color:#fff">getragen</span>':''}
+          <div class="badge" style="width:46px;height:46px;flex:0 0 46px">${rankMon(r,46,true)}</div>
+          <div><b>${esc(r.name)}</b>
             <div class="tiny muted">ab Level ${r.min}${r.unlock?` · Design „${THEMES[r.unlock].label}"`:''}</div></div>
         </div>
-        <div>${reached?'<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="var(--ok)" stroke-width="3"><path d="M5 12l5 5L20 6"/></svg>':'<span class="tiny muted">'+ic('schloss')+'</span>'}</div>
-      </div></div>`; });
+        <div>${naechster?`<span class="tiny muted">Level ${lp.level} / ${r.min}</span>`:'<span class="tiny muted">'+ic('schloss')+'</span>'}</div>
+      </div>${naechster?`<div class="rang-fortschritt"><i style="width:${Math.round(anteil*100)}%"></i></div>`:''}</div>`; });
   if(profile.rankSkin!=null) h+=`<button class="btn ghost sm" style="margin-top:4px" data-skin="${profile.rankSkin}">Wieder meinen echten Rang zeigen</button>`;
-  // Designs
-  h+=`<div class="row between" style="margin:18px 4px 4px"><h2>Designs</h2></div>`+designGridHTML();
+  /* v0.141 (Karls Wahl „Designs in Einstellungen"): die Design-Kacheln stehen nur noch in den Einstellungen. */
   return h;
 }
-function renderRang(){ app.innerHTML=rangInhaltHTML(false); }
+/* Die Reihe der erreichten Ränge steht beim Öffnen am Ende -- dort ist der eigene Rang (v0.141). */
+function rangReiheAnsEnde(wurzel){ const r=wurzel && wurzel.querySelector('.rang-reihe'); if(r) r.scrollLeft=r.scrollWidth; }
+function renderRang(){ app.innerHTML=rangInhaltHTML(false); rangReiheAnsEnde(app); }
 
 /* ---------- Rang als Blatt von unten (30.11.2026, v0.132) */
 /* ⚠️ Rang-Kacheln und Design-Kacheln rufen nach dem Antippen render() -- dort wird das Blatt mit aufgefrischt (rangBlattAuffrischen), sonst zeigte es den alten Haken. */
@@ -2886,6 +2936,7 @@ function rangBlattAuf(){
   rangBlattOffen = true;
   rangBlattAuffrischen();
   b.querySelector('.blatt-inhalt').scrollTop = 0;
+  rangReiheAnsEnde(b);
   document.body.classList.add('blatt-offen');
   b.classList.remove('zu');
   // Zwei Bilder warten: erst steht das Blatt unten, dann faehrt es hoch.
@@ -2905,8 +2956,10 @@ function rangBlattAuffrischen(){
   if(!rangBlattOffen) return;
   const b = document.getElementById('rangblatt'); if(!b) return;
   const inhalt = b.querySelector('.blatt-inhalt'), y = inhalt.scrollTop;
+  const reihe = inhalt.querySelector('.rang-reihe'), x = reihe ? reihe.scrollLeft : null;
   inhalt.innerHTML = rangInhaltHTML(true);
   inhalt.scrollTop = y;            // nach dem Antippen einer Kachel nicht nach oben springen
+  const neu = inhalt.querySelector('.rang-reihe'); if(neu && x!=null) neu.scrollLeft = x;   // dito seitlich
 }
 function blattWischen(b){
   const box = b.querySelector('.blatt-box'), inhalt = b.querySelector('.blatt-inhalt');
@@ -3563,6 +3616,15 @@ function renderProfil(){
       <div class="stat" data-nav="erfolge"><b>${erfolgeGeschafft()}</b><span>von ${ERFOLGE.length} Erfolgen</span></div>
       <div class="stat"><b>${profile.xp.toLocaleString('de-DE')}</b><span>XP gesamt</span></div>
     </div>`;
+  /* v0.141 (Karls Wahl „Profil: letzte Einheiten"): die letzten drei mit Körper, darunter der Weg zum ganzen Verlauf. */
+  const letzte=[...sessions].reverse().slice(0,3);
+  if(letzte.length) h += `<div class="card plan-liste">${letzte.map(s=>{ const m=sessMuskeln(s);
+      return `<div class="plan-zeile"><button class="plan-kopf" data-opensess="${s.id}">
+        <div class="ex-ico mk-kachel" style="width:36px;height:48px">${muskelkarte(m,42,'auto')}</div>
+        <span class="plan-name"><b>${esc(s.planName)}</b><small>${fmtDate(s.date)} · ${doneSets(s.entries)} Sätze · ${volume(s.entries).toLocaleString('de-DE')} kg</small></span>
+        <span class="plan-pfeil" aria-hidden="true">›</span></button></div>`; }).join('')}
+      <div class="plan-zeile"><button class="plan-kopf" data-nav="history"><span class="plan-name"><b>Alle Einheiten</b></span>
+        <span class="plan-pfeil" aria-hidden="true">›</span></button></div></div>`;
   /* ---------- Einstellungen gehören hierher (11.09.2026) */
   /* ⚠️ VERLINKT, nicht hineinkopiert -- und das ist der ganze Unterschied. */
   /* 🔴 Die rote Zahl steht hier mit. */
@@ -4871,7 +4933,7 @@ document.addEventListener('click',ev=>{
     save(); render(); toast(profile.rankSkin===null?'Wieder dein echter Rang':`„${r.name}" ausgerüstet`); return; }
   if(t.dataset.fav){ const n=t.dataset.fav, i=obDraft.favs.indexOf(n);
     if(i<0) obDraft.favs.push(n); else obDraft.favs.splice(i,1); renderOnboard(); return; }
-  if(t.dataset.openex){ detailExName=t.dataset.openex; view='exdetail'; render(); return; }
+  if(t.dataset.openex){ detailExName=t.dataset.openex; exAlle=false; view='exdetail'; render(); return; }
   if(t.dataset.planopen!=null){ syncPlanInputs(); const i=+t.dataset.planopen, p=editPlans().find(x=>x.id===editPlanId), e=p&&p.exercises[i];
     if(e){ const k=e.id||'i'+i; planOffen = planOffen===k ? null : k; } render(); return; }
   if(t.dataset.moveex){ syncPlanInputs(); const [i,d]=t.dataset.moveex.split(':').map(Number);
@@ -4916,6 +4978,7 @@ document.addEventListener('click',ev=>{
       profile.theme=t.dataset.theme; save(); applyTheme(); render(); } return; }
   if(t.dataset.nav==='rang'){ rangBlattAuf(); return; }   // v0.132: Rang als Blatt von unten
   if(t.dataset.nav){
+    if(t.dataset.nav==='history' && (view==='profil' || view==='settings')) histVon=view;   // Zurück-Pfeil des Verlaufs
     if(REITER.indexOf(view) !== -1 && REITER.indexOf(t.dataset.nav) !== -1) reiterZeigen(t.dataset.nav);
     else { view=t.dataset.nav; render(); }
     return; }
@@ -5093,6 +5156,10 @@ document.addEventListener('click',ev=>{
     if(s&&sessEdit) sessRecalc(s);        // was noch im Feld stand, ist ueber 'change' schon drin
     sessEdit=!sessEdit; render(); }
   else if(a.startsWith('gw:fenster:')){ gwFenster=a.split(':')[2]; render(); }
+  else if(a.startsWith('exk:fenster:')){ exFenster=a.split(':')[2]; render(); }
+  else if(a==='exk:w' || a==='exk:vol'){ exKurve=a.split(':')[1]; render(); }
+  else if(a==='exalle'){ exAlle=true; render(); }
+  else if(a.startsWith('xpf:')){ xpFenster=a.split(':')[1]; render(); }
   else if(a.startsWith('sch:fenster:')){ schFenster=a.split(':')[2]; render(); }
   else if(a==='backhist'){ view='history'; render(); }
   else if(a==='delsess'){ const wegId=detailSessionId;
