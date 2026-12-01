@@ -50,7 +50,7 @@ var SPLASH_HOECHSTENS = 5000;
 /* ---------- Wie lange der Schirm MINDESTENS steht (23.08.2026) */
 /* ⚠️ Gezaehlt wird ab dem OEFFNEN der Seite, nicht ab dem Fertigwerden. */
 /* ⚠️ Muss unter SPLASH_HOECHSTENS liegen, sonst laufen zwei Uhren gegeneinander: die Obergrenze raeumte den Schirm weg, waehrend die Mindestzeit ihn noch haelt. */
-var APP_FASSUNG = 'v0.137';
+var APP_FASSUNG = 'v0.138';
 function splashFassung(){ return 'Beta-Version · ' + APP_FASSUNG; }
 var NEUE_FASSUNG_KEY = 'gymlog:neue-fassung';
 var NEUE_FASSUNG = false;
@@ -935,7 +935,7 @@ const EXLIB_WGER = [
   ['Liegender Trizeps-Kickback','dumbbell',12,'T|'],['Liegendes Trizepsstrecken','dumbbell',12,'T|'],
   ['Liegestütz-Drehungen','dumbbell',12,'BT|SO'],['Liegestütze auf den Knien','dumbbell',12,'BS|OT'],
   ['Mentzer-Latzug','dumbbell',12,'Z|L'],['Plate Pinch Hold','dumbbell',12,'S|'],['Recruitment Pulls','dumbbell',12],
-  ['Reverse Curls','dumbbell',12,'Z|'],['Rocking Triceps Pushdown','dumbbell',12,'T|'],
+  ['Reverse Curls','dumbbell',12,'ZU|'],['Rocking Triceps Pushdown','dumbbell',12,'T|'],
   ['Schulterbreite Dreipunkt-Liegestütze','dumbbell',12,'B|AST'],['Scott-Curl mit Innenrotation','dumbbell',12,'Z|'],
   ['Scottcurl - nach außen rotiert','dumbbell',12,'Z|'],['Sitzende Kurzhantel-Curls','dumbbell',12,'Z|'],
   ['Sitzender W-Curl','dumbbell',12,'Z|'],['Sloper hängen','dumbbell',12],['Spider Curl','dumbbell',12,'Z|'],
@@ -946,7 +946,7 @@ const EXLIB_WGER = [
   ['Trizeps Seildrücken Einarmig','dumbbell',12,'T|'],['Trizeps Seildrücken Mit Stange','dumbbell',12,'T|'],
   ['Trizeps-Kickback am Kabelzug','dumbbell',12,'T|'],['Trizepsdehnung links','dumbbell',12,'T|'],
   ['Trizepsdehnung rechts','dumbbell',12,'T|'],['Trizepsdrücken KH Über Kopf','dumbbell',12,'T|BS'],
-  ['Trizepsdrücken am Kabelzug','dumbbell',12,'T|'],['Trizepsdrücken am Seil','dumbbell',12,'T|L'],
+  ['Trizepsdrücken am Kabelzug','dumbbell',12,'T|'],['Trizepsdrücken am Seil','dumbbell',12,'T|'],
   ['Trizepsdrücken im Sitzen','dumbbell',12,'T|'],['Trizepsdrücken über Kopf (Kurzhantel)','dumbbell',12,'T|'],
   ['Trizepsdrücken über Kopf am Kabelzug','dumbbell',12,'T|'],['Trizepsmaschine','dumbbell',12,'T|'],
   ['Trizepsstrecken am Kabelzug mit Innenrotation','dumbbell',12,'T|'],
@@ -960,7 +960,7 @@ const EXLIB_WGER = [
   ['Brustwirbelsäulen-Rotation im Vierfüßlerstand rechts','pull',10],
   ['Buch aufschlagen (Open Book)','pull',10],['Chin-ups','pull',10,'ZL|N'],['Commando Pull-ups','pull',10,'ZLNS|'],
   ['Defizit Kreuzheben','pull',10,'AHLPW|'],['Dehnung des linken Schulterblattes','pull',10],
-  ['Dehnung des rechten Schulterblattes','pull',10],['Einarmiger Latzug','pull',10,'LN|Z'],
+  ['Dehnung des rechten Schulterblattes','pull',10],['Einarmiger Latzug','pull',10,'L|ZN'],
   ['Einarmiges Rudern','pull',10,'L|'],['Einarmiges Rudern am Kabelzug','pull',10,'LO|'],
   ['Erhöhte Gebets-Dehnung','pull',10,'L|'],['Face Pull mit Kurzhanteln in vorgebeugter Haltung','pull',10,'LS|N'],
   ['Face Pulls mit gelbem/grünem Band','pull',10,'L|N'],['Fallschirmspringer in T-Position','pull',10],
@@ -1038,7 +1038,7 @@ const EXLIB_WGER = [
   ['Schulterdrücken auf der Bank (Scapular Push-up)','press',10,'BS|'],
   ['Statisches Halten auf der Schrägbank','press',10,'B|'],['Stützhalt an den Ringen','press',10],
   ['Umsetzen','press',10,'B|'],['Abduktion im Stand','legs',10],['Adductor side plank','legs',10],
-  ['Adduktion im Stehen (Kabelzug)','legs',10],['Adduktoren-Maschine','legs',10,'P|'],
+  ['Adduktion im Stehen (Kabelzug)','legs',10],['Adduktoren-Maschine','legs',10,'D|'],
   ['Ausfallschritt mit Körpergewicht','legs',10,'Q|PW'],['Ausfallschritt nach hinten mit Langhantel','legs',10,'Q|'],
   ['Ausfallschritte Stehend','legs',10,'Q|P'],['Ausfallschritte im Gehen','legs',10,'Q|P'],['Beckenheben','legs',10,'P|'],
   ['Beidbeiniges Wadenheben','legs',10,'W|'],['Beinbeuger Liegend','legs',10,'H|'],['Beinbeuger Stehend','legs',10,'H|'],
@@ -1133,11 +1133,33 @@ const EXLIB_WGER = [
   ['Shrugs an der MP','shoulder',12,'S|T'],['Sitzende Schulterextensions-Dehnung','shoulder',12,'BL|'],
   ['Sleeper Stretch','shoulder',12,'S|N'],['Trapez-Press','shoulder',12,'N|'],
   ['Umsetzen und Drücken mit der Langhantel','shoulder',12,'BS|'],['Umsetzen und Stoßen','shoulder',12,'S|Q'],
-  ['Vorgebeugtes High Pull','shoulder',12,'N|'],['Vorgebeugtes Seitheben','shoulder',12],
+  ['Vorgebeugtes High Pull','shoulder',12,'N|'],['Vorgebeugtes Seitheben','shoulder',12,'S|NL'],
   ['Wall Angels','shoulder',12,'N|S'],['Y-Raise mit Kurzhanteln auf der Schrägbank','shoulder',12,'S|N'],
   ['YTWL-Übung','shoulder',12,'NS|']
 ];
-EXLIB_WGER.forEach(([name, icon, reps, m]) => EXLIB.push(m ? {name, icon, reps, m} : {name, icon, reps}));
+/* Dieselbe Uebung wie eine aus EXLIB_NEU: bleibt fuer alte Links und den Verlauf drin, fehlt nur in der Auswahl. */
+const WGER_AUS = new Set(['Chin-ups', 'Latzug im Untergriff', 'Latzug mit Untergriff', 'Überzüge mit gestreckten Armen am Kabelzug', 'Klimmzüge an Maschine', 'Schultermaschine', 'Bizepscurl-Maschine', 'Trizeps Seildrücken', 'Trizepsmaschine', 'Hüftabduktion an der Maschine', 'Kniebeuge in der Multipresse', 'Wadendrücken an Beinpresse', 'Good Morning', 'Handgelenkstreckung', 'Stair Master', 'Ski-Maschine']);
+EXLIB_WGER.forEach(([name, icon, reps, m]) => { const x = m ? {name, icon, reps, m} : {name, icon, reps};
+  if (WGER_AUS.has(name)) x.aus = true; EXLIB.push(x); });
+/* ---------- Fehl-Liste (01.12.2026, Karl: „mach einfach alle rein"). ⚠️ NUR HINTEN ANHAENGEN, nie einsortieren:
+   Links speichern Uebungen als Nummern (EXNAMEN). Wer hier etwas dazwischenschiebt, verbiegt jeden alten Link. */
+const EXLIB_NEU = [
+  {name:'Bankdrücken (Multipresse)',icon:'press',reps:8,m:'B|ST'}, {name:'Schrägbank-Brustpresse (Maschine)',icon:'press',reps:10,m:'B|ST'},
+  {name:'Kabel-Fliegende von unten',icon:'press',reps:12,m:'B|S'}, {name:'Klimmzüge Untergriff (Chin-ups)',icon:'pull',reps:8,m:'LZ|UN'},
+  {name:'Latzug Untergriff',icon:'pull',reps:10,m:'L|ZN'}, {name:'Rudern brustgestützt (Maschine)',icon:'pull',reps:10,m:'L|NZS'},
+  {name:'Latzug mit gestreckten Armen',icon:'pull',reps:12,m:'L|T'}, {name:'Assistierte Klimmzüge (Maschine)',icon:'pull',reps:10,m:'L|ZUN'},
+  {name:'Schulterdrücken (Maschine)',icon:'shoulder',reps:10,m:'S|TN'}, {name:'Schrägbank-Curls',icon:'dumbbell',reps:12,m:'Z|U'},
+  {name:'Bizeps-Curls (Maschine)',icon:'dumbbell',reps:12,m:'Z|U'}, {name:'Trizepsdrücken (Maschine)',icon:'dumbbell',reps:12,m:'T|'},
+  {name:'Assistierte Dips (Maschine)',icon:'press',reps:10,m:'T|BS'}, {name:'Handgelenk-Curls',icon:'dumbbell',reps:15,m:'U|'},
+  {name:'Handgelenk-Curls umgekehrt',icon:'dumbbell',reps:15,m:'U|'}, {name:'Farmers Walk',icon:'dumbbell',reps:1,m:'UN|AQ'},
+  {name:'Abduktoren-Maschine',icon:'legs',reps:15,m:'P|'}, {name:'Beinbeuger sitzend',icon:'legs',reps:12,m:'H|W'},
+  {name:'Kniebeuge (Multipresse)',icon:'legs',reps:10,m:'QP|HD'}, {name:'Wadenheben an der Beinpresse',icon:'legs',reps:15,m:'W|'},
+  {name:'Good Mornings',icon:'legs',reps:10,m:'HR|P'}, {name:'Glute Kickback (Kabel)',icon:'legs',reps:12,m:'P|H'},
+  {name:'Rückenstrecker (Maschine)',icon:'core',reps:12,m:'R|PH'}, {name:'Rumpfdrehen (Maschine)',icon:'core',reps:15,m:'O|A'},
+  {name:'Treppensteiger (Stairmaster)',icon:'cardio',reps:1,m:'QP|WH'}, {name:'Laufband mit Steigung',icon:'cardio',reps:1,m:'PW|QH'},
+  {name:'Airbike',icon:'cardio',reps:1,m:'Q|HSL'}, {name:'SkiErg',icon:'cardio',reps:1,m:'LT|AS'},
+];
+EXLIB_NEU.forEach(x => EXLIB.push(x));
 
 function guessIcon(name){ const n=(name||'').toLowerCase();
   if(/kniebeug|beinpress|ausfall|wade|kreuzheb|squat|bein|leg/.test(n)) return 'legs';
@@ -1259,7 +1281,8 @@ function muskelkarte(m, hoehe, seite){
 
 /* ---------- Uebung waehlen: Filter nach Muskeln (01.12.2026, Karls Wahl „Übungsauswahl nach Muskeln") */
 const MK_GRUPPEN=[{id:'alle',name:'Alle'},{id:'brust',name:'Brust',c:'B'},{id:'ruecken',name:'Rücken',c:'LNR'},
-  {id:'schulter',name:'Schultern',c:'S'},{id:'bizeps',name:'Bizeps',c:'ZU'},{id:'trizeps',name:'Trizeps',c:'T'},
+  {id:'schulter',name:'Schultern',c:'S'},{id:'bizeps',name:'Bizeps',c:'Z'},{id:'trizeps',name:'Trizeps',c:'T'},
+  {id:'unterarm',name:'Unterarme',c:'U'},
   {id:'bauch',name:'Bauch',c:'AO'},{id:'beine',name:'Beine',c:'QHD'},{id:'po',name:'Po',c:'P'},{id:'waden',name:'Waden',c:'W'},
   {id:'cardio',name:'Cardio'}];
 let libGruppe='alle';
@@ -1276,7 +1299,7 @@ function libNewHTML(name){ return `<button class="lib-row" data-libnew="${esc(na
   ${iconTile(name,null,44)}<span>„<b>${esc(name)}</b>" als eigene Übung anlegen</span></button>`; }
 function renderLibList(q){ const list=document.getElementById('libList'); if(!list) return;
   const roh=(q||'').trim(); q=roh.toLowerCase();
-  const items=EXLIB.filter(x=>(!q || x.name.toLowerCase().includes(q)) && inLibGruppe(x));
+  const items=EXLIB.filter(x=>(!q || x.name.toLowerCase().includes(q)) && (!x.aus || x.name.toLowerCase()===q) && inLibGruppe(x));
   const genau=EXLIB.some(x=>x.name.toLowerCase()===q);
   let h=items.map(libRowHTML).join('');
   if(roh && !genau) h+=libNewHTML(roh);                      // eigene Uebung als letzte Zeile
@@ -1294,6 +1317,9 @@ function openLibrary(){
     <div class="tiny muted" style="padding:8px 2px 0;border-top:1px solid var(--line);margin-top:8px">
       Übungsdaten teilweise von <b>wger.de</b> · CC-BY-SA · Körper: react-native-body-highlighter · MIT</div></div>`;
   m.classList.add('show'); renderLibList('');
+  /* Der Filter bleibt vom letzten Mal stehen -- dann muss sein Knopf auch zu sehen sein, sonst wirkt die Liste leer. */
+  const an=m.querySelector('#libFilter .chip.on'), leiste=m.querySelector('#libFilter');
+  if(an && leiste) leiste.scrollLeft=Math.max(0, an.offsetLeft-leiste.offsetLeft-16);
 }
 
 /* ---------- Daten */

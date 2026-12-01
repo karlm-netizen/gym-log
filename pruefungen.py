@@ -86,9 +86,11 @@ window.addEventListener('unhandledrejection', e => {
   /* Festgenagelt am 27.08.2026, als der Plan-Link auf Nummern umgestellt wurde. Diese drei
      Werte stehen hier als Zahl und nicht als Rechnung - eine Pruefung, die ihren Sollwert
      aus dem Pruefling ableitet, prueft nichts. */
-  const LIB_LAENGE  = 672;
+  /* 01.12.2026 (v0.138): 28 Uebungen der Fehl-Liste hinten angehaengt, 672 -> 700. Die ersten 672
+     stehen unveraendert ('YTWL-Übung' ist weiter Nr. 671). */
+  const LIB_LAENGE  = 700;
   const LIB_ERSTER  = 'Bankdrücken';
-  const LIB_LETZTER = 'YTWL-Übung';
+  const LIB_LETZTER = 'SkiErg';
 
   // Der Zustand der App wird von einigen Pruefungen umgebogen. Am Ende zurueck,
   // damit die Reihenfolge der Pruefungen egal bleibt.

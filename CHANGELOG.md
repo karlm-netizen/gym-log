@@ -4,6 +4,29 @@ Neueste zuerst. Jede Zeile nennt den Commit, damit man zurückfindet.
 
 ## 2026-12-01
 
+### v0.138 — 32 fehlende Übungen aus dem Studio
+
+Die Fehl-Liste vom 23.09. (Übungen, die im normalen Studio stehen und in der App fehlten). Karl hat die ersten zehn
+angetippt, dann: *„mach einfach alle rein"*.
+
+- Neu in der Bibliothek, jeweils mit Muskel-Körper: Bankdrücken und Kniebeuge an der Multipresse,
+  Schrägbank-Brustpresse, Kabel-Fliegende von unten, Klimmzüge im Untergriff, Latzug Untergriff, Rudern brustgestützt,
+  Latzug mit gestreckten Armen, Einarmiger Latzug, Schulterdrücken (Maschine), Vorgebeugtes Seitheben,
+  Schrägbank-Curls, Bizeps-Curls (Maschine), Reverse Curls, Trizepsdrücken am Seil und an der Maschine, Adduktoren- und
+  Abduktoren-Maschine, Beinbeuger sitzend, Wadenheben an der Beinpresse, Good Mornings, Glute Kickback, Handgelenk-Curls
+  (normal und umgekehrt), Farmers Walk, Rückenstrecker und Rumpfdrehen an der Maschine, Treppensteiger, Laufband mit
+  Steigung, Airbike, SkiErg. Die Gravitron-Maschine steht als zwei Übungen drin (assistierte Klimmzüge und Dips).
+- ⚠️ **Nur hinten angehängt** (`EXLIB_NEU`, Nr. 672–699). Plan-Links speichern Übungen als Nummern; die ersten 672
+  stehen unverändert, der Prüfstand nagelt jetzt 700 fest.
+- 5 gab es in der wger-Zweitliste schon unter genau dem Namen (Einarmiger Latzug, Vorgebeugtes Seitheben, Reverse
+  Curls, Trizepsdrücken am Seil, Adduktoren-Maschine): nicht doppelt angelegt, nur die Muskeln richtiggestellt
+  (die Adduktoren-Maschine stand auf Po statt Innenschenkel).
+- 16 wger-Einträge sind dieselbe Übung unter anderem Namen (z. B. „Chin-ups", „Stair Master", „Schultermaschine"). Sie
+  bleiben für alte Links und den Verlauf drin, stehen aber nicht mehr in der Auswahl (außer man tippt genau ihren Namen).
+- Neuer Filter „Unterarme" in der Übungsauswahl. „Bizeps" zeigt jetzt nur noch Übungen mit Bizeps als Hauptmuskel.
+- Der zuletzt gewählte Filter bleibt beim nächsten Öffnen stehen, jetzt ist sein Knopf dann auch zu sehen (vorher lag er
+  z. B. bei „Unterarme" rechts außerhalb, und die Liste wirkte leer).
+
 ### v0.137 — Muskel-Körper überall, Gewichte mit Komma
 
 Karl auf die Frage, ob die Strichmännchen auch im Training weichen sollen: *„Ja, überall Körper"*, nach dem Bild:
