@@ -50,7 +50,7 @@ var SPLASH_HOECHSTENS = 5000;
 /* ---------- Wie lange der Schirm MINDESTENS steht (23.08.2026) */
 /* ⚠️ Gezaehlt wird ab dem OEFFNEN der Seite, nicht ab dem Fertigwerden. */
 /* ⚠️ Muss unter SPLASH_HOECHSTENS liegen, sonst laufen zwei Uhren gegeneinander: die Obergrenze raeumte den Schirm weg, waehrend die Mindestzeit ihn noch haelt. */
-var APP_FASSUNG = 'v0.138';
+var APP_FASSUNG = 'v0.139';
 function splashFassung(){ return 'Beta-Version · ' + APP_FASSUNG; }
 var NEUE_FASSUNG_KEY = 'gymlog:neue-fassung';
 var NEUE_FASSUNG = false;
@@ -445,6 +445,18 @@ setTimeout(function(){
   .mk-legende{display:flex; flex-wrap:wrap; gap:6px 16px; justify-content:center; font-size:13px; color:var(--muted); text-align:center}
   .mk-legende i{display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:6px; background:var(--accent); vertical-align:-1px}
   .mk-legende i.s{opacity:.4}
+  /* Training bearbeiten: eine Zeile je Übung, aufklappbar (v0.139) */
+  .card.plan-liste{padding:2px 14px}
+  .plan-zeile{border-bottom:1px solid var(--line)} .plan-zeile:last-child{border-bottom:none}
+  .plan-kopf{display:flex; align-items:center; gap:12px; width:100%; background:none; border:none; padding:10px 0;
+    text-align:left; color:var(--txt); font-size:15px}
+  .plan-name{flex:1; min-width:0}
+  .plan-name b{display:block; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+  .plan-name small{display:block; font-size:12.5px; color:var(--muted); margin-top:2px}
+  .plan-pfeil{flex:0 0 auto; color:var(--muted); font-size:22px; line-height:1; transition:transform .15s}
+  .plan-zeile.offen .plan-pfeil{transform:rotate(90deg)}
+  .plan-body{padding:0 0 14px}
+  .plan-body .chip:disabled{opacity:.3}
 
   .theme-grid{display:grid; grid-template-columns:1fr 1fr; gap:10px}
   .theme-cell{border:1px solid var(--line); border-radius:14px; padding:12px; position:relative; cursor:pointer}
@@ -2574,43 +2586,55 @@ function renderPlans(){
   app.innerHTML=h;
 }
 
+let planOffen=null;   // id der aufgeklappten Übung in „Training bearbeiten"
+function planMuskeln(p){ const P=new Set(), S=new Set();
+  p.exercises.forEach(e=>{ if(!e.name) return; const m=muskelnVon(e.name); m.p.forEach(c=>P.add(c)); m.s.forEach(c=>S.add(c)); });
+  return {p:[...P], s:[...S].filter(c=>!P.has(c))}; }
 function renderPlan(){
   const p=editPlans().find(x=>x.id===editPlanId); if(!p){ view='home'; return render(); }
   const belegt={}; editPlans().forEach(x=>{ if(x.id!==p.id && x.day!=null) belegt[x.day]=x.name; });
-  const belegtListe=Object.keys(belegt).map(d=>`${DAYNAME[+d]} · ${belegt[+d]}`).join(' · ');
-  let h=`<div class="field"><label>Name des Trainings</label><input id="planName" value="${esc(p.name)}" placeholder="z.B. Push"></div>
-    <div class="field" style="margin-top:2px"><label>Wochentag</label>
+  let h=`<div class="field"><label>Name des Trainings</label><input id="planName" value="${esc(p.name)}" placeholder="z.B. Push"></div>`;
+  /* v0.139 (Karls Wahl „Muskel-Übersicht je Training"): ein Körper mit allem, was dieses Training trifft.
+     Karl zum ersten Bild: „Deine ganzen kleinen Texte sollen weg" -- keine Erklärzeilen mehr in dieser Ansicht. */
+  const mk=planMuskeln(p);
+  if(mk.p.length) h+=`<div class="card mk-karte">${muskelkarte(mk,200,'beide')}<div class="mk-legende">
+      <span><i></i>${esc(mk.p.map(c=>MK_NAME[c]).join(', '))}</span>${mk.s.length?`<span><i class="s"></i>hilft: ${esc(mk.s.map(c=>MK_NAME[c]).join(', '))}</span>`:''}</div></div>`;
+  h+=`<div class="field" style="margin-top:2px"><label>Wochentag</label>
       <div class="ob-days">${DAYNAME.map((n,i)=> belegt[i]!=null
         ? `<button class="chip" disabled aria-label="${esc(DAYLONG[i])} — belegt von ${esc(belegt[i])}">${n}</button>`
-        : `<button class="chip ${p.day===i?'on':''}" data-planday="${i}">${n}</button>`).join('')}</div>
-      <div class="tiny muted" style="margin-top:7px">Bestimmt, wann dieses Training auf der Startseite erscheint. Nochmal tippen = kein fester Tag.</div>
-      ${belegtListe?`<div class="tiny muted" style="margin-top:5px">Ausgegraut = schon belegt: ${esc(belegtListe)}</div>`:''}</div>
+        : `<button class="chip ${p.day===i?'on':''}" data-planday="${i}">${n}</button>`).join('')}</div></div>
     <div class="field" style="margin-top:2px"><label>Aufwärmsatz</label>
       <div class="ex-vol">
         <button class="chip ${planWarm(p)?'on':''}" data-planwarm="1">Mit</button>
-        <button class="chip ${planWarm(p)?'':'on'}" data-planwarm="0">Ohne</button></div>
-      <div class="tiny muted" style="margin-top:7px">Ein lockerer Satz mit rund 70 % vor jeder Übung.
-        Zählt nicht für Volumen, XP oder die Steigerung.</div></div>
-    <div class="row between" style="margin:16px 4px 4px"><h2>Übungen</h2>
-      <span class="tiny muted">Ziel je Übung</span></div>`;
-  p.exercises.forEach((e,i)=>{ h+=`<div class="card">
-    <div class="row" style="gap:8px">
-      ${iconTile(e.name,e.icon,48)}
+        <button class="chip ${planWarm(p)?'':'on'}" data-planwarm="0">Ohne</button></div></div>
+    <h2 style="margin:16px 4px 4px">Übungen</h2>`;
+  /* v0.139 (01.12.2026, Karls Wahl „Bearbeiten entrümpeln"): jede Übung eine kurze Zeile, Antippen klappt sie auf.
+     Offen ist höchstens eine (planOffen = ihre id). Nur die offene trägt Eingabefelder -- syncPlanInputs liest per data-i. */
+  if(p.exercises.length) h+=`<div class="card plan-liste">`;
+  p.exercises.forEach((e,i)=>{ const offen=planOffen===(e.id||'i'+i);
+    h+=`<div class="plan-zeile${offen?' offen':''}">
+    <button class="plan-kopf" data-planopen="${i}" aria-expanded="${offen}">${iconTile(e.name,e.icon,36)}
+      <span class="plan-name"><b>${esc(e.name)||'Neue Übung'}</b><small>${e.sets} × ${volOf(e)==='low'?'6–10':'8–12'}</small></span>
+      <span class="plan-pfeil" aria-hidden="true">›</span></button>`;
+    if(offen) h+=`<div class="plan-body">
       <input class="ex-name" data-i="${i}" value="${esc(e.name)}" placeholder="Übungsname"
-        style="background:var(--card2);border:1px solid var(--line);border-radius:10px;color:var(--txt);padding:11px;font-size:15px;flex:1">
-      <div class="ex-move">
-        <button data-moveex="${i}:-1" ${i===0?'disabled':''} aria-label="nach oben">▲</button>
-        <button data-moveex="${i}:1" ${i===p.exercises.length-1?'disabled':''} aria-label="nach unten">▼</button></div>
-      <button class="del-x" data-delex="${i}">${ic('x')}</button></div>
-    <div class="row" style="margin-top:10px;gap:8px">
-      <div style="flex:1"><label class="muted tiny">Sätze</label>
-        <input type="number" inputmode="numeric" class="ex-sets" data-i="${i}" value="${e.sets}" min="1"
-          style="width:100%;background:var(--card2);border:1px solid var(--line);border-radius:10px;color:var(--txt);padding:11px;font-size:16px;text-align:center"></div>
-      <div style="flex:1"><label class="muted tiny">Ziel (Wdh)</label>
-        <div class="ex-vol" style="margin-top:2px">
-          <button class="chip ${volOf(e)==='low'?'on':''}" data-exvol="${i}:low">6–10</button>
-          <button class="chip ${volOf(e)==='high'?'on':''}" data-exvol="${i}:high">8–12</button>
-        </div></div></div></div>`; });
+        style="width:100%;background:var(--card2);border:1px solid var(--line);border-radius:10px;color:var(--txt);padding:11px;font-size:15px">
+      <div class="row" style="margin-top:10px;gap:8px">
+        <div style="flex:1"><label class="muted tiny">Sätze</label>
+          <input type="number" inputmode="numeric" class="ex-sets" data-i="${i}" value="${e.sets}" min="1"
+            style="width:100%;background:var(--card2);border:1px solid var(--line);border-radius:10px;color:var(--txt);padding:11px;font-size:16px;text-align:center"></div>
+        <div style="flex:1"><label class="muted tiny">Ziel (Wdh)</label>
+          <div class="ex-vol" style="margin-top:2px">
+            <button class="chip ${volOf(e)==='low'?'on':''}" data-exvol="${i}:low">6–10</button>
+            <button class="chip ${volOf(e)==='high'?'on':''}" data-exvol="${i}:high">8–12</button>
+          </div></div></div>
+      <div class="row between" style="margin-top:12px">
+        <div class="row" style="gap:6px">
+          <button class="chip" data-moveex="${i}:-1" ${i===0?'disabled':''}>▲ hoch</button>
+          <button class="chip" data-moveex="${i}:1" ${i===p.exercises.length-1?'disabled':''}>▼ runter</button></div>
+        <button class="link" data-delex="${i}" style="color:var(--danger)">Entfernen</button></div></div>`;
+    h+=`</div>`; });
+  if(p.exercises.length) h+=`</div>`;
   h+=`<div class="fab-row" style="margin-top:6px">
     <button class="btn" data-act="library">+ Aus Bibliothek</button>
     <button class="btn" data-act="addex">+ Eigene</button></div>
@@ -4858,7 +4882,7 @@ function confirmTwice(key,btn,label,run){ if(armed[key]){ clearTimeout(armed[key
 if(window.matchMedia){ window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{ if((profile.theme||'system')==='system') applyTheme(); }); }
 
 document.addEventListener('click',ev=>{
-  const t=ev.target.closest('[data-nav],[data-act],[data-editplan],[data-startplan],[data-check],[data-addset],[data-delset],[data-focusex],[data-opensess],[data-rest],[data-delex],[data-theme],[data-libadd],[data-admin],[data-fav],[data-planday],[data-exvol],[data-planwarm],[data-libnew],[data-useprog],[data-editprog],[data-delprog],[data-shareprog],[data-moveex],[data-openex],[data-skin],[data-sdel],[data-sdelex],[data-sadd],[data-testverbindung],[data-libgruppe]');
+  const t=ev.target.closest('[data-nav],[data-act],[data-editplan],[data-startplan],[data-check],[data-addset],[data-delset],[data-focusex],[data-opensess],[data-rest],[data-delex],[data-theme],[data-libadd],[data-admin],[data-fav],[data-planday],[data-exvol],[data-planwarm],[data-libnew],[data-useprog],[data-editprog],[data-delprog],[data-shareprog],[data-moveex],[data-openex],[data-skin],[data-sdel],[data-sdelex],[data-sadd],[data-testverbindung],[data-libgruppe],[data-planopen]');
   if(!t) return;
   if(t.dataset.libgruppe){ libGruppe=t.dataset.libgruppe;
     document.querySelectorAll('#libFilter .chip').forEach(c=>c.classList.toggle('on', c.dataset.libgruppe===libGruppe));
@@ -4884,6 +4908,8 @@ document.addEventListener('click',ev=>{
   if(t.dataset.fav){ const n=t.dataset.fav, i=obDraft.favs.indexOf(n);
     if(i<0) obDraft.favs.push(n); else obDraft.favs.splice(i,1); renderOnboard(); return; }
   if(t.dataset.openex){ detailExName=t.dataset.openex; view='exdetail'; render(); return; }
+  if(t.dataset.planopen!=null){ syncPlanInputs(); const i=+t.dataset.planopen, p=editPlans().find(x=>x.id===editPlanId), e=p&&p.exercises[i];
+    if(e){ const k=e.id||'i'+i; planOffen = planOffen===k ? null : k; } render(); return; }
   if(t.dataset.moveex){ syncPlanInputs(); const [i,d]=t.dataset.moveex.split(':').map(Number);
     const p=editPlans().find(x=>x.id===editPlanId), j=i+d;
     if(p && j>=0 && j<p.exercises.length){ const a=p.exercises;
@@ -4941,7 +4967,7 @@ document.addEventListener('click',ev=>{
       if(profile.prog===id){ profile.prog=programs[0].id; active=null; }
       if(editProgId===id) editProgId=null;
       bindPlans(); save(); view='progs'; render(); toast('Gelöscht'); }); return; }
-  if(t.dataset.editplan){ editPlanId=t.dataset.editplan; view='plan'; render(); return; }
+  if(t.dataset.editplan){ editPlanId=t.dataset.editplan; planOffen=null; view='plan'; render(); return; }
   if(t.dataset.startplan){ startWorkout(editPlans().find(p=>p.id===t.dataset.startplan)); return; }
   if(t.dataset.opensess){ detailSessionId=t.dataset.opensess; view='session'; render(); return; }
   if(t.dataset.focusex){ active.currentIdx=+t.dataset.focusex; save(); render(); return; }
@@ -5041,9 +5067,11 @@ document.addEventListener('click',ev=>{
     const prog=neuerPlan(nm, buildPlans());
     programs.push(prog); profile.prog=prog.id; bindPlans();
     active=null; save(); view='home'; render(); toast(`„${nm}" steht — viel Erfolg!`); einfuehrungNachAssistent(); }
-  else if(a==='newplan'){ const p={id:uid(),name:'Neues Training',day:null,warmup:!!profile.warmup,exercises:[{id:uid(),name:'',sets:volSets(),reps:10,vol:profile.vol}]}; editPlans().push(p); save(); editPlanId=p.id; view='plan'; render(); }
+  else if(a==='newplan'){ const p={id:uid(),name:'Neues Training',day:null,warmup:!!profile.warmup,exercises:[{id:uid(),name:'',sets:volSets(),reps:10,vol:profile.vol}]}; editPlans().push(p); save(); editPlanId=p.id; planOffen=p.exercises[0].id; view='plan'; render(); }
   // sets war hier fest auf 3, waehrend der Assistent 4 gibt — jetzt beides aus volSets()
-  else if(a==='addex'){ editPlans().find(x=>x.id===editPlanId).exercises.push({id:uid(),name:'',sets:volSets(),reps:10,vol:profile.vol}); save(); render(); }
+  else if(a==='addex'){ const e={id:uid(),name:'',sets:volSets(),reps:10,vol:profile.vol};
+    editPlans().find(x=>x.id===editPlanId).exercises.push(e); planOffen=e.id; save(); render();   // neue gleich aufgeklappt
+    const f=document.querySelector('.plan-zeile.offen .ex-name'); if(f) f.focus(); }
   else if(a==='library'){ openLibrary(); }
   else if(a.startsWith('erinn:')){ const teile=a.split(':');
     erinnerungSetzen(teile[1], teile[2]==='an'); render();

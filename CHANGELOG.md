@@ -4,6 +4,17 @@ Neueste zuerst. Jede Zeile nennt den Commit, damit man zurückfindet.
 
 ## 2026-12-01
 
+### v0.139 — Training bearbeiten entrümpelt, Muskel-Übersicht
+
+Karl zu „Training erstellen": gewählt *„Bearbeiten entrümpeln"* und *„Muskel-Übersicht je Training"*. Zum ersten Bild:
+*„Deine ganzen kleinen Texte sollen weg"*, zum zweiten: *„Ja, so live"*.
+
+- Jede Übung ist eine kurze Zeile (Körper, Name, „4 × 8–12"). Antippen klappt sie auf: Name, Sätze, Ziel, hoch/runter,
+  Entfernen. Offen ist immer höchstens eine. Eine neue Übung („+ Eigene", neues Training) ist gleich aufgeklappt.
+- Oben ein großer Körper mit allem, was das Training trifft (Hauptmuskeln voll, „hilft mit" blass), darunter die Legende.
+- Erklärzeilen raus: Wochentag („Bestimmt, wann …", „Ausgegraut = …"), Aufwärmsatz („Ein lockerer Satz …"),
+  „Ziel je Übung".
+
 ### v0.138 — 32 fehlende Übungen aus dem Studio
 
 Die Fehl-Liste vom 23.09. (Übungen, die im normalen Studio stehen und in der App fehlten). Karl hat die ersten zehn
