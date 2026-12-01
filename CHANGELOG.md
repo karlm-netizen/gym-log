@@ -2,6 +2,18 @@
 
 Neueste zuerst. Jede Zeile nennt den Commit, damit man zurückfindet.
 
+## 2026-12-01
+
+### v0.135 — Gewicht & Schritte aufgeräumt
+
+Karls Wahl beim Design-Durchgang: *„Gewicht & Schritte aufräumen"*, nach dem Bild: *„Ja, so live"*.
+
+- Unter der Seitenüberschrift „Gewicht & Schritte" stand noch einmal „Gewicht". Die zweite Überschrift ist weg.
+- Die Gewichts-Karte ist jetzt gebaut wie die Schritte-Karte: fette Zeile „Heute wiegen", rechts ein Schild
+  („zuletzt Di., 01.12." oder „noch nichts"), darunter Feld, Knopf und Hinweis. Die Einheit steht im Feld („78,5 kg").
+- Der leere Zustand sagt nur noch einen Satz („Trag dein Gewicht ein, dann entsteht hier deine Kurve.").
+- `sw.js`: die kaputten Umlaute im Kopfkommentar repariert (alter Kodierungsschaden).
+
 ## 2026-11-30
 
 ### v0.134 — Kommentare auf Warnungen gekürzt

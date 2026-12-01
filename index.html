@@ -50,7 +50,7 @@ var SPLASH_HOECHSTENS = 5000;
 /* ---------- Wie lange der Schirm MINDESTENS steht (23.08.2026) */
 /* ⚠️ Gezaehlt wird ab dem OEFFNEN der Seite, nicht ab dem Fertigwerden. */
 /* ⚠️ Muss unter SPLASH_HOECHSTENS liegen, sonst laufen zwei Uhren gegeneinander: die Obergrenze raeumte den Schirm weg, waehrend die Mindestzeit ihn noch haelt. */
-var APP_FASSUNG = 'v0.134';
+var APP_FASSUNG = 'v0.135';
 function splashFassung(){ return 'Beta-Version · ' + APP_FASSUNG; }
 var NEUE_FASSUNG_KEY = 'gymlog:neue-fassung';
 var NEUE_FASSUNG = false;
@@ -2917,19 +2917,20 @@ function kobSchluss(h){
 function koerperHTML(){
   let h='';
   const w=weightList(), cur=lastWeight();
-  h+=`<div class="row between" style="margin:22px 4px 6px"><h2>Gewicht</h2>
-      ${cur?`<span class="pill">zuletzt ${fmtDate(cur.date)}</span>`:''}</div>
-    <div class="card">
-      <div class="row" style="gap:8px;align-items:flex-end">
-        <div class="field" style="flex:1;margin:0"><label>Heute wiegen (kg)</label>
+  /* 01.12.2026: gleich gebaut wie die Schritte-Karte (Karl: „Gewicht & Schritte aufraeumen"), ohne zweite Ueberschrift. */
+  h+=`<div class="card" style="margin-top:14px">
+      <div class="row between"><b>Heute wiegen</b>
+        <span class="pill">${cur?`zuletzt ${fmtDate(cur.date)}`:'noch nichts'}</span></div>
+      <div class="row" style="gap:8px;align-items:flex-end;margin-top:10px">
+        <div class="field" style="flex:1;margin:0">
           <input id="wInput" type="number" inputmode="decimal" step="0.1" min="20" max="500"
-                 placeholder="${cur?fmtKg(cur.kg):'z. B. 78,5'}"></div>
+                 placeholder="${cur?fmtKg(cur.kg)+' kg':'z. B. 78,5 kg'}"></div>
         <button class="btn primary" style="width:auto;padding:12px 18px" data-act="addweight">Eintragen</button>
       </div>
-      <div class="tiny muted" style="margin-top:8px">Am besten immer morgens vor dem Essen wiegen.</div>
+      <div class="tiny muted" style="margin-top:6px">Am besten immer morgens vor dem Essen wiegen.</div>
     </div>`;
 
-  if(w.length===0){ h+=`<div class="empty">Noch nichts eingetragen.<br>Trag dein Gewicht ein, dann entsteht hier deine Kurve.</div>`; }
+  if(w.length===0){ h+=`<div class="empty">Trag dein Gewicht ein, dann entsteht hier deine Kurve.</div>`; }
   else {
   const first=w[0], diff=cur.kg-first.kg;
   h+=`<div class="grid3" style="margin-top:14px">
