@@ -4,6 +4,21 @@ Neueste zuerst. Jede Zeile nennt den Commit, damit man zurückfindet.
 
 ## 2026-12-01
 
+### v0.136 — Muskel-Körper und Filter in der Übungsauswahl
+
+Karls Wahl beim Design-Durchgang: *„so bodys erstllen wo angezeigt wird welche muskeln trainiert werden"*, dazu
+„Übungsauswahl nach Muskeln". Für den Körper wollte er Beispiele aus dem Netz, gewählt hat er die offene Vorlage.
+Nach dem Bild: *„Ja, so live"*.
+
+- Jede Übung kennt jetzt ihre Muskeln: Hauptmuskel und „hilft mit". 80 Grundübungen von Hand zugeordnet,
+  517 weitere aus den Daten von wger.de, der Rest grob über die Bewegungsart.
+- Übungsauswahl: Filterleiste (Alle, Brust, Rücken, Schultern, Bizeps, Trizeps, Bauch, Beine, Po, Waden, Cardio),
+  Zähler im Titel. Statt Strichmännchen zeigt jede Zeile einen kleinen Körper mit den Muskeln, darunter als Text
+  („Brust · hilft: Schultern, Trizeps").
+- Übungsansicht: großer Körper von vorn und hinten, volle Farbe = Hauptmuskel, blass = hilft mit.
+- Die Körperformen stehen einmal in der Seite und werden je Zeile nur wiederverwendet (kein Datenberg pro Zeile).
+- Körper: react-native-body-highlighter, MIT-Lizenz. Hinweis unten in der Übungsauswahl, neben wger (CC-BY-SA).
+
 ### v0.135 — Gewicht & Schritte aufgeräumt
 
 Karls Wahl beim Design-Durchgang: *„Gewicht & Schritte aufräumen"*, nach dem Bild: *„Ja, so live"*.
