@@ -4,6 +4,18 @@ Neueste zuerst. Jede Zeile nennt den Commit, damit man zurückfindet.
 
 ## 2026-12-01
 
+### v0.137 — Muskel-Körper überall, Gewichte mit Komma
+
+Karl auf die Frage, ob die Strichmännchen auch im Training weichen sollen: *„Ja, überall Körper"*, nach dem Bild:
+*„Ja, so live"*. Das Komma auf Nachfrage: *„Ja, mit Komma"*.
+
+- Training bearbeiten, laufendes Training und Einheit im Verlauf zeigen statt des Strichmännchens den kleinen
+  Muskel-Körper (Kachel 3:4 wie in der Übungsauswahl). Auch „als eigene Übung anlegen" zeigt ihn.
+- Übungsansicht: der kleine Körper oben fällt weg, wenn darunter der große steht.
+- Die Strichmännchen-Animationen bleiben im Code, werden aber nicht mehr gezeigt.
+- Gewichte mit Komma statt Punkt: Sätze in der Einheit im Verlauf („52,5 kg × 8"), Rekorde im Verlauf und
+  „Bestes kg" in der Übungsansicht.
+
 ### v0.136 — Muskel-Körper und Filter in der Übungsauswahl
 
 Karls Wahl beim Design-Durchgang: *„so bodys erstllen wo angezeigt wird welche muskeln trainiert werden"*, dazu

@@ -50,7 +50,7 @@ var SPLASH_HOECHSTENS = 5000;
 /* ---------- Wie lange der Schirm MINDESTENS steht (23.08.2026) */
 /* ⚠️ Gezaehlt wird ab dem OEFFNEN der Seite, nicht ab dem Fertigwerden. */
 /* ⚠️ Muss unter SPLASH_HOECHSTENS liegen, sonst laufen zwei Uhren gegeneinander: die Obergrenze raeumte den Schirm weg, waehrend die Mindestzeit ihn noch haelt. */
-var APP_FASSUNG = 'v0.136';
+var APP_FASSUNG = 'v0.137';
 function splashFassung(){ return 'Beta-Version · ' + APP_FASSUNG; }
 var NEUE_FASSUNG_KEY = 'gymlog:neue-fassung';
 var NEUE_FASSUNG = false;
@@ -1209,9 +1209,10 @@ function guessMove(name){ const n=(name||'').toLowerCase();
   if(/lauf|sprint|cross|stepper|cardio/.test(n)) return 'run';
   return 'dumbbell';
 }
-function iconTile(name,stored,size){ size=size||44;
-  const mv=EXANIM[EXMOVE[name]||guessMove(name)]||EXANIM.dumbbell;
-  return `<div class="ex-ico" style="width:${size}px;height:${size}px"><svg class="exa" viewBox="0 0 48 48" width="${size-4}" height="${size-4}" aria-hidden="true">${mv}</svg></div>`; }
+/* Seit v0.137 (01.12.2026, Karl: „Ja, überall Körper") zeigt die Kachel den Muskel-Körper statt des Strichmännchens.
+   EXANIM bleibt stehen (Prüfstand + falls das Strichmännchen zurück soll). Kachel 3:4 wie in der Übungsauswahl. */
+function iconTile(name,stored,size){ size=size||44; const hoch=Math.round(size*4/3);
+  return `<div class="ex-ico mk-kachel" style="width:${size}px;height:${hoch}px">${muskelkarte(muskelnVon(name),hoch-6,'auto')}</div>`; }
 /* ---------- Muskeln je Uebung (01.12.2026, Karl: „bodys erstellen wo angezeigt wird welche muskeln trainiert werden") */
 /* Kennbuchstaben in EXLIB als m:'Haupt|hilft mit'. Hauptuebungen von Hand, wger-Uebungen aus wger.de. */
 const MK_CODE={B:['chest'],S:['deltoids'],Z:['biceps'],T:['triceps'],U:['forearm'],A:['abs'],O:['obliques'],N:['trapezius'],
@@ -2634,7 +2635,7 @@ function renderHistory(){
     if(prs.length){ h+=`<div class="row between" style="margin:22px 4px 4px"><h2>Rekorde</h2>
         <span class="tiny muted">antippen für Verlauf</span></div><div class="card">`;
       prs.forEach(x=>{ h+=`<div class="sess" data-openex="${esc(x.n)}" style="cursor:pointer">
-        <span>${esc(x.n)} <span class="muted">›</span></span><b>${x.pr.w} kg${x.pr.r?' × '+x.pr.r:''}</b></div>`; }); h+=`</div>`; }
+        <span>${esc(x.n)} <span class="muted">›</span></span><b>${fmtKg(x.pr.w)} kg${x.pr.r?' × '+x.pr.r:''}</b></div>`; }); h+=`</div>`; }
   }
   app.innerHTML=h;
 }
@@ -2692,10 +2693,10 @@ function lineChart(vals,w,h,opt){
     +(xTxt?`<div class="chart-x">${xTxt}</div>`:'')+`</div>`;
 }
 function renderExDetail(){
-  const name=detailExName, hist=exHistory(name);
+  const name=detailExName, hist=exHistory(name), mk=muskelnVon(name);
+  /* Kleiner Körper im Kopf nur, wenn darunter kein großer steht -- sonst zweimal dasselbe Bild. */
   let h=`${zurueckPfeil('data-act="backhist"', 'Verlauf')}
-    <div class="row" style="gap:10px;margin:6px 4px 12px">${iconTile(name,'',48)}<h2 style="margin:0">${esc(name)}</h2></div>`;
-  const mk=muskelnVon(name);
+    <div class="row" style="gap:10px;margin:6px 4px 12px">${mk.p.length?'':iconTile(name,'',48)}<h2 style="margin:0">${esc(name)}</h2></div>`;
   if(mk.p.length) h+=`<div class="card mk-karte">${muskelkarte(mk,250,'beide')}<div class="mk-legende">
       <span><i></i>${esc(mk.p.map(c=>MK_NAME[c]).join(', '))}</span>${mk.s.length?`<span><i class="s"></i>hilft: ${esc(mk.s.map(c=>MK_NAME[c]).join(', '))}</span>`:''}</div></div>`;
   if(hist.length===0){ app.innerHTML=h+`<div class="empty">Noch keine Einheiten mit dieser Übung.</div>`; return; }
@@ -2703,7 +2704,7 @@ function renderExDetail(){
   const diff=last.w-first.w;
   h+=`<div class="grid3">
       <div class="stat"><b>${hist.length}</b><span>Einheiten</span></div>
-      <div class="stat"><b>${pr?pr.w:'—'}</b><span>Bestes kg</span></div>
+      <div class="stat"><b>${pr?fmtKg(pr.w):'—'}</b><span>Bestes kg</span></div>
       <div class="stat"><b>${diff>0?'+':''}${fmtKg(diff)}</b><span>kg seit Start</span></div></div>`;
   if(hist.length>1){
     h+=`<div class="row between" style="margin:20px 4px 6px"><h2>Gewicht</h2>
@@ -2766,7 +2767,7 @@ function renderSession(){
         <input type="number" inputmode="decimal" step="0.5" min="0" value="${st.weight??''}" data-se="${ei}:${si}" data-sf="weight" aria-label="Gewicht in kg">
         <input type="number" inputmode="numeric" step="1" min="0" value="${st.reps??''}" data-se="${ei}:${si}" data-sf="reps" aria-label="Wiederholungen">
         <button class="del-x" style="padding:4px 2px" data-sdel="${ei}:${si}" aria-label="Satz löschen">${ic('x')}</button></div>`; }
-      else h+=`<div class="sess"><span class="muted">${label}</span><b>${st.weight||0} kg × ${st.reps||0}</b></div>`;
+      else h+=`<div class="sess"><span class="muted">${label}</span><b>${fmtKg(+st.weight||0)} kg × ${st.reps||0}</b></div>`;
     });
     if(sessEdit) h+=`<button class="link" data-sadd="${ei}" style="margin-top:6px">+ Satz</button>`;
     h+=`</div></div>`; });
