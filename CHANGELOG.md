@@ -4,6 +4,26 @@ Neueste zuerst. Jede Zeile nennt den Commit, damit man zurückfindet.
 
 ## 2026-12-03
 
+### v0.147 — Startseite: „Heute: Chest", orange Knöpfe atmen, Neustart fragt zweimal
+
+Karl auf die Frage nach Trainingstagen: **„Ja, Heute: Chest"**, dann: *„wenn trainign durch ist oder heute keine
+training ist dan sollen die buttons beide orange sein und so leicht sich bewegen sowie der start button das auch machen
+soll"*. Als Bild und Video gezeigt, Karl: **„So passt"**.
+
+- **Trainingstag:** unter „Heute noch offen" die Karte „Heute: Chest" mit den Übungen und „Starten", bis heute eine
+  Einheit fertig ist. Läuft eine Einheit, steht dort „Training läuft" mit „Fortsetzen" (ein Starten-Knopf hätte die
+  laufende Einheit überschrieben).
+- **Orange Knöpfe:** Steht ein Trainings-Knopf da (Plan wählen, Starten, Fortsetzen), ist er orange und die beiden
+  Eintragen-Knöpfe sind grau. Sonst (kein Training heute, schon trainiert) sind beide Eintragen orange. Alle orangen
+  Knöpfe der Startseite atmen leicht (4 %, 2,4 s), nicht bei „Bewegung reduzieren". Die Regel „ein Hauptknopf je
+  Bildschirm" gilt auf der Startseite damit nicht mehr.
+- **„Nochmal starten" fragt zweimal** wie „Verwerfen" (Karl: **„Ja, zweimal tippen"**). Bis v0.146 verwarf ein Tipp
+  die laufende Einheit samt Sätzen. Neue Prüfung dafür.
+- **Starten nimmt den aktuellen Plan:** Bis v0.146 suchte der Knopf im zuletzt geöffneten Plan; wer vorher einen
+  anderen Plan angesehen hatte, bekam beim Starten nichts.
+- Prüfstand: „Auf Home ist Wiegen der gruene Knopf" heißt jetzt „Auf Home ist bei laufendem Training Fortsetzen der
+  orange Knopf"; gezählt wird jeder `btn primary`, auch mit Zusatzklasse. 868 grün.
+
 ### v0.146 — Startseite: „Heute kein Training"
 
 Karl: *„hier steht nichts das kein training ausgewält ist"* (Bild der Startseite). Sein Plan hatte ein Training

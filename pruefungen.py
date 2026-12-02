@@ -1769,7 +1769,8 @@ window.addEventListener('unhandledrejection', e => {
     view = 'home'; render();
     return fn(h);
   };
-  const zaehlePrimary = (h) => (h.match(/class="btn primary"/g) || []).length;
+  /* v0.147: orange Knöpfe der Startseite tragen dazu `atmet` -- gezählt wird jeder `btn primary`, auch mit Zusatz. */
+  const zaehlePrimary = (h) => (h.match(/class="btn primary(?: [^"]*)?"/g) || []).length;
 
   t('Startseite zeigt hoechstens EINEN gruenen Hauptknopf', () => {
     return vollesHaus(h => {
@@ -1804,12 +1805,15 @@ window.addEventListener('unhandledrejection', e => {
      Wiegen. Ohne diese Pruefung waere nach der Aufteilung nur noch EINE der zwei Seiten
      auf ihren Hauptknopf hin geprueft -- und die andere haette stillschweigend zwei
      gruene Knoepfe bekommen koennen. */
-  t('Auf Home ist Wiegen der gruene Knopf', () => {
+  /* v0.147 (Karl: „wenn training durch ist oder heute keine training ist dan sollen die buttons beide orange sein"):
+     steht ein Trainings-Knopf auf Home, ist ER der orange -- bei laufender Einheit also Fortsetzen, das Wiegen grau.
+     Bis v0.146 hiess die Pruefung „Auf Home ist Wiegen der gruene Knopf". */
+  t('Auf Home ist bei laufendem Training Fortsetzen der orange Knopf', () => {
     return vollesHaus(h => {
-      const i = h.indexOf('class="btn primary"');
-      const j = h.indexOf('data-act="addweight"');
-      if (i < 0 || j < 0) return 'Wiegen oder Hauptknopf fehlt';
-      return (j > i && j - i < 200) || 'der gruene Knopf ist nicht das Wiegen';
+      const i = h.indexOf('class="btn primary');
+      const j = h.indexOf('data-act="resume"');
+      if (i < 0 || j < 0) return 'Fortsetzen oder Hauptknopf fehlt';
+      return (j > i && j - i < 120) || 'der orange Knopf ist nicht Fortsetzen';
     }, 'home');
   });
   t('Auf Home steht nur EIN gruener Knopf', () => {
@@ -1831,6 +1835,27 @@ window.addEventListener('unhandledrejection', e => {
     if (zaehlePrimary(h) !== 1) return zaehlePrimary(h) + ' gruene Knoepfe';
     const i = h.indexOf('class="btn primary"'), j = h.indexOf('data-startplan=');
     return (j > i && j - i < 120) || 'der gruene Knopf ist nicht Starten';
+  });
+  /* 🔴 v0.147 (Karl: „Ja, zweimal tippen"): „Nochmal starten" verwarf bis v0.146 die laufende Einheit samt Saetzen mit
+     EINEM Tipp, waehrend „Verwerfen" daneben zweimal fragte. */
+  t('Nochmal starten verwirft eine laufende Einheit erst beim zweiten Tipp', () => {
+    const aV = active, pV = programs, prV = profile.prog, vV = view;
+    try {
+      programs = [neuerPlan('Prueflauf', [{id:'neu-t1', name:'Prueftag', day:todayIdx(), exercises:[{name:'Kniebeuge', sets:3}]}])];
+      profile.prog = programs[0].id; bindPlans();
+      active = {id:'lauf1', date: Date.now()-600000, planName:'Prueftag',
+                exercises:[{name:'Kniebeuge', sets:[{weight:60, reps:5, done:true}]}]};
+      const b = document.createElement('button');
+      b.setAttribute('data-startplan', 'neu-t1'); b.textContent = 'x';
+      document.body.appendChild(b);
+      b.click(); const nachEinem = active && active.id;
+      b.click(); const nachZwei = active && active.id;
+      b.remove();
+      if (nachEinem !== 'lauf1') return 'schon der erste Tipp hat die laufende Einheit ersetzt';
+      return (!!nachZwei && nachZwei !== 'lauf1') || 'auch der zweite Tipp startet nicht neu';
+    } finally {
+      active = aV; programs = pV; profile.prog = prV; bindPlans(); view = vV; render();
+    }
   });
 
   /* ================= v0.074 · die Bestenliste ueberlebt den Kaltstart =================

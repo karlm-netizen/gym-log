@@ -50,7 +50,7 @@ var SPLASH_HOECHSTENS = 5000;
 /* ---------- Wie lange der Schirm MINDESTENS steht (23.08.2026) */
 /* ⚠️ Gezaehlt wird ab dem OEFFNEN der Seite, nicht ab dem Fertigwerden. */
 /* ⚠️ Muss unter SPLASH_HOECHSTENS liegen, sonst laufen zwei Uhren gegeneinander: die Obergrenze raeumte den Schirm weg, waehrend die Mindestzeit ihn noch haelt. */
-var APP_FASSUNG = 'v0.146';
+var APP_FASSUNG = 'v0.147';
 function splashFassung(){ return 'Beta-Version · ' + APP_FASSUNG; }
 var NEUE_FASSUNG_KEY = 'gymlog:neue-fassung';
 var NEUE_FASSUNG = false;
@@ -149,6 +149,11 @@ setTimeout(function(){
     font-size:15px; font-weight:600; width:100%; text-align:center}
   .btn.primary{background:var(--accent); border-color:var(--accent); color:var(--accent-ink)}
   .btn.primary:active{filter:brightness(.9)}
+  /* v0.147 (Karl: „… und so leicht sich bewegen sowie der start button das auch machen soll"): die orangen Knöpfe der
+     Startseite atmen leicht. Nicht bei „Bewegung reduzieren". */
+  @keyframes knopfAtmen{0%,100%{transform:scale(1)} 50%{transform:scale(1.04)}}
+  .btn.atmet{animation:knopfAtmen 2.4s ease-in-out infinite}
+  @media (prefers-reduced-motion: reduce){ .btn.atmet{animation:none} }
   .btn.ghost{background:transparent}
   .btn.sm{width:auto; padding:8px 12px; font-size:13px}
 
@@ -2465,8 +2470,11 @@ function splitHint(n, anfaenger){
 
 /* ---------- Start */
 function renderHome(){
-  let hauptFrei = true;
-  const hauptKlasse = () => { if(hauptFrei){ hauptFrei = false; return 'btn primary'; } return 'btn'; };
+  /* v0.147 (Karl: „wenn training durch ist oder heute keine training ist dan sollen die buttons beide orange sein"):
+     steht ein Trainings-Knopf da (Plan wählen, Starten, Fortsetzen), ist ER orange und die Eintragen-Knöpfe grau;
+     sonst sind BEIDE Eintragen-Knöpfe orange. Orange heißt hier immer auch: atmet leicht.
+     ⚠️ Damit gilt „ein Hauptknopf je Bildschirm" (06.09.2026) auf der Startseite nicht mehr, auf Karls Ansage. */
+  const ORANGE = 'btn primary atmet';
   let h='<div class="cols2"><div>';
   h+=`<div class="row between" style="margin:2px 4px 6px"><h2>Fortschritt</h2></div>`;
   h+=rankCardHTML();
@@ -2480,17 +2488,33 @@ function renderHome(){
      darum: der aktuelle hat keine Trainings (z. B. nach „Leeren Plan anlegen"). Steht vor dem Wiegen, damit es den
      Hauptknopf bekommt. */
   const ohnePlan = !activeProg().plans.length;
-  const offen = (ohnePlan ? 1 : 0)
+  /* v0.147 (Karl: „Ja, Heute: Chest"): das heutige Training steht hier, bis heute eine Einheit fertig ist (dieselbe
+     Regel wie die Tagesaufgabe „Trainiert"). 🔴 Läuft eine Einheit, steht „Fortsetzen" statt „Starten":
+     startWorkout() überschreibt `active` ohne Rückfrage, ein Starten-Knopf hier hätte die laufende Einheit verworfen. */
+  const heuteP = ohnePlan ? null : planForToday();
+  const trainingOffen = !!active || (!!heuteP && !sessions.some(s => sameDay(s.date, Date.now())));
+  const offen = (ohnePlan ? 1 : 0) + (trainingOffen ? 1 : 0)
               + (erinnerungAn('wiegen') && !gewogenHeute() ? 1 : 0)
               + (erinnerungAn('schritte') && !schritteGesternEingetragen() ? 1 : 0);
+  const eintragenKlasse = (ohnePlan || trainingOffen) ? 'btn' : ORANGE;
   if(ohnePlan){
     h+=`<div class="card" style="margin-top:10px"><b>Kein Trainingsplan ausgewählt</b>
-      <button class="${hauptKlasse()}" style="margin-top:12px" data-nav="progs">Plan wählen</button></div>`;
+      <button class="${ORANGE}" style="margin-top:12px" data-nav="progs">Plan wählen</button></div>`;
   }
   /* v0.146 (Karl: „hier steht nichts das kein training ausgewählt ist", seine Wahl: „Heute kein Training"): an Tagen
      ohne Training derselbe Stand wie im Reiter Training. Zählt NICHT in „offen": ein Stand, keine Erinnerung.
      Nicht während einer laufenden Einheit, und nicht ohne Trainings (dann steht der Hinweis darüber). */
-  if(!ohnePlan && !active && !planForToday()){
+  if(active){
+    h+=`<div class="card" style="margin-top:10px">
+      <div class="row between"><b>Training läuft</b><span class="pill">${esc(active.planName)}</span></div>
+      <div class="muted tiny" style="margin-top:6px"><b data-sesstime style="color:var(--txt)">${fmtClock(Date.now()-active.date)}</b> · ${doneSets(active.exercises)} Sätze · seit ${fmtTime(active.date)}</div>
+      <button class="${ORANGE}" style="margin-top:12px" data-act="resume">Fortsetzen</button></div>`;
+  } else if(trainingOffen){
+    h+=`<div class="card" style="margin-top:10px"><b>Heute: ${esc(heuteP.name)}</b>
+      <div class="muted tiny" style="margin-top:6px">${heuteP.exercises.length} Übungen · ${esc(heuteP.exercises.map(e=>e.name).filter(Boolean).slice(0,3).join(', '))}${heuteP.exercises.length>3?' …':''}</div>
+      <button class="${ORANGE}" style="margin-top:12px" data-startplan="${heuteP.id}">Starten</button></div>`;
+  }
+  if(!ohnePlan && !active && !heuteP){
     const nx=nextTrainingDay();
     h+=`<div class="card" style="margin-top:10px"><b>Heute kein Training</b>
       <div class="muted tiny" style="margin-top:6px">${nx?`Weiter geht's am ${DAYLONG[nx.d]} mit ${esc(nx.p.name)}.`:'Noch keine Trainingstage festgelegt.'}</div></div>`;
@@ -2505,13 +2529,13 @@ function renderHome(){
         <div class="field" style="flex:1;margin:0">
           <input id="wInput" type="number" inputmode="decimal" step="0.1" min="20" max="500"
                  placeholder="${lw?fmtKg(lw.kg):'z. B. 78,5'}"></div>
-        <button class="${hauptKlasse()}" style="width:auto;padding:12px 18px" data-act="addweight">Eintragen</button>
+        <button class="${eintragenKlasse}" style="width:auto;padding:12px 18px" data-act="addweight">Eintragen</button>
       </div></div>`;
   }
 
   /* ---------- Schritte von gestern (10.09.2026, Karls Ansage) */
   /* ⚠️ Warum GESTERN und nicht heute: ein laufender Tag hat keine fertige Zahl. */
-  /* ⚠️ Kein hauptKlasse() an diesem Knopf. */
+  /* v0.147: bis v0.146 bewusst nie orange; seitdem orange wie das Wiegen, wenn kein Trainings-Knopf dasteht. */
   if(erinnerungAn('schritte') && !schritteGesternEingetragen()){
     h+=`<div class="card" style="margin-top:10px">
       <div class="row between"><b>Schritte gestern</b><span class="pill">täglich</span></div>
@@ -2519,7 +2543,7 @@ function renderHome(){
         <div class="field" style="flex:1;margin:0">
           <input id="schrittGestern" type="number" inputmode="numeric" step="1" min="0" max="200000"
                  placeholder="z. B. 8432"></div>
-        <button class="btn" style="width:auto;padding:12px 18px" data-act="schritt:gestern">Eintragen</button>
+        <button class="${eintragenKlasse}" style="width:auto;padding:12px 18px" data-act="schritt:gestern">Eintragen</button>
       </div></div>`;
   }
 
@@ -5035,7 +5059,15 @@ document.addEventListener('click',ev=>{
       if(editProgId===id) editProgId=null;
       bindPlans(); save(); view='progs'; render(); toast('Gelöscht'); }); return; }
   if(t.dataset.editplan){ editPlanId=t.dataset.editplan; planOffen=null; view='plan'; render(); return; }
-  if(t.dataset.startplan){ startWorkout(editPlans().find(p=>p.id===t.dataset.startplan)); return; }
+  /* v0.147: erst im aktuellen Plan suchen. Bis v0.146 nur editPlans(), also im zuletzt GEÖFFNETEN Plan: wer vorher
+     einen anderen Plan angesehen hatte, bekam beim Starten nichts (startWorkout(undefined) warf). */
+  /* 🔴 v0.147 (Karl: „Ja, zweimal tippen"): läuft eine Einheit, verwirft Starten („Nochmal starten") sie samt Sätzen.
+     Bis v0.146 mit EINEM Tipp, während „Verwerfen" daneben zweimal fragte. */
+  if(t.dataset.startplan){ const id=t.dataset.startplan, p=activeProg().plans.find(x=>x.id===id)||editPlans().find(x=>x.id===id);
+    if(!p) return;
+    if(active) confirmTwice('neustart'+id,t,'Wirklich neu starten?',()=>{ endRest(); startWorkout(p); });
+    else startWorkout(p);
+    return; }
   if(t.dataset.opensess){ detailSessionId=t.dataset.opensess; view='session'; render(); return; }
   if(t.dataset.focusex){ active.currentIdx=+t.dataset.focusex; save(); render(); return; }
   if(t.dataset.check){ const [ei,si]=t.dataset.check.split(':').map(Number); const s=active.exercises[ei].sets[si]; s.done=!s.done;
