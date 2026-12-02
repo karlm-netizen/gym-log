@@ -4,6 +4,19 @@ Neueste zuerst. Jede Zeile nennt den Commit, damit man zurückfindet.
 
 ## 2026-12-03
 
+### v0.150 — Geteilter Plan zeigt „von …"
+
+Karl: *„wenn mann einen geteilten bekommt soll unten rechts immernoch in kursiv stehen von ...."*. Als Bild gezeigt,
+Karl: **„So passt"**.
+
+- **Der geteilte Link trägt den Absender:** den Benutzernamen, nie die Mail-Adresse (auch nicht als Ersatz). Im
+  gepackten Link als 4. Feld, im alten Ersatz-Format als `von`. Ältere Apps übersehen das Feld, alte Links gehen
+  weiter, nur ohne „von".
+- **Beim Bekommen** steht im Fenster „von Tim" kursiv neben dem Plannamen.
+- **Nach dem Übernehmen** merkt sich der Plan den Absender (`von`), seine Karte im Reiter Training zeigt unten rechts
+  kursiv „von Tim".
+- Neue Prüfung: Benutzername in beiden Link-Formen, Mail-Adresse in keiner.
+
 ### v0.149 — Fenster, bevor eine laufende Einheit verworfen wird
 
 Karl auf die Frage, ob „Auswählen" bei laufender Einheit nachfragen soll: *„auswählen und dann nochmal ein fenster

@@ -1882,6 +1882,22 @@ window.addEventListener('unhandledrejection', e => {
       closeModal(); active = aV; programs = pV; profile.prog = prV; bindPlans(); view = vV; render();
     }
   });
+  /* 🔴 v0.150: der geteilte Link traegt den Absender („von Tim"). Nur den Benutzernamen -- die Mail-Adresse darf nie
+     hinein, auch nicht als Ersatz, wenn kein Benutzername da ist. */
+  t('Der geteilte Link traegt den Benutzernamen, nie die Mail-Adresse', () => {
+    const sV = session;
+    try {
+      const pr = neuerPlan('Prueflauf', [{name:'Prueftag', day:0, exercises:[{name:'Kniebeuge', sets:3}]}]);
+      // beide Link-Formen: v4 (gepackt, Nutzlast) und v2 (Ersatz fuer alte Browser)
+      const lies = () => JSON.stringify(planNutzlast(pr)) + b64dec(planCode(pr));
+      session = {user:{id:'test', email:'geheim.adresse@example.org'}, username:'Tim', expires_at: Date.now()+3600e3, access_token:'x'};
+      const mit = lies();
+      if (mit.split('"Tim"').length !== 3) return 'der Benutzername fehlt in einer der beiden Link-Formen';
+      session = {user:{id:'test', email:'geheim.adresse@example.org'}, expires_at: Date.now()+3600e3, access_token:'x'};
+      const ohne = lies();
+      return (mit + ohne).indexOf('geheim') < 0 || 'die Mail-Adresse steht im Link';
+    } finally { session = sV; }
+  });
 
   /* ================= v0.074 · die Bestenliste ueberlebt den Kaltstart =================
      Reel @lincolndevine, Punkt 3: "Bildschirme oeffnen leer". */

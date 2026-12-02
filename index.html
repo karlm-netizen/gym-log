@@ -50,7 +50,7 @@ var SPLASH_HOECHSTENS = 5000;
 /* ---------- Wie lange der Schirm MINDESTENS steht (23.08.2026) */
 /* ⚠️ Gezaehlt wird ab dem OEFFNEN der Seite, nicht ab dem Fertigwerden. */
 /* ⚠️ Muss unter SPLASH_HOECHSTENS liegen, sonst laufen zwei Uhren gegeneinander: die Obergrenze raeumte den Schirm weg, waehrend die Mindestzeit ihn noch haelt. */
-var APP_FASSUNG = 'v0.149';
+var APP_FASSUNG = 'v0.150';
 function splashFassung(){ return 'Beta-Version · ' + APP_FASSUNG; }
 var NEUE_FASSUNG_KEY = 'gymlog:neue-fassung';
 var NEUE_FASSUNG = false;
@@ -2635,7 +2635,7 @@ function planKarte(pr, ist){
         <div style="min-width:0"><b>${esc(pr.name)}</b><div class="muted tiny" style="margin-top:3px">${progMeta(pr)}</div></div>
         ${ist?'<span class="tiny" style="color:var(--accent);font-weight:600">aktuell</span>'
              :`<button class="btn ghost sm" data-useprog="${pr.id}">Auswählen</button>`}
-      </div></div>`;
+      </div>${pr.von?`<div class="tiny muted" style="text-align:right;font-style:italic;margin-top:4px">von ${esc(pr.von)}</div>`:''}</div>`;
 }
 
 function renderPlans(){
@@ -4189,7 +4189,7 @@ function b64dec(t){ t=String(t).replace(/-/g,'+').replace(/_/g,'/');
   return new TextDecoder().decode(b); }
 function planCode(prog){
   const pr=prog||activeProg();
-  return b64enc(JSON.stringify({v:2, name:String(pr.name||'Trainingsplan').slice(0,40), p:(pr.plans||[]).map(p=>({
+  return b64enc(JSON.stringify({v:2, name:String(pr.name||'Trainingsplan').slice(0,40), von:planAbsender()||undefined, p:(pr.plans||[]).map(p=>({
     n:String(p.name||'Training').slice(0,40), d:(p.day==null?null:+p.day), w:planWarm(p)?1:0,
     e:(p.exercises||[]).filter(e=>e.name).map(e=>[String(e.name).slice(0,60), +e.sets||3, volOf(e)==='low'?'l':'h'])
   })).filter(p=>p.e.length)}));
@@ -4215,14 +4215,20 @@ function ueAusNutzlast(x){
   const name = (typeof k === 'number') ? (EXNAMEN[k] || null) : String(k);
   return name===null ? null : [name, saetze, vol];
 }
+/* v0.150 (Karl: „wenn mann einen geteilten bekommt soll unten rechts immernoch in kursiv stehen von ...."): der
+   Benutzername des Absenders reist im Link mit. Nur der Benutzername, nie die Mail-Adresse. Ein alter Link hat ihn
+   nicht, dann steht eben kein „von". */
+function planAbsender(){ return (session && session.username) ? String(session.username).slice(0,40) : ''; }
 function planNutzlast(prog){
   const pr=prog||activeProg();
-  return [4, String(pr.name||'Trainingsplan').slice(0,40), (pr.plans||[]).map(p=>[
+  const a=[4, String(pr.name||'Trainingsplan').slice(0,40), (pr.plans||[]).map(p=>[
     String(p.name||'Training').slice(0,40),
     (p.day==null ? -1 : +p.day),
     planWarm(p)?1:0,
     (p.exercises||[]).filter(e=>e.name).map(ueNutzlast)
   ]).filter(p=>p[3].length)];
+  const von=planAbsender(); if(von) a.push(von);   // 4. Feld: ältere Apps lesen nur a[0..2] und übersehen es
+  return a;
 }
 const planCodeCache = new Map();          // Nutzlast-JSON -> fertiger Kurzcode
 function packerDa(){ return typeof CompressionStream === 'function'; }
@@ -4298,7 +4304,7 @@ function v3ZuPlan(a){
               .filter(x=>{ if(!x) verloren++; return !!x; });
     return { n:p[0], d:(p[1]===-1||p[1]==null)?null:+p[1], w:p[2]?1:0, e };
   }).filter(x=>x.e.length);
-  return { name:(a[1]||'Geteilter Plan'), p, verloren };
+  return { name:(a[1]||'Geteilter Plan'), p, verloren, von:(typeof a[3]==='string' ? a[3].slice(0,40) : '') };
 }
 /* 🔴 Am 01.09.2026 gefunden, und der Fund hatte zwei Haelften: 1. Der Fehlerfang war LEER. */
 function leseImportAusLink(){
@@ -4319,7 +4325,7 @@ function leseImportAusLink(){
   try{ const d=JSON.parse(b64dec(code));
     // v1 waren nur Trainings ohne Plan-Namen, v2 bringt den Namen mit. Beides annehmen.
     if(d && (d.v===1||d.v===2) && Array.isArray(d.p) && d.p.length){
-      planImport={name:(d.name||'Geteilter Plan'), p:d.p.slice(0,10)}; hashWeg(); }
+      planImport={name:(d.name||'Geteilter Plan'), p:d.p.slice(0,10), von:(typeof d.von==='string' ? d.von.slice(0,40) : '')}; hashWeg(); }
     else misslungen('leer');
   }catch(e){ misslungen('kaputt'); }
 }
@@ -4342,7 +4348,7 @@ function zeigeImport(){
     <span class="muted tiny">${(p.e||[]).length} Übungen</span></div>`).join('');
   const m=document.getElementById('modal');
   m.innerHTML=`<div class="modal-box" style="max-width:400px;text-align:left">
-    <b>${esc(planImport.name)}</b>
+    <b>${esc(planImport.name)}</b>${planImport.von?` <i class="tiny muted">von ${esc(planImport.von)}</i>`:''}
     <div class="tiny muted" style="margin:6px 0 10px">Kommt als eigener Trainingsplan dazu. Deine bestehenden Pläne bleiben.</div>
     ${planImport.verloren ? `<div class="tiny" style="color:var(--danger);margin:0 0 10px">${ic('warn')}
       ${planImport.verloren===1?'Eine Übung ist':planImport.verloren+' Übungen sind'} nicht dabei —
@@ -4361,7 +4367,7 @@ function importierePlan(){
     neu.push({id:uid(), name:p.n, day:tag, warmup:!!p.w,
       exercises:(p.e||[]).map(e=>({id:uid(), name:e[0], sets:+e[1]||3, reps:10, vol:e[2]==='l'?'low':'high'}))});
   });
-  const pr=neuerPlan(planImport.name, neu); programs.push(pr);
+  const pr=neuerPlan(planImport.name, neu); if(planImport.von) pr.von=planImport.von; programs.push(pr);
   planImport=null; save(); closeModal(); editProgId=pr.id; view='plans'; render();
   toast(ohneTag ? `„${pr.name}" übernommen — ${ohneTag} ohne Tag` : `„${pr.name}" übernommen`);
 }
