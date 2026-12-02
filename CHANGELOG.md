@@ -4,6 +4,17 @@ Neueste zuerst. Jede Zeile nennt den Commit, damit man zurückfindet.
 
 ## 2026-12-02
 
+### v0.143 — Zoom nach dem Ladescreen
+
+Karl: *„Animation nach dem Ladescreen"*. Drei Übergänge als Video gezeigt (Brock springt raus, Zoom ins Logo, Karten
+nacheinander), Karls Wahl: **„B Zoom ins Logo"**.
+
+- Der Ladescreen zoomt beim Weggehen auf das 2,6-Fache und blendet dabei aus (0,6 s), die App kommt dahinter leicht
+  vergrößert herein (93 % → 100 %). Mit „Bewegung reduzieren" blendet er nur aus wie bisher.
+- War der Schirm schon über die 5-s-Obergrenze weg, kommt keine Animation hinterher.
+- Neues App-Symbol: drei ChatGPT-Entwürfe gezeigt, Karl: *„keins das alte"*. Das Symbol bleibt.
+- Prüfstand 867 grün.
+
 ### v0.142 — Profil ohne Verlauf-Kachel, Rang-Menü sperrt den Hintergrund
 
 Aus Karls abschließender Liste: *„Verlauf Kachel … im Profil soll weg"* (auf die Rückfrage: die im Profil) und *„Wenn

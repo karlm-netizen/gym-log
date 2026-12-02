@@ -50,7 +50,7 @@ var SPLASH_HOECHSTENS = 5000;
 /* ---------- Wie lange der Schirm MINDESTENS steht (23.08.2026) */
 /* ⚠️ Gezaehlt wird ab dem OEFFNEN der Seite, nicht ab dem Fertigwerden. */
 /* ⚠️ Muss unter SPLASH_HOECHSTENS liegen, sonst laufen zwei Uhren gegeneinander: die Obergrenze raeumte den Schirm weg, waehrend die Mindestzeit ihn noch haelt. */
-var APP_FASSUNG = 'v0.142';
+var APP_FASSUNG = 'v0.143';
 function splashFassung(){ return 'Beta-Version · ' + APP_FASSUNG; }
 var NEUE_FASSUNG_KEY = 'gymlog:neue-fassung';
 var NEUE_FASSUNG = false;
@@ -99,6 +99,11 @@ setTimeout(function(){
     padding:calc(env(safe-area-inset-top) + 24px) 24px calc(env(safe-area-inset-bottom) + 24px)}
   #splash{transition:opacity .3s ease, visibility 0s .3s}
   #splash.weg{opacity:0; visibility:hidden; pointer-events:none}
+  /* v0.143 (02.12.2026, Karls Wahl „Zoom ins Logo"): beim Weggehen zoomt der Schirm groß und blendet aus, die App kommt
+     dahinter leicht vergrößert herein (splashAbgang). */
+  #splash.weg{transform:scale(2.6);
+    transition:transform .6s cubic-bezier(.55,0,.8,.35), opacity .42s ease .14s, visibility 0s .6s}
+  #splash.weg img{animation:none}
   #splash img{width:132px; height:132px; object-fit:contain; display:block;
     animation:splashHeb 1.6s ease-in-out infinite}
   /* ⚠️ Die zwei Farben stehen als HTML da (gym<span>-log</span>) und nicht als Bild — der Ladebildschirm ist genau dann sichtbar, wenn noch nichts geladen ist. */
@@ -119,6 +124,7 @@ setTimeout(function(){
   /* ⚠️ Wer „Bewegung reduzieren" gesetzt hat, bekommt einen ruhigen Schirm statt eines huepfenden Monsters. */
   @media (prefers-reduced-motion:reduce){
     #splash img{animation:none}
+    #splash.weg{transform:none; transition:opacity .3s ease, visibility 0s .3s}
     /* ⚠️ Der Balken bleibt, er springt nur ohne Gleiten auf seinen Stand. */
     #splash .balken > i{transition:none}
   }
@@ -1986,8 +1992,17 @@ function splashWeg(){
   /* ⚠️ Der Balken geht auf 100, BEVOR der Schirm weggeht — sonst verschwaende er bei 90 und die letzte Zahl waere gelogen. */
   /* ⚠️ Etwas KUERZER als die Restzeit, nicht genau so lang. */
   if(rest > 0){ splashProz(100, Math.max(120, rest - 150));
-                setTimeout(()=>el.classList.add('weg'), rest); }
-  else { splashProz(100, 120); el.classList.add('weg'); }
+                setTimeout(()=>splashAbgang(el), rest); }
+  else { splashProz(100, 120); splashAbgang(el); }
+}
+/* v0.143 (Karls Wahl „Zoom ins Logo"): der Schirm zoomt weg (CSS #splash.weg), die App kommt leicht vergrößert herein. */
+/* ⚠️ War der Schirm schon weg (5-s-Obergrenze im Kopf-Skript), kommt keine Animation mehr hinterher. */
+function splashAbgang(el){
+  if(el.classList.contains('weg')) return;
+  el.classList.add('weg');
+  if(!app.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  app.animate([{transform:'scale(.93)', opacity:0}, {transform:'none', opacity:1}],
+              {duration:460, delay:150, easing:'cubic-bezier(.2,.9,.25,1)', fill:'backwards'});
 }
 
 /* ---------- Rendering */
