@@ -4,6 +4,19 @@ Neueste zuerst. Jede Zeile nennt den Commit, damit man zurückfindet.
 
 ## 2026-12-03
 
+### v0.149 — Fenster, bevor eine laufende Einheit verworfen wird
+
+Karl auf die Frage, ob „Auswählen" bei laufender Einheit nachfragen soll: *„auswählen und dann nochmal ein fenster
+welches fragt"*. Als Bild gezeigt, Karl: **„So passt"**, und für „Nochmal starten": **„Ja, auch das Fenster"**.
+
+- **Auswählen** eines anderen Plans (in der Liste oder „Als aktuellen Plan nehmen") fragt bei laufender Einheit erst
+  in einem Fenster: „„Push Pull Legs" als aktuellen Plan nehmen?", rot darunter „Die laufende Einheit „Chest"
+  (3 Sätze) wird dabei verworfen.", dazu „Abbrechen" und „Verwerfen und wechseln". Bis v0.148 war die Einheit mit
+  einem Tipp weg.
+- **Nochmal starten** fragt im selben Fenster („„Chest" neu starten?", „Verwerfen und neu starten") statt über das
+  Zweimal-Tippen aus v0.147.
+- Ohne laufende Einheit bleibt beides ein Tipp. Zwei Prüfungen dafür (869 grün).
+
 ### v0.148 — Alle Pläne im Reiter Training, zuletzt bearbeitet oben
 
 Karl: *„hier sollen alle traningspläne nach zuletzt bearbeitet aufgelistet werden. und der ausgewählte ist noch

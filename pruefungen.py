@@ -1836,9 +1836,9 @@ window.addEventListener('unhandledrejection', e => {
     const i = h.indexOf('class="btn primary"'), j = h.indexOf('data-startplan=');
     return (j > i && j - i < 120) || 'der gruene Knopf ist nicht Starten';
   });
-  /* 🔴 v0.147 (Karl: „Ja, zweimal tippen"): „Nochmal starten" verwarf bis v0.146 die laufende Einheit samt Saetzen mit
-     EINEM Tipp, waehrend „Verwerfen" daneben zweimal fragte. */
-  t('Nochmal starten verwirft eine laufende Einheit erst beim zweiten Tipp', () => {
+  /* 🔴 „Nochmal starten" verwarf bis v0.146 die laufende Einheit samt Saetzen mit EINEM Tipp. v0.147 Zweimal-Tippen,
+     seit v0.149 das Fenster (Karl: „Ja, auch das Fenster"). */
+  t('Nochmal starten verwirft eine laufende Einheit erst nach dem Ja im Fenster', () => {
     const aV = active, pV = programs, prV = profile.prog, vV = view;
     try {
       programs = [neuerPlan('Prueflauf', [{id:'neu-t1', name:'Prueftag', day:todayIdx(), exercises:[{name:'Kniebeuge', sets:3}]}])];
@@ -1848,13 +1848,38 @@ window.addEventListener('unhandledrejection', e => {
       const b = document.createElement('button');
       b.setAttribute('data-startplan', 'neu-t1'); b.textContent = 'x';
       document.body.appendChild(b);
-      b.click(); const nachEinem = active && active.id;
-      b.click(); const nachZwei = active && active.id;
-      b.remove();
-      if (nachEinem !== 'lauf1') return 'schon der erste Tipp hat die laufende Einheit ersetzt';
-      return (!!nachZwei && nachZwei !== 'lauf1') || 'auch der zweite Tipp startet nicht neu';
+      b.click(); b.remove();
+      if (!active || active.id !== 'lauf1') return 'schon der Tipp auf Starten hat die laufende Einheit ersetzt';
+      const m = document.getElementById('modal'), ja = m.querySelector('[data-act="verwerfen:ja"]');
+      if (!m.classList.contains('show') || !ja) return 'kein Fenster mit der Frage';
+      ja.click();
+      return (!!active && active.id !== 'lauf1') || 'nach dem Ja nicht neu gestartet';
     } finally {
-      active = aV; programs = pV; profile.prog = prV; bindPlans(); view = vV; render();
+      closeModal(); active = aV; programs = pV; profile.prog = prV; bindPlans(); view = vV; render();
+    }
+  });
+  /* 🔴 v0.149 (Karl: „auswählen und dann nochmal ein fenster welches fragt"): Umwaehlen bei laufender Einheit
+     verwarf sie bis v0.148 mit EINEM Tipp, samt Saetzen. */
+  t('Auswaehlen bei laufender Einheit fragt erst in einem Fenster', () => {
+    const aV = active, pV = programs, prV = profile.prog, vV = view;
+    try {
+      programs = [neuerPlan('Plan A', [{id:'wa-t1', name:'Tag A', day:todayIdx(), exercises:[{name:'Kniebeuge', sets:3}]}]),
+                  neuerPlan('Plan B', [])];
+      profile.prog = programs[0].id; bindPlans();
+      active = {id:'lauf2', date: Date.now()-600000, planName:'Tag A',
+                exercises:[{name:'Kniebeuge', sets:[{weight:60, reps:5, done:true}]}]};
+      const b = document.createElement('button');
+      b.setAttribute('data-useprog', programs[1].id); b.textContent = 'x';
+      document.body.appendChild(b); b.click(); b.remove();
+      if (!active || active.id !== 'lauf2') return 'schon der Tipp auf Auswaehlen hat die Einheit verworfen';
+      if (profile.prog !== programs[0].id) return 'umgewaehlt, ohne zu fragen';
+      const m = document.getElementById('modal'), ja = m.querySelector('[data-act="verwerfen:ja"]');
+      if (!m.classList.contains('show') || !ja) return 'kein Fenster mit der Frage';
+      ja.click();
+      if (profile.prog !== programs[1].id) return 'nach dem Ja nicht umgewaehlt';
+      return active === null || 'nach dem Ja laeuft die alte Einheit noch';
+    } finally {
+      closeModal(); active = aV; programs = pV; profile.prog = prV; bindPlans(); view = vV; render();
     }
   });
 
