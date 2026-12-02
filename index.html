@@ -50,7 +50,7 @@ var SPLASH_HOECHSTENS = 5000;
 /* ---------- Wie lange der Schirm MINDESTENS steht (23.08.2026) */
 /* ⚠️ Gezaehlt wird ab dem OEFFNEN der Seite, nicht ab dem Fertigwerden. */
 /* ⚠️ Muss unter SPLASH_HOECHSTENS liegen, sonst laufen zwei Uhren gegeneinander: die Obergrenze raeumte den Schirm weg, waehrend die Mindestzeit ihn noch haelt. */
-var APP_FASSUNG = 'v0.144';
+var APP_FASSUNG = 'v0.145';
 function splashFassung(){ return 'Beta-Version · ' + APP_FASSUNG; }
 var NEUE_FASSUNG_KEY = 'gymlog:neue-fassung';
 var NEUE_FASSUNG = false;
@@ -362,6 +362,14 @@ setTimeout(function(){
     background:none; border:0; color:var(--accent); cursor:pointer; border-radius:99px;
     transition:transform .08s, background .12s}
   .zurueck:active{transform:scale(.92); background:var(--card2)}
+  /* v0.145 (Karl: „trainingpläne soll neben dem pfeil oben stehen", dann „Überall"): Titel in derselben Zeile wie
+     der Pfeil. Verlauf, Einstellungen und Admin hatten keinen Titel und tragen seitdem ihren Namen.
+     ⚠️ Steht HINTER .zurueck{...}: der Prüfstand liest die 44 px aus dem ersten „.zurueck{" im Quelltext. */
+  .kopfzeile{display:flex; align-items:center; gap:2px; margin:0 0 8px}
+  .kopfzeile .zurueck{margin:0 0 0 -8px}
+  .kopfzeile h2{margin:0; min-width:0; overflow-wrap:anywhere}
+  .kopfzeile .rechts{margin-left:auto}
+  .kopfzeile .kopf-bild{display:inline-flex; margin:0 8px 0 2px}
   .del-x{color:var(--muted); background:none; font-size:20px; padding:4px 8px}
   .empty{text-align:center; color:var(--muted); padding:30px 10px}
   .ex-ico{flex:0 0 auto; display:grid; place-items:center; background:var(--card2); border:1px solid var(--line); border-radius:10px; color:var(--txt)}
@@ -2467,8 +2475,18 @@ function renderHome(){
   /* 🔴 Sie hat damit aber KEINEN Aufrufer mehr in der App. */
   h+='</div><div>';
   h+=`<div class="row between" style="margin:2px 4px 6px"><h2>Heute noch offen</h2></div>`;
-  const offen = (erinnerungAn('wiegen') && !gewogenHeute() ? 1 : 0)
+  /* v0.145 (Karl: „auf der startseite brauchen wir einen hinweis darauf wenn kein plan ausgewählt ist").
+     ⚠️ Ganz ohne Plan gibt es die App nicht: activeProg() nimmt sonst den ersten oder legt einen an. „Kein Plan" heißt
+     darum: der aktuelle hat keine Trainings (z. B. nach „Leeren Plan anlegen"). Steht vor dem Wiegen, damit es den
+     Hauptknopf bekommt. */
+  const ohnePlan = !activeProg().plans.length;
+  const offen = (ohnePlan ? 1 : 0)
+              + (erinnerungAn('wiegen') && !gewogenHeute() ? 1 : 0)
               + (erinnerungAn('schritte') && !schritteGesternEingetragen() ? 1 : 0);
+  if(ohnePlan){
+    h+=`<div class="card" style="margin-top:10px"><b>Kein Trainingsplan ausgewählt</b>
+      <button class="${hauptKlasse()}" style="margin-top:12px" data-nav="progs">Plan wählen</button></div>`;
+  }
   /* ⚠️ Jede steht NUR da, solange die Sache heute offen ist -- eine Erinnerung, die nach dem Erledigen stehen bleibt, ist keine Erinnerung mehr, sondern Deko. */
   /* ⚠️ Und jede laesst sich in den Einstellungen abschalten. */
   if(erinnerungAn('wiegen') && !gewogenHeute()){
@@ -2542,38 +2560,33 @@ function renderTraining(){
 
 /* ---------- Alle Trainingspläne */
 const ICON_TEILEN='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg>';
+/* v0.145 (Karl: „das wirkt alles noch zuviel", gewählt: Karten): ohne Bearbeiten-Knopf, Teilen-Symbol und Überschrift
+   „Neuer Trainingsplan". Antippen öffnet den Plan; Teilen und Löschen stehen dort, Auswählen hier und dort.
+   ⚠️ „Auswählen" liegt IN der Karte mit data-editprog: das gilt nur, weil der Klick-Verteiler closest() nimmt und der
+   Knopf näher am Finger ist als die Karte. */
+function progMeta(pr){ const n=(pr.plans||[]).length, tage=(pr.plans||[]).filter(x=>x.day!=null).length;
+  return `${n} ${n===1?'Training':'Trainings'}${tage?` · ${tage}× pro Woche`:''}`; }
 function renderProgs(){
   const akt=activeProg();
-  let h=`${zurueckPfeil('data-nav="training"', 'Trainieren')}
-    <div class="row between" style="margin:6px 4px 8px"><h2>Alle Trainingspläne</h2></div>`;
-  programs.forEach(pr=>{
-    const ist=pr.id===akt.id, tage=(pr.plans||[]).filter(x=>x.day!=null).length;
-    h+=`<div class="card" style="${ist?'border-color:var(--ok)':''}">
-      <div class="row between">
-        <div><b>${esc(pr.name)}</b>${ist?' <span class="pill" style="background:var(--ok);color:var(--bg)">aktuell</span>':''}
-          <div class="muted tiny" style="margin-top:4px">${(pr.plans||[]).length} Trainings${tage?` · ${tage}× pro Woche`:''}</div></div>
-        <button class="iconbtn" data-shareprog="${pr.id}" aria-label="Teilen" title="Teilen">${ICON_TEILEN}</button>
-      </div>
-      <div class="fab-row" style="margin-top:12px">
-        ${ist?'':`<button class="btn primary" data-useprog="${pr.id}">Auswählen</button>`}
-        <button class="btn" data-editprog="${pr.id}">Bearbeiten</button>
-        ${programs.length>1?`<button class="btn danger" data-delprog="${pr.id}">Löschen</button>`:''}
-      </div></div>`;
-  });
-  h+=`<div class="row between" style="margin:22px 4px 6px"><h2>Neuer Trainingsplan</h2></div>
-    <div class="fab-row">
-      <button class="btn" data-act="ob:start">Bauen lassen</button>
-      <button class="btn" data-act="newprog">Leer anlegen</button>
-      ${PDF_AN?'<button class="btn" data-act="pdf:waehlen">Aus PDF</button>':''}</div>
-`;
+  let h=`<div class="kopfzeile">${zurueckPfeil('data-nav="training"', 'Trainieren')}<h2>Alle Trainingspläne</h2></div>`;
+  const aktuell='<span class="tiny" style="color:var(--accent);font-weight:600">aktuell</span>';
+  programs.forEach(pr=>{ const ist=pr.id===akt.id;
+    h+=`<div class="card" data-editprog="${pr.id}" style="cursor:pointer;padding:12px 14px">
+      <div class="row between" style="gap:10px">
+        <div style="min-width:0"><b>${esc(pr.name)}</b><div class="muted tiny" style="margin-top:3px">${progMeta(pr)}</div></div>
+        ${ist?aktuell:`<button class="btn ghost sm" data-useprog="${pr.id}">Auswählen</button>`}
+      </div></div>`; });
+  h+=`<div class="fab-row" style="margin-top:14px">
+      <button class="btn ghost sm" data-act="ob:start">+ Plan bauen lassen</button>
+      <button class="btn ghost sm" data-act="newprog">+ Leeren Plan anlegen</button>
+      ${PDF_AN?'<button class="btn ghost sm" data-act="pdf:waehlen">+ Aus PDF</button>':''}</div>`;
   app.innerHTML=h;
 }
 
 function renderPlans(){
   const pr=editProg(), ist=pr.id===activeProg().id;
-  let h=`${zurueckPfeil('data-nav="progs"', 'Alle Trainingspläne')}
-    <div class="row between" style="margin:6px 4px 6px"><h2>${esc(pr.name)}</h2>
-      <button class="iconbtn" data-shareprog="${pr.id}" aria-label="Trainingsplan teilen" title="Trainingsplan teilen">${ICON_TEILEN}</button></div>
+  let h=`<div class="kopfzeile">${zurueckPfeil('data-nav="progs"', 'Alle Trainingspläne')}<h2>${esc(pr.name)}</h2>
+      <button class="iconbtn rechts" data-shareprog="${pr.id}" aria-label="Trainingsplan teilen" title="Trainingsplan teilen">${ICON_TEILEN}</button></div>
     <div class="field" style="margin:0 0 12px"><label>Name des Trainingsplans</label>
       <input id="progName" value="${esc(pr.name)}" placeholder="z.B. PPL 3er"></div>
 `;
@@ -2587,6 +2600,9 @@ function renderPlans(){
     </div>
     ${ist?`<button class="btn primary" style="margin-top:12px" data-startplan="${p.id}">Starten</button>`:''}</div>`; });
   h+=`<button class="btn ghost" style="margin-top:14px" data-act="newplan">+ Neues Training</button>`;
+  /* v0.145: Auswählen und Löschen standen bis v0.144 auf der Liste „Alle Trainingspläne". Löschen bleibt Zwei-Tipp. */
+  if(!ist) h+=`<button class="btn primary" style="margin-top:22px" data-useprog="${pr.id}">Als aktuellen Plan nehmen</button>`;
+  if(programs.length>1) h+=`<button class="btn ghost sm" style="margin-top:${ist?22:10}px;color:var(--danger)" data-delprog="${pr.id}">Plan löschen</button>`;
   app.innerHTML=h;
 }
 
@@ -2679,7 +2695,7 @@ function renderWorkout(){
 /* v0.141: Der Pfeil führt dorthin zurück, woher man kam. Seit v0.142 gibt es den Weg aus dem Profil nicht mehr, histVon bleibt dann "settings". */
 let histVon='settings';
 function renderHistory(){
-  const back = histVon==='profil' ? zurueckPfeil('data-nav="profil"', 'Profil') : zurueckPfeil('data-nav="settings"', 'Einstellungen');
+  const back = `<div class="kopfzeile">${histVon==='profil' ? zurueckPfeil('data-nav="profil"', 'Profil') : zurueckPfeil('data-nav="settings"', 'Einstellungen')}<h2>Verlauf</h2></div>`;
   /* ⚠️ Seit dem 10.09.2026 stehen hier nur noch die Einheiten. */
   let h;
   if(sessions.length===0){
@@ -2756,8 +2772,7 @@ let exKurve='w', exFenster='max', exAlle=false;   // Blickrichtung, nicht gespei
 function renderExDetail(){
   const name=detailExName, hist=exHistory(name), mk=muskelnVon(name);
   /* Kleiner Körper im Kopf nur, wenn darunter kein großer steht -- sonst zweimal dasselbe Bild. */
-  let h=`${zurueckPfeil('data-act="backhist"', 'Verlauf')}
-    <div class="row" style="gap:10px;margin:6px 4px 12px">${mk.p.length?'':iconTile(name,'',48)}<h2 style="margin:0">${esc(name)}</h2></div>`;
+  let h=`<div class="kopfzeile">${zurueckPfeil('data-act="backhist"', 'Verlauf')}${mk.p.length?'':`<span class="kopf-bild">${iconTile(name,'',44)}</span>`}<h2>${esc(name)}</h2></div>`;
   if(mk.p.length) h+=`<div class="card mk-karte">${muskelkarte(mk,250,'beide')}<div class="mk-legende">
       <span><i></i>${esc(mk.p.map(c=>MK_NAME[c]).join(', '))}</span>${mk.s.length?`<span><i class="s"></i>hilft: ${esc(mk.s.map(c=>MK_NAME[c]).join(', '))}</span>`:''}</div></div>`;
   if(hist.length===0){ app.innerHTML=h+`<div class="empty">Noch keine Einheiten mit dieser Übung.</div>`; return; }
@@ -2814,9 +2829,8 @@ function sessRecalc(s){
 function renderSession(){
   const s=sessions.find(x=>x.id===detailSessionId); if(!s){ view='history'; return render(); }
   const dauer=fmtDauer(s.dur);
-  let h=`${zurueckPfeil('data-act="backhist"', 'Verlauf')}
-    <div class="row between" style="margin:6px 4px 4px"><h2>${esc(s.planName)}</h2>
-      <button class="btn sm ghost link" data-act="sessedit">${sessEdit?'Fertig':'Bearbeiten'}</button></div>
+  let h=`<div class="kopfzeile" style="margin-bottom:2px">${zurueckPfeil('data-act="backhist"', 'Verlauf')}<h2>${esc(s.planName)}</h2>
+      <button class="btn sm ghost link rechts" data-act="sessedit">${sessEdit?'Fertig':'Bearbeiten'}</button></div>
     <div class="tiny muted" style="margin:0 4px 10px">${fmtDate(s.date)} · ${fmtTime(s.date)}${dauer?` · <b style="color:var(--txt)">${dauer}</b>`:''} · <span data-sessvol>${volume(s.entries)}</span> kg Vol.</div>`;
   let leer=true;
   /* v0.141 (01.12.2026, Karls Wahl „Einheit kompakter"): je Übung eine Zeile mit allen Sätzen, oben der Körper der
@@ -3182,8 +3196,7 @@ function koerperHTML(){
 
 /* Die Profil-Unterseite "Gewicht & Schritte" (30.11.2026, v0.129). */
 function renderKoerper(){
-  app.innerHTML = `${zurueckPfeil('data-nav="profil"', 'Profil')}
-    <div class="row between" style="margin:2px 4px 0"><h2>Gewicht &amp; Schritte</h2></div>` + koerperHTML();
+  app.innerHTML = `<div class="kopfzeile">${zurueckPfeil('data-nav="profil"', 'Profil')}<h2>Gewicht &amp; Schritte</h2></div>` + koerperHTML();
 }
 
 /* ---------- Die Gewichts-Eintraege sind raus (10.09.2026) */
@@ -3505,8 +3518,7 @@ function fmtZiel(n){ return Math.round(n).toLocaleString('de-DE'); }
 /* 🔴 KEINE EINZIGE ZAHL AUF DIESER SEITE IST ABGESCHRIEBEN. */
 /* ⚠️ Der Grund steht in diesem Vault mehrfach: eine Erklaerseite mit abgeschriebenen Zahlen ist heute richtig und in drei Fassungen falsch, und rot wird dabei nie etwas. */
 function renderXPListe(){
-  let h = `${zurueckPfeil('data-nav="settings"', 'Einstellungen')}
-    <div class="row between" style="margin:6px 4px 4px"><h2>Wofür es XP gibt</h2></div>`;
+  let h = `<div class="kopfzeile">${zurueckPfeil('data-nav="settings"', 'Einstellungen')}<h2>Wofür es XP gibt</h2></div>`;
 
   /* ---------- 1. Jeden Tag */
   h += `<div class="card" data-xp-block="taeglich">
@@ -3565,7 +3577,7 @@ function renderSettings(){
   /* 🔴 Der Zurueck-Pfeil ist neu am 11.09.2026 und keine Zierde: bis heute war "Einstellungen" ein eigener Reiter in der Leiste -- man kam per Antippen hin und per Antippen ... */
   /* ⚠️ Er zeigt auf profil und nicht auf home: dorthin gehoert man zurueck, wenn man von dort gekommen ist. */
   const usr='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>';
-  let h=`${zurueckPfeil('data-nav="profil"', 'Profil')}
+  let h=`<div class="kopfzeile">${zurueckPfeil('data-nav="profil"', 'Profil')}<h2>Einstellungen</h2></div>
     <div class="card">
       <div class="field" style="margin:0"><label>Pausen-Timer (Sekunden)</label>
         <input id="restInput" type="number" inputmode="numeric" value="${settings.rest}" min="10" step="5"></div>
@@ -3688,7 +3700,7 @@ async function adminTestVerbindung(dienst){
 function renderAdmin(){
   if(!devAdmin){ view='settings'; return renderSettings(); }
   const lp=levelFromXP(profile.xp), rank=rankForLevel(lp.level);
-  let h=`${zurueckPfeil('data-nav="settings"', 'Einstellungen')}`;
+  let h=`<div class="kopfzeile">${zurueckPfeil('data-nav="settings"', 'Einstellungen')}<h2>Admin / Test</h2></div>`;
   h+=`<div class="card"><div class="row" style="gap:10px">
       <div class="badge" style="width:34px;height:34px;flex:0 0 34px">${rankBadge(rank,26,'ad')}</div>
       <div><b>${esc(rank.name)}</b><div class="tiny muted">Level ${lp.level} · ${profile.xp} XP · ${lp.into}/${lp.need} bis nächstes</div></div></div></div>`;

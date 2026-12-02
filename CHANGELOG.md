@@ -4,6 +4,23 @@ Neueste zuerst. Jede Zeile nennt den Commit, damit man zurückfindet.
 
 ## 2026-12-02
 
+### v0.145 — Trainingspläne schlanker, Titel neben dem Pfeil
+
+Karl: *„das wirkt alles noch zuviel"* (Bild der Seite „Alle Trainingspläne"), dann *„trainingpläne soll neben dem
+pfeil oben stehen"*. Zwei Fassungen als Bild gezeigt, Karls Wahl: **„B Karten"**, Titel neben dem Pfeil **„Überall"**.
+Dazu: *„auf der startiung page brauchen wir einen hinwei darauf wenn kein plan ausgewählt ist"*.
+
+- **Alle Trainingspläne:** je Plan eine schlichte Karte mit Name und „3 Trainings · 3× pro Woche", rechts „aktuell"
+  oder „Auswählen". Bearbeiten-Knopf, Teilen-Symbol, Löschen und die Überschrift „Neuer Trainingsplan" sind raus.
+  Antippen öffnet den Plan. „1 Training" statt „1 Trainings".
+- **Plan geöffnet:** Teilen steht oben rechts neben dem Namen. Unten „Als aktuellen Plan nehmen" (wenn er es noch
+  nicht ist) und „Plan löschen" (Zwei-Tipp wie bisher, nur wenn es mehr als einen Plan gibt).
+- **Titel neben dem Pfeil** auf allen neun Unterseiten: Alle Trainingspläne, Plan, Einheit, Übung, Verlauf, Gewicht &
+  Schritte, Wofür es XP gibt, Einstellungen, Admin. Verlauf, Einstellungen und Admin hatten vorher keinen Titel und
+  tragen jetzt ihren Namen.
+- **Startseite:** Hat der aktuelle Plan keine Trainings, steht unter „Heute noch offen" die Karte „Kein Trainingsplan
+  ausgewählt" mit „Plan wählen".
+
 ### v0.144 — Rang-Leiter wieder als Karten, iPhone-Ansicht für den PC
 
 Karl: *„Die sollen wieder genauso wie der rest in der rangleiter sein"* (Bild der kleinen Reihe Couch-Potato bis
