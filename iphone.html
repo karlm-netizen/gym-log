@@ -88,10 +88,11 @@
   const stellen = () => { uhr.textContent = new Date().toLocaleTimeString('de-DE', {hour:'numeric', minute:'2-digit'}); };
   stellen(); setInterval(stellen, 10000);
 
-  /* Passt das Gerät nicht ins Fenster, wird es kleiner gezeigt. Die App darin bleibt 393 × 852. */
+  /* Passt das Gerät nicht ins Fenster, wird es kleiner gezeigt. Die App darin bleibt 393 × 852.
+     Zur Gerätebox kommen außen die Tasten (2 × 9 px), der Titanrand (2 × 5 px) und 2 × 8 px Luft. */
   const geraet = document.getElementById('geraet');
   function einpassen(){
-    const b = geraet.offsetWidth + 18 + 40, h = geraet.offsetHeight + 10 + 40;
+    const b = geraet.offsetWidth + 18 + 10 + 16, h = geraet.offsetHeight + 10 + 16;
     const s = Math.min(1, innerWidth / b, innerHeight / h);
     geraet.style.transform = s < 1 ? 'scale(' + s.toFixed(3) + ')' : '';
   }
