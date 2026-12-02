@@ -4,6 +4,20 @@ Neueste zuerst. Jede Zeile nennt den Commit, damit man zurückfindet.
 
 ## 2026-12-03
 
+### v0.148 — Alle Pläne im Reiter Training, zuletzt bearbeitet oben
+
+Karl: *„hier sollen alle traningspläne nach zuletzt bearbeitet aufgelistet werden. und der ausgewählte ist noch
+umrandet"* (Bild des Reiters Training). Als Bild gezeigt, Karl: **„So passt"**.
+
+- **Reiter Training:** Unter der Karte für heute stehen alle Trainingspläne als Karten, der zuletzt bearbeitete oben.
+  Der aktuelle hat einen Rahmen in der Akzentfarbe und „aktuell", die anderen „Auswählen". Darunter „+ Plan bauen
+  lassen", „+ Leeren Plan anlegen" (und „+ Aus PDF", wenn an).
+- **Die Seite „Alle Trainingspläne" ist weg.** Der Pfeil im geöffneten Plan, „Plan wählen" auf der Startseite, das
+  Löschen eines Plans und das Comeback führen jetzt zum Reiter Training.
+- **Neu im Plan: `bearbeitet`** (Zeitpunkt). Gestempelt wird zentral beim Speichern, sobald sich Name, Trainings,
+  Tage, Übungen, Sätze, Wiederholungen oder Aufwärmen eines Plans geändert haben; neue Pläne bekommen „jetzt".
+  Pläne aus der Cloud behalten ihren Stempel. Alte Pläne ohne Stempel zählen mit ihrem Anlegedatum.
+
 ### v0.147 — Startseite: „Heute: Chest", orange Knöpfe atmen, Neustart fragt zweimal
 
 Karl auf die Frage nach Trainingstagen: **„Ja, Heute: Chest"**, dann: *„wenn trainign durch ist oder heute keine

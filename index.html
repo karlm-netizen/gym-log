@@ -50,7 +50,7 @@ var SPLASH_HOECHSTENS = 5000;
 /* ---------- Wie lange der Schirm MINDESTENS steht (23.08.2026) */
 /* ⚠️ Gezaehlt wird ab dem OEFFNEN der Seite, nicht ab dem Fertigwerden. */
 /* ⚠️ Muss unter SPLASH_HOECHSTENS liegen, sonst laufen zwei Uhren gegeneinander: die Obergrenze raeumte den Schirm weg, waehrend die Mindestzeit ihn noch haelt. */
-var APP_FASSUNG = 'v0.147';
+var APP_FASSUNG = 'v0.148';
 function splashFassung(){ return 'Beta-Version · ' + APP_FASSUNG; }
 var NEUE_FASSUNG_KEY = 'gymlog:neue-fassung';
 var NEUE_FASSUNG = false;
@@ -1373,6 +1373,11 @@ if(!Array.isArray(programs) || !programs.length){
   programs=[neuerPlan('Mein Plan', Array.isArray(alt)&&alt.length?alt:seedPlans())];
   DB.set('programs',programs);
 }
+/* v0.148 (Karl: „alle trainingspläne nach zuletzt bearbeitet"): jeder Plan trägt `bearbeitet` (ms), gestempelt zentral
+   in save() -- an den einzelnen Stellen (Name, Training, Übung, Tag, Sätze …) wäre immer eine vergessen. planStand ist
+   der Inhalt beim letzten save(); was sich seitdem geändert hat, bekommt die Uhrzeit. */
+let planStand=new Map();
+planStandMerken();
 let plans=[];                                            // wird gleich unter dem Profil gesetzt
 let sessions=DB.get('sessions',[]);
 let active=DB.get('active',null);
@@ -1538,9 +1543,26 @@ function xpStempeln(){
   if(l.length > XP_VERLAUF_MAX) l.splice(0, l.length - XP_VERLAUF_MAX);
   return true;
 }
+/* v0.148: Inhalt eines Plans, wie ihn „zuletzt bearbeitet" versteht. Nur was man im Editor ändert, damit ein Feld,
+   das die App selbst nachträgt, nicht jeden Plan bei jedem Start nach oben schiebt. */
+function planInhalt(pr){ return JSON.stringify([pr.name, (pr.plans||[]).map(p=>[p.name, p.day, p.warmup,
+  (p.exercises||[]).map(e=>[e.name, e.sets, e.reps, e.vol])])]); }
+function planStandMerken(){ planStand=new Map((programs||[]).map(pr=>[pr.id, {inhalt:planInhalt(pr), stempel:pr.bearbeitet||0}])); }
+/* ⚠️ Hat der Plan seit dem letzten save() einen ANDEREN Stempel, kam die Änderung mit eigenem Stempel (Cloud) -- der
+   bleibt. Neue Pläne (anlegen, bauen lassen, PDF, geteilter Link) stehen noch nicht in planStand und bekommen „jetzt". */
+function planeStempeln(){
+  const jetzt=Date.now();
+  (programs||[]).forEach(pr=>{ const alt=planStand.get(pr.id);
+    if(!alt){ if(!pr.bearbeitet) pr.bearbeitet=jetzt; }
+    else if(alt.inhalt!==planInhalt(pr) && (pr.bearbeitet||0)===alt.stempel) pr.bearbeitet=jetzt; });
+  planStandMerken(); }
+function zuletztBearbeitet(pr){ return pr.bearbeitet || pr.created || 0; }
+function plaeneSortiert(){ return programs.slice().sort((a,b)=>zuletztBearbeitet(b)-zuletztBearbeitet(a)); }
+
 function save(){
   /* ⚠️ VOR dem Wegschreiben, sonst landet der frische Stempel erst beim naechsten save() im Speicher -- und beim letzten save() des Tages gar nicht mehr. */
   xpStempeln();
+  planeStempeln();
   const paare = {programs, sessions, active, settings, profile};
   const nicht = Object.keys(paare).filter(k => !DB.set(k, paare[k]));
   /* ⚠️ scheduleSync() laeuft AUCH nach einem Fehlschlag -- die Cloud ist dann der einzige Ort, an dem der Satz noch ankommen kann. */
@@ -2061,10 +2083,10 @@ function render(){
   if(view!=='meldung') meldNeuMarkiert=null;   // beim naechsten Besuch ist nichts mehr "neu"
   setNav();
   if(window.neueFassungPruefen) window.neueFassungPruefen();
-  ({home:renderHome, progs:renderProgs, plans:renderPlans, onboard:renderOnboard, plan:renderPlan, workout:renderWorkout, history:renderHistory, session:renderSession, exdetail:renderExDetail, training:renderTraining, rang:renderRang, profil:renderProfil, koerper:renderKoerper, settings:renderSettings, xpliste:renderXPListe, admin:renderAdmin, meldung:renderMeldung, erfolge:renderErfolge, comeback:renderComeback}[view]||renderHome)();
+  ({home:renderHome, progs:renderTraining, plans:renderPlans, onboard:renderOnboard, plan:renderPlan, workout:renderWorkout, history:renderHistory, session:renderSession, exdetail:renderExDetail, training:renderTraining, rang:renderRang, profil:renderProfil, koerper:renderKoerper, settings:renderSettings, xpliste:renderXPListe, admin:renderAdmin, meldung:renderMeldung, erfolge:renderErfolge, comeback:renderComeback}[view]||renderHome)();
   rangBlattAuffrischen();   // v0.132: das Rang-Blatt zeigt nach jedem Antippen den neuen Stand
   syncSessionClock();
-  if(view==='progs'||view==='plans') alleplaeneVorwaermen();
+  if(view==='training'||view==='progs'||view==='plans') alleplaeneVorwaermen();   // v0.148: die Liste steht im Reiter Training
   /* ⚠️ NACH dem Zeichnen, nicht davor: bestenlisteAuffrischen() ruft am Ende selbst render(), und ein render() im render() waere eine Schleife. */
   if(planImport && !importGezeigt && view!=='onboard'){ importGezeigt=true;
     // Ein unerwartetes Format darf nicht die ganze Ansicht mitreissen.
@@ -2369,7 +2391,7 @@ const OB_SAY=[
 const OB_LAST=6;                       // Zusammenfassung
 let obReturn='home';
 function startOnboard(){ obStep=0;
-  if(view!=='onboard') obReturn=(view==='settings'||view==='plans'||view==='progs')?view:'home';
+  if(view!=='onboard') obReturn=(view==='settings'||view==='plans'||view==='progs'||view==='training')?view:'home';
   obDraft={ n:(profile.days&&profile.days.length)||3, days:(profile.days||OB_DEFDAYS[3]).slice(),
             vol:profile.vol||'high', warm:!!profile.warmup, favs:(profile.favs||[]).slice(),
             erfahrung: profile.erfahrung || null, name:'' };
@@ -2499,7 +2521,7 @@ function renderHome(){
   const eintragenKlasse = (ohnePlan || trainingOffen) ? 'btn' : ORANGE;
   if(ohnePlan){
     h+=`<div class="card" style="margin-top:10px"><b>Kein Trainingsplan ausgewählt</b>
-      <button class="${ORANGE}" style="margin-top:12px" data-nav="progs">Plan wählen</button></div>`;
+      <button class="${ORANGE}" style="margin-top:12px" data-nav="training">Plan wählen</button></div>`;
   }
   /* v0.146 (Karl: „hier steht nichts das kein training ausgewählt ist", seine Wahl: „Heute kein Training"): an Tagen
      ohne Training derselbe Stand wie im Reiter Training. Zählt NICHT in „offen": ein Stand, keine Erinnerung.
@@ -2585,29 +2607,11 @@ function renderTraining(){
       ${brock}
       ${plans.length?'':`<button class="${hauptKlasse()}" style="margin-top:12px" data-act="ob:start">Plan einrichten</button>`}</div>`; }
 
-  h+=`<div class="card" data-nav="progs" style="cursor:pointer;margin-top:10px"><div class="row between">
-      <b>Alle Trainingspläne</b><span class="muted">${programs.length} ›</span></div></div>`;
-  app.innerHTML=h;
-}
-
-/* ---------- Alle Trainingspläne */
-const ICON_TEILEN='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg>';
-/* v0.145 (Karl: „das wirkt alles noch zuviel", gewählt: Karten): ohne Bearbeiten-Knopf, Teilen-Symbol und Überschrift
-   „Neuer Trainingsplan". Antippen öffnet den Plan; Teilen und Löschen stehen dort, Auswählen hier und dort.
-   ⚠️ „Auswählen" liegt IN der Karte mit data-editprog: das gilt nur, weil der Klick-Verteiler closest() nimmt und der
-   Knopf näher am Finger ist als die Karte. */
-function progMeta(pr){ const n=(pr.plans||[]).length, tage=(pr.plans||[]).filter(x=>x.day!=null).length;
-  return `${n} ${n===1?'Training':'Trainings'}${tage?` · ${tage}× pro Woche`:''}`; }
-function renderProgs(){
+  /* v0.148 (Karl: „hier sollen alle traningspläne nach zuletzt bearbeitet aufgelistet werden. und der ausgewählte ist
+     noch umrandet"): die Liste steht hier statt auf der eigenen Seite „Alle Trainingspläne" (v0.145), die ist weg. */
   const akt=activeProg();
-  let h=`<div class="kopfzeile">${zurueckPfeil('data-nav="training"', 'Trainieren')}<h2>Alle Trainingspläne</h2></div>`;
-  const aktuell='<span class="tiny" style="color:var(--accent);font-weight:600">aktuell</span>';
-  programs.forEach(pr=>{ const ist=pr.id===akt.id;
-    h+=`<div class="card" data-editprog="${pr.id}" style="cursor:pointer;padding:12px 14px">
-      <div class="row between" style="gap:10px">
-        <div style="min-width:0"><b>${esc(pr.name)}</b><div class="muted tiny" style="margin-top:3px">${progMeta(pr)}</div></div>
-        ${ist?aktuell:`<button class="btn ghost sm" data-useprog="${pr.id}">Auswählen</button>`}
-      </div></div>`; });
+  h+=`<div class="row between" style="margin:22px 4px 6px"><h2>Trainingspläne</h2></div>`;
+  plaeneSortiert().forEach(pr=>{ h+=planKarte(pr, pr.id===akt.id); });
   h+=`<div class="fab-row" style="margin-top:14px">
       <button class="btn ghost sm" data-act="ob:start">+ Plan bauen lassen</button>
       <button class="btn ghost sm" data-act="newprog">+ Leeren Plan anlegen</button>
@@ -2615,9 +2619,28 @@ function renderProgs(){
   app.innerHTML=h;
 }
 
+/* ---------- Trainingspläne (seit v0.148 als Liste im Reiter Training) */
+const ICON_TEILEN='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg>';
+/* v0.145 (Karl: „das wirkt alles noch zuviel", gewählt: Karten): ohne Bearbeiten-Knopf, Teilen-Symbol und Überschrift
+   „Neuer Trainingsplan". Antippen öffnet den Plan; Teilen und Löschen stehen dort, Auswählen hier und dort.
+   v0.148: die Karte steht im Reiter Training, der aktuelle Plan mit Rahmen in der Akzentfarbe (Karl: „der ausgewählte
+   ist noch umrandet"). Der Rahmen steht im style, weil die Glas-Regel `.card:not(.rankcard)` sonst gewinnt.
+   ⚠️ „Auswählen" liegt IN der Karte mit data-editprog: das gilt nur, weil der Klick-Verteiler closest() nimmt und der
+   Knopf näher am Finger ist als die Karte. */
+function progMeta(pr){ const n=(pr.plans||[]).length, tage=(pr.plans||[]).filter(x=>x.day!=null).length;
+  return `${n} ${n===1?'Training':'Trainings'}${tage?` · ${tage}× pro Woche`:''}`; }
+function planKarte(pr, ist){
+  return `<div class="card" data-editprog="${pr.id}" style="cursor:pointer;padding:12px 14px${ist?';border-color:var(--accent)':''}">
+      <div class="row between" style="gap:10px">
+        <div style="min-width:0"><b>${esc(pr.name)}</b><div class="muted tiny" style="margin-top:3px">${progMeta(pr)}</div></div>
+        ${ist?'<span class="tiny" style="color:var(--accent);font-weight:600">aktuell</span>'
+             :`<button class="btn ghost sm" data-useprog="${pr.id}">Auswählen</button>`}
+      </div></div>`;
+}
+
 function renderPlans(){
   const pr=editProg(), ist=pr.id===activeProg().id;
-  let h=`<div class="kopfzeile">${zurueckPfeil('data-nav="progs"', 'Alle Trainingspläne')}<h2>${esc(pr.name)}</h2>
+  let h=`<div class="kopfzeile">${zurueckPfeil('data-nav="training"', 'Trainieren')}<h2>${esc(pr.name)}</h2>
       <button class="iconbtn rechts" data-shareprog="${pr.id}" aria-label="Trainingsplan teilen" title="Trainingsplan teilen">${ICON_TEILEN}</button></div>
     <div class="field" style="margin:0 0 12px"><label>Name des Trainingsplans</label>
       <input id="progName" value="${esc(pr.name)}" placeholder="z.B. PPL 3er"></div>
@@ -4395,6 +4418,9 @@ function loadBlob(d){ if(!d) return;
   else if(Array.isArray(d.plans)) programs=[neuerPlan('Mein Plan',d.plans)];
   if(Array.isArray(d.sessions)) sessions=d.sessions;
   if(d.profile) profile=d.profile; if(d.settings) settings=d.settings; normalizeProfile(); bindPlans();
+  /* v0.148: die Pläne aus der Cloud als Ausgangsstand merken -- sonst stempelte das nächste save() jeden dort
+     bearbeiteten Plan mit der Uhrzeit des Abholens. */
+  planStandMerken();
   DB.set('programs',programs); DB.set('sessions',sessions); DB.set('profile',profile); DB.set('settings',settings); applyTheme(); }
 /* ---------- Zusammenfuehren statt Ueberschreiben (24.08.2026) */
 /* ⚠️ Zusammengefuehrt werden genau die zwei Listen, die nebenbei an beiden Geraeten entstehen: Trainings und Gewichtskurve. */
@@ -5057,7 +5083,7 @@ document.addEventListener('click',ev=>{
       programs=programs.filter(x=>x.id!==id);
       if(profile.prog===id){ profile.prog=programs[0].id; active=null; }
       if(editProgId===id) editProgId=null;
-      bindPlans(); save(); view='progs'; render(); toast('Gelöscht'); }); return; }
+      bindPlans(); save(); view='training'; render(); toast('Gelöscht'); }); return; }
   if(t.dataset.editplan){ editPlanId=t.dataset.editplan; planOffen=null; view='plan'; render(); return; }
   /* v0.147: erst im aktuellen Plan suchen. Bis v0.146 nur editPlans(), also im zuletzt GEÖFFNETEN Plan: wer vorher
      einen anderen Plan angesehen hatte, bekam beim Starten nichts (startWorkout(undefined) warf). */
@@ -5136,7 +5162,7 @@ document.addEventListener('click',ev=>{
     }
     else toast('Das sieht nicht nach Schritten aus'); }
   else if(a==='cb:los'){ view='home'; render(); }
-  else if(a==='cb:plan'){ view='progs'; render(); }
+  else if(a==='cb:plan'){ view='training'; render(); }
   else if(a==='ob:start'){ startOnboard(); }
   else if(a==='tour:weiter'){ if(tourSchritt >= TOUR.length - 1) tourBeenden(); else { tourSchritt++; tourZeichnen(); } }
   else if(a==='tour:ueber'){ tourBeenden(); }

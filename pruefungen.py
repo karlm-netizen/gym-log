@@ -4281,7 +4281,7 @@ window.addEventListener('unhandledrejection', e => {
     // waere diese Pruefung gruen, ohne je am Vorwaermen vorbeigekommen zu sein.
     if(!session) session = { access_token:'test' };
     planCodeCache.clear();
-    view = 'progs'; render();
+    view = 'training'; render();   // v0.148: die Plan-Liste steht im Reiter Training
     await new Promise(r => setTimeout(r, 80));
     const gefuellt = planCodeCache.size;
     view = merkV; session = merkSess; render();
