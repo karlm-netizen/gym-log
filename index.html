@@ -50,7 +50,7 @@ var SPLASH_HOECHSTENS = 5000;
 /* ---------- Wie lange der Schirm MINDESTENS steht (23.08.2026) */
 /* ⚠️ Gezaehlt wird ab dem OEFFNEN der Seite, nicht ab dem Fertigwerden. */
 /* ⚠️ Muss unter SPLASH_HOECHSTENS liegen, sonst laufen zwei Uhren gegeneinander: die Obergrenze raeumte den Schirm weg, waehrend die Mindestzeit ihn noch haelt. */
-var APP_FASSUNG = 'v0.145';
+var APP_FASSUNG = 'v0.146';
 function splashFassung(){ return 'Beta-Version · ' + APP_FASSUNG; }
 var NEUE_FASSUNG_KEY = 'gymlog:neue-fassung';
 var NEUE_FASSUNG = false;
@@ -2486,6 +2486,14 @@ function renderHome(){
   if(ohnePlan){
     h+=`<div class="card" style="margin-top:10px"><b>Kein Trainingsplan ausgewählt</b>
       <button class="${hauptKlasse()}" style="margin-top:12px" data-nav="progs">Plan wählen</button></div>`;
+  }
+  /* v0.146 (Karl: „hier steht nichts das kein training ausgewählt ist", seine Wahl: „Heute kein Training"): an Tagen
+     ohne Training derselbe Stand wie im Reiter Training. Zählt NICHT in „offen": ein Stand, keine Erinnerung.
+     Nicht während einer laufenden Einheit, und nicht ohne Trainings (dann steht der Hinweis darüber). */
+  if(!ohnePlan && !active && !planForToday()){
+    const nx=nextTrainingDay();
+    h+=`<div class="card" style="margin-top:10px"><b>Heute kein Training</b>
+      <div class="muted tiny" style="margin-top:6px">${nx?`Weiter geht's am ${DAYLONG[nx.d]} mit ${esc(nx.p.name)}.`:'Noch keine Trainingstage festgelegt.'}</div></div>`;
   }
   /* ⚠️ Jede steht NUR da, solange die Sache heute offen ist -- eine Erinnerung, die nach dem Erledigen stehen bleibt, ist keine Erinnerung mehr, sondern Deko. */
   /* ⚠️ Und jede laesst sich in den Einstellungen abschalten. */

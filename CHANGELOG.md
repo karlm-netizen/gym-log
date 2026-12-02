@@ -2,6 +2,19 @@
 
 Neueste zuerst. Jede Zeile nennt den Commit, damit man zurückfindet.
 
+## 2026-12-03
+
+### v0.146 — Startseite: „Heute kein Training"
+
+Karl: *„hier steht nichts das kein training ausgewält ist"* (Bild der Startseite). Sein Plan hatte ein Training
+(montags), der Hinweis aus v0.145 kam aber nur bei einem Plan ganz ohne Trainings. Karls Wahl: **„Heute kein Training"**.
+
+- An Tagen ohne Training steht unter „Heute noch offen" die Karte „Heute kein Training" mit „Weiter geht's am Montag
+  mit Chest." (oder „Noch keine Trainingstage festgelegt."), derselbe Stand wie im Reiter Training. Sie zählt nicht als
+  offen: „Für heute ist alles eingetragen" steht trotzdem darunter, wenn sonst nichts fehlt.
+- Nicht während einer laufenden Einheit und nicht bei einem Plan ohne Trainings (dort steht weiter „Kein
+  Trainingsplan ausgewählt").
+
 ## 2026-12-02
 
 ### v0.145 — Trainingspläne schlanker, Titel neben dem Pfeil
