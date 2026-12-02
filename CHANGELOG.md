@@ -2,6 +2,19 @@
 
 Neueste zuerst. Jede Zeile nennt den Commit, damit man zurückfindet.
 
+## 2026-12-02
+
+### v0.142 — Profil ohne Verlauf-Kachel, Rang-Menü sperrt den Hintergrund
+
+Aus Karls abschließender Liste: *„Verlauf Kachel … im Profil soll weg"* (auf die Rückfrage: die im Profil) und *„Wenn
+dieses Rangleiter Ding hochgeklappt ist soll nicht der Hintergrund gescrollt werden können"*.
+
+- **Profil:** die letzten 3 Einheiten und „Alle Einheiten" (aus v0.141) sind wieder raus. Der Verlauf steht weiter in
+  den Einstellungen.
+- **Rang-Menü:** solange es offen ist, steht die Seite dahinter fest. `overflow:hidden` allein hatte am iPhone nicht
+  gereicht; jetzt wird der Body festgestellt und beim Schließen an dieselbe Scrollstelle zurückgesetzt.
+- Prüfstand 867 grün.
+
 ## 2026-12-01
 
 ### v0.141 — Verlauf, Übung, Profil und Rang aufgeräumt

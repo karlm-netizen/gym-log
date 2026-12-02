@@ -50,7 +50,7 @@ var SPLASH_HOECHSTENS = 5000;
 /* ---------- Wie lange der Schirm MINDESTENS steht (23.08.2026) */
 /* ⚠️ Gezaehlt wird ab dem OEFFNEN der Seite, nicht ab dem Fertigwerden. */
 /* ⚠️ Muss unter SPLASH_HOECHSTENS liegen, sonst laufen zwei Uhren gegeneinander: die Obergrenze raeumte den Schirm weg, waehrend die Mindestzeit ihn noch haelt. */
-var APP_FASSUNG = 'v0.141';
+var APP_FASSUNG = 'v0.142';
 function splashFassung(){ return 'Beta-Version · ' + APP_FASSUNG; }
 var NEUE_FASSUNG_KEY = 'gymlog:neue-fassung';
 var NEUE_FASSUNG = false;
@@ -679,7 +679,10 @@ setTimeout(function(){
     background:color-mix(in srgb, var(--txt) 28%, transparent)}
   #rangblatt .blatt-inhalt{overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain;
     padding:4px var(--sp) 24px}
-  body.blatt-offen{overflow:hidden}
+  /* v0.142 (Karl: „Wenn dieses Rangleiter Ding hochgeklappt ist soll nicht der Hintergrund gescrollt werden können"):
+     overflow:hidden allein sperrt am iPhone nicht, Safari scrollt die Seite trotzdem. Darum wird der Body festgestellt
+     und die Scrollstelle beim Schließen zurückgesetzt (seiteSperren/seiteFreigeben). */
+  body.blatt-offen{overflow:hidden; position:fixed; left:0; right:0; width:100%}
   @media (min-width: 900px){ #rangblatt .blatt-box{left:232px; max-width:640px} }
   @media (prefers-reduced-motion: reduce){ #rangblatt .blatt-box, #rangblatt .blatt-grund{transition:none} }
 </style>
@@ -2665,7 +2668,7 @@ function renderWorkout(){
   app.innerHTML=h;
 }
 
-/* v0.141: Der Verlauf ist auch aus dem Profil erreichbar („Alle Einheiten") -- der Pfeil führt dorthin zurück, woher man kam. */
+/* v0.141: Der Pfeil führt dorthin zurück, woher man kam. Seit v0.142 gibt es den Weg aus dem Profil nicht mehr, histVon bleibt dann "settings". */
 let histVon='settings';
 function renderHistory(){
   const back = histVon==='profil' ? zurueckPfeil('data-nav="profil"', 'Profil') : zurueckPfeil('data-nav="settings"', 'Einstellungen');
@@ -2919,6 +2922,19 @@ function renderRang(){ app.innerHTML=rangInhaltHTML(false); rangReiheAnsEnde(app
 /* ---------- Rang als Blatt von unten (30.11.2026, v0.132) */
 /* ⚠️ Rang-Kacheln und Design-Kacheln rufen nach dem Antippen render() -- dort wird das Blatt mit aufgefrischt (rangBlattAuffrischen), sonst zeigte es den alten Haken. */
 let rangBlattOffen = false;
+let blattScrollY = 0;
+function seiteSperren(){
+  if(document.body.classList.contains('blatt-offen')) return;   // schon gesperrt: scrollY wäre jetzt 0
+  blattScrollY = window.scrollY || 0;
+  document.body.style.top = (-blattScrollY) + 'px';
+  document.body.classList.add('blatt-offen');
+}
+function seiteFreigeben(){
+  if(!document.body.classList.contains('blatt-offen')) return;
+  document.body.classList.remove('blatt-offen');
+  document.body.style.top = '';
+  window.scrollTo(0, blattScrollY);
+}
 function rangBlattAuf(){
   let b = document.getElementById('rangblatt');
   if(!b){
@@ -2937,7 +2953,7 @@ function rangBlattAuf(){
   rangBlattAuffrischen();
   b.querySelector('.blatt-inhalt').scrollTop = 0;
   rangReiheAnsEnde(b);
-  document.body.classList.add('blatt-offen');
+  seiteSperren();
   b.classList.remove('zu');
   // Zwei Bilder warten: erst steht das Blatt unten, dann faehrt es hoch.
   requestAnimationFrame(() => requestAnimationFrame(() => { if(rangBlattOffen) b.classList.add('auf'); }));
@@ -2949,7 +2965,7 @@ function rangBlattZu(){
   const box = b.querySelector('.blatt-box');
   box.style.transition = ''; box.style.transform = '';
   b.classList.remove('auf');
-  document.body.classList.remove('blatt-offen');
+  seiteFreigeben();
   setTimeout(() => { if(!rangBlattOffen) b.classList.add('zu'); }, 340);
 }
 function rangBlattAuffrischen(){
@@ -3616,15 +3632,7 @@ function renderProfil(){
       <div class="stat" data-nav="erfolge"><b>${erfolgeGeschafft()}</b><span>von ${ERFOLGE.length} Erfolgen</span></div>
       <div class="stat"><b>${profile.xp.toLocaleString('de-DE')}</b><span>XP gesamt</span></div>
     </div>`;
-  /* v0.141 (Karls Wahl „Profil: letzte Einheiten"): die letzten drei mit Körper, darunter der Weg zum ganzen Verlauf. */
-  const letzte=[...sessions].reverse().slice(0,3);
-  if(letzte.length) h += `<div class="card plan-liste">${letzte.map(s=>{ const m=sessMuskeln(s);
-      return `<div class="plan-zeile"><button class="plan-kopf" data-opensess="${s.id}">
-        <div class="ex-ico mk-kachel" style="width:36px;height:48px">${muskelkarte(m,42,'auto')}</div>
-        <span class="plan-name"><b>${esc(s.planName)}</b><small>${fmtDate(s.date)} · ${doneSets(s.entries)} Sätze · ${volume(s.entries).toLocaleString('de-DE')} kg</small></span>
-        <span class="plan-pfeil" aria-hidden="true">›</span></button></div>`; }).join('')}
-      <div class="plan-zeile"><button class="plan-kopf" data-nav="history"><span class="plan-name"><b>Alle Einheiten</b></span>
-        <span class="plan-pfeil" aria-hidden="true">›</span></button></div></div>`;
+  /* v0.142: die Verlauf-Kachel aus v0.141 (letzte drei Einheiten) ist wieder raus (Karl: „Verlauf Kachel ... im Profil soll weg"). Der Verlauf steht in den Einstellungen. */
   /* ---------- Einstellungen gehören hierher (11.09.2026) */
   /* ⚠️ VERLINKT, nicht hineinkopiert -- und das ist der ganze Unterschied. */
   /* 🔴 Die rote Zahl steht hier mit. */
