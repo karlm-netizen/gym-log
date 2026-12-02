@@ -97,6 +97,19 @@
     geraet.style.transform = s < 1 ? 'scale(' + s.toFixed(3) + ')' : '';
   }
   addEventListener('resize', einpassen); einpassen();
+
+  /* v0.151 (Karl: „bei der iphone version auf dem pc dauert es echt lange"): jede Minute und beim Anklicken des
+     Fensters nach einer neuen Fassung fragen. Die App selbst fragt nur beim Laden und nach 5 Minuten im Hintergrund.
+     Findet sich eine, zeigt die App ihre Leiste „Neue Fassung" (bzw. lädt von selbst, wenn nichts verloren gehen
+     kann) -- dieselben Regeln wie auf dem Handy, hier wird nur öfter gefragt. */
+  function nachFassungFragen(){
+    try {
+      const sw = frame.contentWindow.navigator.serviceWorker;
+      if (sw) sw.getRegistration().then(r => r && r.update()).catch(() => {});
+    } catch (e) {}
+  }
+  setInterval(nachFassungFragen, 60000);
+  addEventListener('focus', nachFassungFragen);
 })();
 </script>
 </body>

@@ -4,6 +4,22 @@ Neueste zuerst. Jede Zeile nennt den Commit, damit man zurückfindet.
 
 ## 2026-12-03
 
+### v0.151 — Neue Fassung kommt sofort, nicht erst nach 10 Minuten
+
+Karl: *„kannst du das irgendwie schnell aktuallisieren bei der iphone version auf dem pc dauert es echt lange"*.
+
+- **Ursache:** GitHub Pages erlaubt dem Browser, Dateien 10 Minuten aufzuheben (`max-age=600`). Der Service Worker
+  holte „Netz zuerst" mit `fetch(e.request)`, und das nahm die alte Seite aus dem Browser-Cache. In der
+  iPhone-Ansicht (App im Rahmen) half auch F5 nicht: neu geladen wird nur die äußere Seite, der Rahmen kam weiter
+  aus dem Cache.
+- **sw.js:** fragt für die eigene Seite mit `cache: 'no-cache'` beim Server nach (ist nichts neu, kommt ein kurzes
+  304). Beim Installieren holt er die Vorlade-Liste mit `cache: 'reload'`, sonst legte er die alte Seite ab.
+- **iphone.html:** fragt jede Minute und beim Anklicken des Fensters nach einer neuen Fassung. Dann zeigt die App
+  ihre Leiste „Neue Fassung" wie auf dem Handy.
+- Echt im Browser nachgestellt (Server mit `max-age=600`, „Deploy" im laufenden Fenster): alter Service Worker zeigt
+  im Rahmen nach F5 und nach neuem Öffnen die alte Fassung, der neue in beiden Fällen sofort die neue. Der Prüfstand
+  führt den Service Worker nicht aus (870 grün).
+
 ### v0.150 — Geteilter Plan zeigt „von …"
 
 Karl: *„wenn mann einen geteilten bekommt soll unten rechts immernoch in kursiv stehen von ...."*. Als Bild gezeigt,
