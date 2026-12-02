@@ -4,6 +4,22 @@ Neueste zuerst. Jede Zeile nennt den Commit, damit man zurückfindet.
 
 ## 2026-12-02
 
+### v0.144 — Rang-Leiter wieder als Karten, iPhone-Ansicht für den PC
+
+Karl: *„Die sollen wieder genauso wie der rest in der rangleiter sein"* (Bild der kleinen Reihe Couch-Potato bis
+Gym-Rookie) und *„kannst du mir eine ansicht für ein iphone 15 pro bauen für mein desktop"*.
+
+- **Rang-Leiter:** Die erreichten Ränge stehen wieder als volle Karten untereinander wie bis v0.140: Bild, Name,
+  „dein Rang" bzw. „getragen", „ab Level …" und Haken. Antippen trägt den Rang wie bisher. Die kleine Reihe aus v0.141
+  ist samt CSS und Scroll-Code raus. Der nächste Rang bleibt groß mit Fortschrittsbalken, die gesperrten darunter.
+  Auren unverändert.
+- **Neu: `iphone.html`**, die App im Rahmen eines iPhone 15 Pro (393 × 852, Dynamic Island, Home-Strich). Die
+  Sicherheitsränder (oben 59, unten 34) werden in die Regeln der App eingesetzt, Scrollbalken nehmen keine Breite weg.
+  Gleiche Herkunft wie die App, also dieselben Daten wie im normalen Tab. Auf dem Desktop liegt die Verknüpfung
+  „Gym-Log iPhone".
+- **Prüfstand:** „100 Wiegungen" war zwischen 23 und 24 Uhr rot. Über die Zeitumstellung landeten zwei Testeinträge am
+  selben Tag, die App war in Ordnung. Die Testdaten liegen jetzt mittags.
+
 ### v0.143 — Zoom nach dem Ladescreen
 
 Karl: *„Animation nach dem Ladescreen"*. Drei Übergänge als Video gezeigt (Brock springt raus, Zoom ins Logo, Karten

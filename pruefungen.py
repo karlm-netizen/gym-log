@@ -4164,9 +4164,13 @@ window.addEventListener('unhandledrejection', e => {
     if(!e) return 'kein Erfolg k3';
     if(e.ziel !== 100) return 'Ziel ist ' + e.ziel + ', nicht 100';
     const wV = profile.weights;
-    profile.weights = new Array(99).fill(0).map((_, i) => ({ date: Date.now() - i*864e5, kg: 80 }));
+    /* 02.12.2026: mit Date.now() war die Pruefung zwischen 23 und 24 Uhr rot. Ueber die Zeitumstellung
+       rutscht 23:xx Winterzeit auf 00:xx Sommerzeit, zwei Eintraege landen am selben Tag, es sind nur
+       99 Tage. Mittags (gestern 12 Uhr als Anker) kann das nicht passieren. */
+    const mittag = new Date().setHours(12, 0, 0, 0) - 864e5;
+    profile.weights = new Array(99).fill(0).map((_, i) => ({ date: mittag - i*864e5, kg: 80 }));
     const bei99 = erfolgOffen(e);
-    profile.weights.push({ date: Date.now() - 99*864e5, kg: 80 });
+    profile.weights.push({ date: mittag - 99*864e5, kg: 80 });
     const bei100 = erfolgOffen(e);
     profile.weights = wV;
     /* 🔴 Beide Richtungen: bei 99 muss er ZU sein. Ein Erfolg, der immer offen ist,

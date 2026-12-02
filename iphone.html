@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Gym-Log · iPhone 15 Pro</title>
+<link rel="icon" href="icon-192.png">
+<!-- Ansicht für den PC (02.12.2026, Karl: „kannst du mir eine ansicht für ein iphone 15 pro bauen für mein desktop").
+     Die App läuft im Rahmen mit genau der Fläche des iPhone 15 Pro: 393 × 852 Punkte, oben 59 und unten 34 Punkte
+     Sicherheitsrand (Dynamic Island und Home-Strich). Gleiche Herkunft wie die App, darum dieselben Daten wie im Tab. -->
+<style>
+  html,body{margin:0; height:100%; overflow:hidden; background:#1c1d21}
+  body{display:flex; align-items:center; justify-content:center;
+    font-family:-apple-system, "SF Pro Text", "Segoe UI", system-ui, sans-serif}
+  .geraet{position:relative; flex:0 0 auto; padding:15px; border-radius:70px; background:#050505;
+    box-shadow:inset 0 0 0 1.5px #2b2b2d, 0 0 0 4px #8d8880, 0 0 0 5px #5f5b55, 0 24px 70px rgba(0,0,0,.6)}
+  .knopf{position:absolute; width:5px; border-radius:2px; background:linear-gradient(90deg,#6f6a64,#a19c94)}
+  .knopf.links{left:-9px} .knopf.rechts{right:-9px; background:linear-gradient(90deg,#a19c94,#6f6a64)}
+  .schirm{position:relative; width:393px; height:852px; border-radius:55px; overflow:hidden; background:#0f1115;
+    transform:translateZ(0)}
+  iframe{display:block; width:393px; height:852px; border:0; background:#0f1115}
+  .status{position:absolute; top:0; left:0; right:0; height:59px; z-index:2; pointer-events:none; color:#fff}
+  .uhr{position:absolute; top:19px; left:0; width:132px; text-align:center; font-size:17px; line-height:21px;
+    font-weight:600; letter-spacing:-.2px}
+  .symbole{position:absolute; top:23px; right:0; width:132px; height:13px; display:flex; align-items:center;
+    justify-content:center; gap:6px}
+  .insel{position:absolute; top:11px; left:50%; width:126px; height:37px; margin-left:-63px; border-radius:20px;
+    background:#000; z-index:3; pointer-events:none}
+  .heim{position:absolute; bottom:8px; left:50%; width:134px; height:5px; margin-left:-67px; border-radius:3px;
+    background:#fff; mix-blend-mode:difference; z-index:2; pointer-events:none}
+</style>
+</head>
+<body>
+<div class="geraet" id="geraet">
+  <i class="knopf links" style="top:168px;height:34px"></i>
+  <i class="knopf links" style="top:228px;height:62px"></i>
+  <i class="knopf links" style="top:304px;height:62px"></i>
+  <i class="knopf rechts" style="top:262px;height:98px"></i>
+  <div class="schirm">
+    <iframe id="app" src="./" title="Gym-Log"></iframe>
+    <div class="status">
+      <span class="uhr" id="uhr"></span>
+      <span class="symbole">
+        <svg width="18" height="12" viewBox="0 0 18 12" fill="#fff"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg>
+        <svg width="16" height="12" viewBox="0 0 16 12" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"><path d="M1.5 4.3a9.4 9.4 0 0 1 13 0"/><path d="M4.3 7.1a5.5 5.5 0 0 1 7.4 0"/><circle cx="8" cy="10" r="1.4" fill="#fff" stroke="none"/></svg>
+        <svg width="27" height="13" viewBox="0 0 27 13"><rect x=".5" y=".5" width="23" height="12" rx="3.5" fill="none" stroke="#fff" stroke-opacity=".4"/><rect x="2" y="2" width="20" height="9" rx="2" fill="#fff"/><path d="M25 4.5v4c.8-.3 1.5-1.1 1.5-2s-.7-1.7-1.5-2z" fill="#fff" fill-opacity=".4"/></svg>
+      </span>
+    </div>
+    <div class="insel"></div>
+    <div class="heim"></div>
+  </div>
+</div>
+<script>
+(function(){
+  /* Am PC liefert env(safe-area-inset-*) überall 0. Darum werden die Regeln der App, die damit rechnen, auf die Werte
+     des iPhone 15 Pro umgeschrieben -- an Ort und Stelle (cssText derselben Regel), damit die Reihenfolge der Regeln
+     gleich bleibt. Geht nur, weil Rahmen und App dieselbe Herkunft haben. */
+  const RAND = {top:'59px', bottom:'34px', left:'0px', right:'0px'};
+  const umschreiben = t => t.replace(/env\(\s*safe-area-inset-(top|bottom|left|right)\s*(?:,[^)]*)?\)/g, (_, k) => RAND[k]);
+  const fertig = new WeakSet();
+  function regeln(liste){
+    for(const r of Array.from(liste)){
+      if(r.style && r.style.cssText.indexOf('safe-area-inset') >= 0) r.style.cssText = umschreiben(r.style.cssText);
+      if(r.cssRules) regeln(r.cssRules);   // @media, @supports
+    }
+  }
+  const frame = document.getElementById('app');
+  (function schauen(){
+    let doc = null; try { doc = frame.contentDocument; } catch(e){}
+    if(doc){
+      for(const s of Array.from(doc.styleSheets)){
+        if(fertig.has(s)) continue;
+        try { regeln(s.cssRules); fertig.add(s); } catch(e){}
+      }
+      /* ⚠️ Am PC nehmen Scrollbalken Breite weg (rund 17 px), am iPhone liegen sie über dem Inhalt. Ohne das hier
+         wäre die App im Rahmen nur ~376 px breit statt 393. */
+      if(doc.head && !doc.getElementById('iphone-ansicht')){
+        const st = doc.createElement('style'); st.id = 'iphone-ansicht';
+        st.textContent = '*{scrollbar-width:none} ::-webkit-scrollbar{width:0;height:0}';
+        doc.head.appendChild(st);
+      }
+    }
+    requestAnimationFrame(schauen);
+  })();
+
+  const uhr = document.getElementById('uhr');
+  const stellen = () => { uhr.textContent = new Date().toLocaleTimeString('de-DE', {hour:'numeric', minute:'2-digit'}); };
+  stellen(); setInterval(stellen, 10000);
+
+  /* Passt das Gerät nicht ins Fenster, wird es kleiner gezeigt. Die App darin bleibt 393 × 852. */
+  const geraet = document.getElementById('geraet');
+  function einpassen(){
+    const b = geraet.offsetWidth + 18 + 40, h = geraet.offsetHeight + 10 + 40;
+    const s = Math.min(1, innerWidth / b, innerHeight / h);
+    geraet.style.transform = s < 1 ? 'scale(' + s.toFixed(3) + ')' : '';
+  }
+  addEventListener('resize', einpassen); einpassen();
+})();
+</script>
+</body>
+</html>

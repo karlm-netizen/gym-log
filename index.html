@@ -50,7 +50,7 @@ var SPLASH_HOECHSTENS = 5000;
 /* ---------- Wie lange der Schirm MINDESTENS steht (23.08.2026) */
 /* ⚠️ Gezaehlt wird ab dem OEFFNEN der Seite, nicht ab dem Fertigwerden. */
 /* ⚠️ Muss unter SPLASH_HOECHSTENS liegen, sonst laufen zwei Uhren gegeneinander: die Obergrenze raeumte den Schirm weg, waehrend die Mindestzeit ihn noch haelt. */
-var APP_FASSUNG = 'v0.143';
+var APP_FASSUNG = 'v0.144';
 function splashFassung(){ return 'Beta-Version · ' + APP_FASSUNG; }
 var NEUE_FASSUNG_KEY = 'gymlog:neue-fassung';
 var NEUE_FASSUNG = false;
@@ -463,14 +463,7 @@ setTimeout(function(){
   .plan-zeile.offen .plan-pfeil{transform:rotate(90deg)}
   .plan-body{padding:0 0 14px}
   .plan-body .chip:disabled{opacity:.3}
-  /* Rang-Leiter: erreichte Ränge als Reihe (v0.141). Auren kommen unverändert aus .aura-N. */
-  .rang-reihe{display:flex; gap:8px; overflow-x:auto; margin:6px -16px 4px; padding:8px 16px 10px; scrollbar-width:none}
-  .rang-reihe::-webkit-scrollbar{display:none}
-  .card.rang-mini{flex:0 0 auto; width:86px; margin:0; padding:10px 6px 9px; display:flex; flex-direction:column;
-    align-items:center; gap:6px; cursor:pointer; color:var(--txt); font:inherit; font-size:11.5px; font-weight:600;
-    text-align:center; line-height:1.2}
-  .card.rang-mini.getragen{border-color:var(--rc)}
-  .rang-mini .echt{color:var(--accent)}
+  /* Rang-Leiter: Fortschrittsbalken am nächsten Rang (v0.141). Die kleine Reihe der erreichten Ränge ist seit v0.144 weg. */
   .rang-fortschritt{position:relative; z-index:2; height:6px; border-radius:9px; background:var(--card2); overflow:hidden; margin-top:10px}
   .rang-fortschritt i{display:block; height:100%; background:var(--rc)}
 
@@ -2906,13 +2899,22 @@ function rangInhaltHTML(imBlatt){
   h+=xpKurveHTML();
   h+=`<h2 style="margin:16px 4px 4px">Rang-Leiter</h2>`;
   const sparksVon=r=>(r.aura||0)>=4?'<i class="spark" style="left:9%;top:30%"></i><i class="spark" style="left:88%;top:34%;animation-delay:.6s"></i><i class="spark" style="left:70%;top:64%;animation-delay:1s"></i>':'';
-  /* v0.141 (Karls Wahl „Rang-Leiter kompakter"): erreichte Ränge als kleine Reihe, der nächste groß mit Fortschritt,
-     die gesperrten darunter wie bisher. ⚠️ Auren unverändert: dieselben Klassen rankcard aura-N, auch an den kleinen. */
+  /* v0.144 (Karl: „Die sollen wieder genauso wie der rest in der rangleiter sein"): die erreichten Ränge stehen wieder
+     als volle Karten untereinander wie bis v0.140, mit „dein Rang", „getragen" und Haken. Die kleine Reihe aus v0.141
+     ist weg. Der nächste Rang bleibt groß mit Fortschritt, die gesperrten darunter.
+     ⚠️ Auren unverändert: dieselben Klassen rankcard aura-N wie überall. */
   const erreicht=RANKS.filter(r=>lp.level>=r.min), gesperrt=RANKS.filter(r=>lp.level<r.min);
-  h+=`<div class="rang-reihe">${erreicht.map(r=>{ const isReal=r.min===real.min, isShown=r.min===shown.min;
-    return `<button class="card rankcard aura-${r.aura||0} rang-mini${isShown?' getragen':''}" data-skin="${r.min}" style="--rc:${r.color}" aria-label="${esc(r.name)}${isReal?' (dein Rang)':''}">
-      ${sparksVon(r)}<div class="badge" style="width:40px;height:40px">${rankMon(r,40,false)}</div>
-      <span${isReal?' class="echt"':''}>${esc(r.name)}</span></button>`; }).join('')}</div>`;
+  erreicht.forEach(r=>{ const isReal=r.min===real.min, isShown=r.min===shown.min;
+    h+=`<div class="card rankcard aura-${r.aura||0}" data-skin="${r.min}" style="--rc:${r.color};margin:8px 0;padding:12px;cursor:pointer${isShown?';border-color:var(--rc)':''}">
+      ${sparksVon(r)}
+      <div class="rc-body row between">
+        <div class="row" style="gap:10px">
+          <div class="badge" style="width:46px;height:46px;flex:0 0 46px">${rankMon(r,46,false)}</div>
+          <div><b>${esc(r.name)}</b> ${isReal?'<span class="pill" style="background:var(--accent);color:var(--accent-ink)">dein Rang</span>':''}${isShown&&!isReal?'<span class="pill" style="background:var(--rc);color:#fff">getragen</span>':''}
+            <div class="tiny muted">ab Level ${r.min}${r.unlock?` · Design „${THEMES[r.unlock].label}"`:''}</div></div>
+        </div>
+        <div><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="var(--ok)" stroke-width="3"><path d="M5 12l5 5L20 6"/></svg></div>
+      </div></div>`; });
   gesperrt.forEach((r,i)=>{
     const naechster=i===0, von=xpForLevel(real.min), bis=xpForLevel(r.min);
     const anteil=naechster ? Math.max(0,Math.min(1,(profile.xp-von)/Math.max(1,bis-von))) : 0;
@@ -2930,9 +2932,7 @@ function rangInhaltHTML(imBlatt){
   /* v0.141 (Karls Wahl „Designs in Einstellungen"): die Design-Kacheln stehen nur noch in den Einstellungen. */
   return h;
 }
-/* Die Reihe der erreichten Ränge steht beim Öffnen am Ende -- dort ist der eigene Rang (v0.141). */
-function rangReiheAnsEnde(wurzel){ const r=wurzel && wurzel.querySelector('.rang-reihe'); if(r) r.scrollLeft=r.scrollWidth; }
-function renderRang(){ app.innerHTML=rangInhaltHTML(false); rangReiheAnsEnde(app); }
+function renderRang(){ app.innerHTML=rangInhaltHTML(false); }
 
 /* ---------- Rang als Blatt von unten (30.11.2026, v0.132) */
 /* ⚠️ Rang-Kacheln und Design-Kacheln rufen nach dem Antippen render() -- dort wird das Blatt mit aufgefrischt (rangBlattAuffrischen), sonst zeigte es den alten Haken. */
@@ -2967,7 +2967,6 @@ function rangBlattAuf(){
   rangBlattOffen = true;
   rangBlattAuffrischen();
   b.querySelector('.blatt-inhalt').scrollTop = 0;
-  rangReiheAnsEnde(b);
   seiteSperren();
   b.classList.remove('zu');
   // Zwei Bilder warten: erst steht das Blatt unten, dann faehrt es hoch.
@@ -2987,10 +2986,8 @@ function rangBlattAuffrischen(){
   if(!rangBlattOffen) return;
   const b = document.getElementById('rangblatt'); if(!b) return;
   const inhalt = b.querySelector('.blatt-inhalt'), y = inhalt.scrollTop;
-  const reihe = inhalt.querySelector('.rang-reihe'), x = reihe ? reihe.scrollLeft : null;
   inhalt.innerHTML = rangInhaltHTML(true);
   inhalt.scrollTop = y;            // nach dem Antippen einer Kachel nicht nach oben springen
-  const neu = inhalt.querySelector('.rang-reihe'); if(neu && x!=null) neu.scrollLeft = x;   // dito seitlich
 }
 function blattWischen(b){
   const box = b.querySelector('.blatt-box'), inhalt = b.querySelector('.blatt-inhalt');
