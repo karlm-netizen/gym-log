@@ -7655,11 +7655,11 @@ window.addEventListener('unhandledrejection', e => {
     klick('ob:next');
     return /data-act="ob:next"[^>]*disabled/.test(app.innerHTML) || 'Weiter ist nicht gesperrt';
   }));
-  t('"Anfaenger" setzt 3 Tage / Ganzkoerper voraus', () => mitOnboard(() => {
+  t('"Anfaenger" stellt auf 3 mal pro Woche, ohne Tage vorauszuwaehlen', () => mitOnboard(() => {
     klick('ob:next');
     obDraft.n = 5; obDraft.days = [0,1,2,3,4];   // vorher etwas anderes eingestellt
     klick('ob:erf:anfaenger');
-    return (obDraft.n === 3 && JSON.stringify(obDraft.days.slice().sort()) === JSON.stringify(OB_DEFDAYS[3]))
+    return (obDraft.n === 3 && obDraft.days.length === 0)
       || ('n=' + obDraft.n + ' days=' + JSON.stringify(obDraft.days));
   }));
   /* ⚠️ "aenderbar", Karls eigenes Wort -- die Vorauswahl darf kein Kaefig sein. */
@@ -7676,7 +7676,7 @@ window.addEventListener('unhandledrejection', e => {
       || ('n=' + obDraft.n + ' days=' + JSON.stringify(obDraft.days));
   }));
   await tA('Anfaenger + 3 Tage baut wirklich Ganzkoerper A/B/A, nicht Push/Pull/Legs', async () => mitOnboard(() => {
-    klick('ob:next'); klick('ob:erf:anfaenger');   // n=3, Tage=OB_DEFDAYS[3] stehen jetzt
+    klick('ob:next'); klick('ob:erf:anfaenger'); obDraft.days = [0,2,4];
     klick('ob:finish');                            // ob:finish prueft obStep nicht, direkt moeglich
     const namen = programs[0].plans.map(p=>p.name);
     return (namen.length === 3 && namen[0] === 'Ganzkörper A' && namen[1] === 'Ganzkörper B'
@@ -7686,17 +7686,24 @@ window.addEventListener('unhandledrejection', e => {
      Ansage. Wer als Anfaenger trotzdem 5 Tage waehlt, bekommt den normalen 5er-Split,
      keinen erfundenen Ganzkoerper-Fuenftage-Plan. */
   await tA('Anfaenger mit 5 Tagen bekommt KEINEN Ganzkoerper-Sonderfall', async () => mitOnboard(() => {
-    klick('ob:next'); klick('ob:erf:anfaenger'); klick('ob:n:5');
+    klick('ob:next'); klick('ob:erf:anfaenger'); klick('ob:n:5'); obDraft.days = [0,1,2,3,4];
     klick('ob:finish');
     const namen = programs[0].plans.map(p=>p.name);
     return namen.indexOf('Ganzkörper A') === -1 || 'Ganzkörper A steht trotzdem im 5er-Plan: ' + JSON.stringify(namen);
+  }));
+  await tA('1 mal pro Woche ist Ganzkoerper, 7 mal baut sieben Trainings', async () => mitOnboard(() => {
+    const bau = (n, tage) => { programs = []; startOnboard(); obDraft.name = 'T'; obDraft.erfahrung = 'erfahren';
+      klick('ob:n:' + n); obDraft.days = tage; klick('ob:finish'); return programs[0].plans; };
+    const eins = bau(1, [2]), sieben = bau(7, [0,1,2,3,4,5,6]);
+    if(eins.length !== 1 || eins[0].name !== 'Ganzkörper') return '1x: ' + eins.map(p=>p.name).join(',');
+    return (sieben.length === 7 && sieben.every(p => p.exercises.length)) || '7x: ' + sieben.length;
   }));
   /* ⚠️ Gegen den Fund, der heute schon zweimal aufgetreten ist: dieselbe Lehre an zwei
      Aufrufstellen. Die Zusammenfassung MUSS denselben Split zeigen wie das, was
      ob:finish tatsaechlich baut -- beide rufen splitFuer() auf, nicht zwei eigene
      Rechnungen. */
   t('Die Zusammenfassung zeigt denselben Split wie das fertige Training', () => mitOnboard(() => {
-    klick('ob:next'); klick('ob:erf:anfaenger');
+    klick('ob:next'); klick('ob:erf:anfaenger'); obDraft.days = [0,2,4];
     for(let i=0;i<5;i++) klick('ob:next');   // Tage -> Wochentage -> Volumen -> Favoriten -> Zusammenfassung
     const h = app.innerHTML;
     return (/Ganzkörper A/.test(h) && /Ganzkörper B/.test(h)) || 'Zusammenfassung zeigt nicht Ganzkörper: ' + h.slice(0,300);

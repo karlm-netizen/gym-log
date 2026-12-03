@@ -50,7 +50,7 @@ var SPLASH_HOECHSTENS = 5000;
 /* ---------- Wie lange der Schirm MINDESTENS steht (23.08.2026) */
 /* ⚠️ Gezaehlt wird ab dem OEFFNEN der Seite, nicht ab dem Fertigwerden. */
 /* ⚠️ Muss unter SPLASH_HOECHSTENS liegen, sonst laufen zwei Uhren gegeneinander: die Obergrenze raeumte den Schirm weg, waehrend die Mindestzeit ihn noch haelt. */
-var APP_FASSUNG = 'v0.155';
+var APP_FASSUNG = 'v0.156';
 function splashFassung(){ return 'Beta-Version · ' + APP_FASSUNG; }
 var NEUE_FASSUNG_KEY = 'gymlog:neue-fassung';
 var NEUE_FASSUNG = false;
@@ -1641,6 +1641,7 @@ const DAYNAME=['Mo','Di','Mi','Do','Fr','Sa','So'];
 const DAYLONG=['Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag','Sonntag'];
 function todayIdx(){ return (new Date().getDay()+6)%7; }   // 0 = Montag
 const SPLITS={
+ 1:[['Ganzkörper','fullA']],                                                                         // v0.156: 1× pro Woche muss alles treffen
  2:[['Oberkörper','upper'],['Unterkörper','lower']],                                              // Upper/Lower
  3:[['Push','push'],['Pull','pull'],['Beine','legs']],                                            // Push/Pull/Legs
  4:[['Oberkörper A','upperA'],['Unterkörper A','lowerA'],['Oberkörper B','upperB'],['Unterkörper B','lowerB']],  // Upper/Lower 2x
@@ -1678,7 +1679,8 @@ const FAVPOOL={
  legs:['Kniebeuge','Frontkniebeuge','Beinpresse','Kreuzheben','Rumänisches Kreuzheben','Beinstrecker','Beinbeuger','Wadenheben stehend']
 };
 const FAVTAB={push:'Push', pull:'Pull', legs:'Beine'};
-const DAYGROUPS={ push:['push'], pushB:['push'], pull:['pull'], pullB:['pull'],
+const DAYGROUPS={ fullA:['push','pull','legs'], fullB:['push','pull','legs'],
+  push:['push'], pushB:['push'], pull:['pull'], pullB:['pull'],
   legs:['legs'], legsB:['legs'],
   upper:['push','pull'], upperA:['push','pull'], upperB:['push','pull'],
   lower:['legs'], lowerA:['legs'], lowerB:['legs'],
@@ -2440,7 +2442,9 @@ function brockSay(){
 
 /* ---------- Einrichtungs-Assistent */
 let obStep=0, obDraft=null;
-const OB_DEFDAYS={2:[0,3],3:[0,2,4],4:[0,1,3,4],5:[0,1,2,3,4],6:[0,1,2,3,4,5]};
+/* v0.156 (Karl: „bei wie oft die woche gehst du ins gym sollen auch 1 oder 7 tage gehen und auf der nächsten seite sollen
+   keine tage vorausgewählt sein"). 7 Tage laufen den 6er-Split reihum (siehe splitFuer), der siebte ist wieder Push A. */
+function obAnzahl(n){ return Math.min(7,Math.max(1,+n||3)); }
 const OB_SAY=[
  'Hi, ich bin <b>Brock</b>! Wie kommen wir zu deinem Plan?',
  'Wie lange machst du das schon?',
@@ -2456,8 +2460,9 @@ let obReturn='home';
 function obTageSpruch(d){
   const tage=x=>`<b>${x} ${x===1?'Tag':'Tage'}</b>`, fehlt=d.n-d.days.length;
   if(fehlt<0) return `Du wolltest ${tage(d.n)}. Nimm ${tage(-fehlt)} wieder raus.`;
-  if(fehlt===0) return `${tage(d.n)}, passt! Der Rest sind deine Ruhetage.`;
-  return d.days.length ? `Such dir ${tage(d.n)} aus. Noch ${tage(fehlt)}.` : `Such dir ${tage(d.n)} aus. Der Rest sind deine Ruhetage.`;
+  const ruhe = d.n>=7 ? 'Ruhetage gibt es dann keine.' : 'Der Rest sind deine Ruhetage.';
+  if(fehlt===0) return `${tage(d.n)}, passt! ${ruhe}`;
+  return `Such dir ${tage(d.n)} aus. ${d.days.length ? `Noch ${tage(fehlt)}.` : ruhe}`;
 }
 /* v0.154 (Karl: „die zahlen sollen von oben nach unten rollen wenn mann mehr oder weniger tippt", dann „wenn mann minus
    drücks dann in die andere richtung"): Plus rollt nach unten, Minus nach oben. Läuft NACH renderOnboard: die neue Zahl steht schon da, die alte kommt nur für die Bewegung dazu und geht danach wieder. */
@@ -2491,7 +2496,7 @@ function obNeuHalten(){ const k=app.querySelector('.kob-inhalt'), y=k?k.scrollTo
   const n=app.querySelector('.kob-inhalt'); if(n) n.scrollTop=y; }
 function startOnboard(){ obStep=0; obManuell=false; obFavTab='push';
   if(view!=='onboard') obReturn=(view==='settings'||view==='plans'||view==='progs'||view==='training')?view:'home';
-  obDraft={ n:Math.min(6,Math.max(2,(profile.days&&profile.days.length)||3)), days:(profile.days||OB_DEFDAYS[3]).slice(),
+  obDraft={ n:obAnzahl(profile.days&&profile.days.length), days:[],
             vol:profile.vol||'high', volE:volEigenVon(profile.volEigen), warm:!!profile.warmup, favs:(profile.favs||[]).slice(),
             erfahrung: profile.erfahrung || null, name:'' };
   view='onboard'; render(); }
@@ -2536,9 +2541,9 @@ function renderOnboard(){
      weg", Wahl A): die Frage stellt Brock, hier steht nur die Zahl. */
   else if(obStep===2){ const anf=d.erfahrung==='anfaenger'; h+=`<div class="ob-oft">
     <div class="ob-oft-reihe">
-      <button class="ob-rund" data-act="ob:n:${d.n-1}" aria-label="Weniger" ${d.n<=2?'disabled':''}>−</button>
+      <button class="ob-rund" data-act="ob:n:${d.n-1}" aria-label="Weniger" ${d.n<=1?'disabled':''}>−</button>
       <div class="ob-rolle" aria-live="polite"><span>${d.n}</span></div>
-      <button class="ob-rund" data-act="ob:n:${d.n+1}" aria-label="Mehr" ${d.n>=6?'disabled':''}>+</button></div>
+      <button class="ob-rund" data-act="ob:n:${d.n+1}" aria-label="Mehr" ${d.n>=7?'disabled':''}>+</button></div>
     <div class="ob-oft-text">mal pro Woche${anf?`<small class="ob-empf" style="margin-top:4px;visibility:${d.n===3?'visible':'hidden'}">empfohlen</small>`:''}</div>
     <div class="ob-oft-woche">${[0,1,2,3,4,5,6].map(i=>`<i class="${i<d.n?'on':''}"></i>`).join('')}</div>
     </div>${obNav()}`; }
@@ -2596,7 +2601,7 @@ function obNav(disabled){ return KOB_MARKE + `<div class="kob-nav"><div class="f
   ${obCanLeave()?`<button class="link" data-act="ob:cancel" style="width:100%;text-align:center;margin-top:12px;color:var(--danger)">Abbrechen</button>`:''}</div>`; }
 function splitFuer(n, anfaenger){
   if(anfaenger && n===3) return SPLITS_ANFAENGER;
-  return SPLITS[Math.min(6,Math.max(2,n))]||SPLITS[3];
+  return SPLITS[Math.min(6,Math.max(1,n))]||SPLITS[3];
 }
 
 /* ---------- Start */
@@ -5344,17 +5349,16 @@ document.addEventListener('click',ev=>{
     if(!nm){ const f=document.getElementById('obName'); if(f){ f.classList.add('fehlt'); f.focus(); } }
     else { const pr=neuerPlan(nm, []); programs.push(pr); obManuell=false;
       save(); editProgId=pr.id; view='plans'; render(); toast(`„${nm}" angelegt`); } }
-  else if(a==='ob:next'){ if(obStep===2&&!obDraft.days.length) obDraft.days=(OB_DEFDAYS[obDraft.n]||OB_DEFDAYS[3]).slice();
-    obStep=Math.min(OB_LAST,obStep+1); renderOnboard(); }
+  else if(a==='ob:next'){ obStep=Math.min(OB_LAST,obStep+1); renderOnboard(); }
   else if(a==='ob:back'){ if(obStep>0){ obStep--; renderOnboard(); }
     else if(obCanLeave()){ view=obReturn; render(); } }                  // frisch registriert: kein Ausstieg
   else if(a==='ob:cancel'){ if(obCanLeave()){ view=obReturn; render(); toast('Nichts geändert'); } }
   /* ⚠️ "Anfänger" setzt 3 Tage / Ganzkörper nur VORAUS -- die Voreinstellung, änderbar, die Karl am 02.09.2026 wollte. */
   else if(a&&a.startsWith('ob:erf:')){ obDraft.erfahrung=a.slice(7);
-    if(obDraft.erfahrung==='anfaenger'){ obDraft.n=3; obDraft.days=OB_DEFDAYS[3].slice(); obDraft.warm=true; }
+    if(obDraft.erfahrung==='anfaenger'){ obDraft.n=3; obDraft.days=[]; obDraft.warm=true; }
     renderOnboard(); }
-  else if(a&&a.startsWith('ob:n:')){ const alt=obDraft.n; obDraft.n=Math.min(6,Math.max(2,+a.slice(5)||3));
-    obDraft.days=(OB_DEFDAYS[obDraft.n]||OB_DEFDAYS[3]).slice(); renderOnboard(); obRollen(alt, obDraft.n); }
+  else if(a&&a.startsWith('ob:n:')){ const alt=obDraft.n; obDraft.n=obAnzahl(a.slice(5));
+    if(alt!==obDraft.n) obDraft.days=[]; renderOnboard(); obRollen(alt, obDraft.n); }
   else if(a&&a.startsWith('ob:day:')){ const i=+a.slice(7), k=obDraft.days.indexOf(i);
     if(k>=0) obDraft.days.splice(k,1); else if(obDraft.days.length<obDraft.n) obDraft.days.push(i); renderOnboard(); }
   else if(a&&a.startsWith('ob:vol:')){ const v=a.slice(7);

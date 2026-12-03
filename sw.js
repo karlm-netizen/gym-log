@@ -1,7 +1,7 @@
 ﻿// Gym-Log Service Worker — Netz zuerst (Updates erreichen den Nutzer sofort),
 // Cache nur als Offline-Rückfall. Assets einzeln cachen, damit eine fehlende
 // Datei nicht die ganze Offline-Funktion killt (Lektion aus Dranbleiben).
-const CACHE = 'gymlog-v0.155';
+const CACHE = 'gymlog-v0.156';
 /* ⚠️ Was hier fehlt, gibt es ohne Netz nicht. Die Pruefung "Alles Nachgeladene steht
    in der Vorlade-Liste" haelt die Liste gegen index.html. (v0.133: zxing.min.js ist mit
    dem Barcode-Scanner raus.) */

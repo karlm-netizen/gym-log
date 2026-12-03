@@ -4,6 +4,18 @@ Neueste zuerst. Jede Zeile nennt den Commit, damit man zurückfindet.
 
 ## 2026-12-03
 
+### v0.156 — Assistent: 1 bis 7 mal pro Woche, keine Tage vorausgewählt
+
+Karl: *„bei wie oft die woche gehst du ins gym sollen auch 1 oder 7 tage gehen und auf der nächsten seite sollen keine
+tage vorausgewählt sein"*.
+
+- **1 bis 7** statt 2 bis 6. Für 1× gab es keinen Split, es wäre nur „Oberkörper" herausgekommen. Jetzt baut 1× ein
+  Ganzkörper-Training. 7× läuft den 6er-Split reihum, der siebte Tag ist wieder Push A.
+- **Tage-Seite startet leer**, auch für Anfänger und wenn schon ein Plan da ist. Wer zurückgeht und die Anzahl ändert,
+  wählt neu; ohne Änderung bleibt die Auswahl.
+- Bei 7 Tagen sagt Brock, dass es keine Ruhetage gibt.
+- Eine neue Prüfung (1× Ganzkörper, 7× sieben Trainings), 876 grün.
+
 ### v0.155 — Volumen mit vier Stufen als Säulen, Lieblingsübungen als Muskel-Kacheln
 
 Karl: *„es soll mittel viel und wenig volumen geben und die seite gerne auch nochmal mit neuen ideen"* und
