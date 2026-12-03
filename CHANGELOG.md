@@ -4,6 +4,14 @@ Neueste zuerst. Jede Zeile nennt den Commit, damit man zurückfindet.
 
 ## 2026-12-03
 
+### v0.158: Ohne Trainingsplan wird keiner mehr erfunden
+- Der letzte Trainingsplan lässt sich löschen. Vorher fehlte dort der Knopf, und die App legte sonst selbst wieder „Mein Plan" an (beim Anzeigen, beim Start und beim Abgleich).
+- Ohne Plan steht auf der Startseite und im Reiter Training „Kein Trainingsplan erstellt" mit „Trainingsplan erstellen".
+- Der Beispielplan (Push, Pull, Beine) ist weg, bei neuen Konten und nach „Alles löschen".
+- „Ich leg selbst an" fragt auch beim ersten Mal nach dem Namen.
+- Läuft beim Löschen des aktuellen Plans eine Einheit, fragt vorher das Fenster, weil sie dabei verworfen wird.
+- Der erste angelegte oder übernommene Plan ist sofort der aktuelle.
+
 ### v0.157 — Volumen: Säulen fahren hoch, Empfehlung nach Erfahrung, Info zum Aufwärmsatz
 
 Karl: *„wenn mann die seite mit dem volumen aufklappt sollen die balken so animiert hochgehen und wenn mann zwischen eigen

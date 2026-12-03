@@ -77,6 +77,16 @@ window.addEventListener('unhandledrejection', e => {
      Plan-Link (`CompressionStream`) arbeitet asynchron, und `t()` haette nur ein
      "[object Promise]" gemeldet -- also einen gruenen Haken auf nichts. `tA` wartet
      wirklich ab; der Lauf drumherum ist deshalb `async`. */
+  /* v0.158: die App bringt keinen Beispielplan mehr mit. Die Pruefungen (Teilen-Link u. a.) brauchen einen aktuellen
+     Plan mit Inhalt, darum steht er jetzt hier -- derselbe wie der fruehere Beispielplan. */
+  if(!programs.length){
+    const mk = (n,d,ex) => ({id:uid(), name:n, day:d, exercises:ex.map(([a,s,r]) => ({id:uid(), name:a, sets:s, reps:r}))});
+    programs = [neuerPlan('Mein Plan', [
+      mk('Push',0,[['Bankdrücken',4,8],['Schulterdrücken',3,10],['Trizeps-Drücken',3,12]]),
+      mk('Pull',2,[['Klimmzüge',4,8],['Rudern',4,10],['Bizeps-Curls',3,12]]),
+      mk('Beine',4,[['Kniebeuge',4,8],['Beinpresse',3,12],['Wadenheben',4,15]])])];
+    bindPlans(); save();
+  }
   const tA = async (name, fn) => {
     try { const r = await fn(); if (r === true) { ok++; out.push('OK   ' + name); }
           else { bad++; out.push('FAIL ' + name + '  -> ' + r); } }
@@ -1452,26 +1462,23 @@ window.addEventListener('unhandledrejection', e => {
   const XP_VORHER = profile.xp;
 
   // ---- Startbestand fuer ein neues Konto ----
-  // 🔴 Hier steckte ein echter Fehler: die drei Trainings kamen OHNE Wochentag.
-  // Wer im Assistenten „Selbst anlegen" waehlt, bekam damit drei Trainings, die
-  // keinem Tag gehoeren — und die App sagte ihm JEDEN Tag „Ruhetag", obwohl
-  // Trainings da waren. planForToday() und nextTrainingDay() trafen nie etwas.
-  t('Startbestand: jedes Training hat einen Wochentag', () => {
-    const ohne = seedPlans().filter(p => !(p.day >= 0 && p.day <= 6)).map(p => p.name);
-    return ohne.length ? ohne.join(', ') + ' ohne Tag' : true;
-  });
-  t('Startbestand: kein Tag doppelt vergeben', () => {
-    const tage = seedPlans().map(p => p.day);
-    return new Set(tage).size === tage.length || tage.join(',');
-  });
-  t('Startbestand: es gibt drei Trainings', () => eq(seedPlans().length, 3));
-  t('Startbestand: jedes Training hat Uebungen', () => {
-    const leer = seedPlans().filter(p => !p.exercises || !p.exercises.length).map(p => p.name);
-    return leer.length ? leer.join(', ') : true;
-  });
-  t('Startbestand findet heute oder demnaechst ein Training', () => {
-    plans = seedPlans();
-    return (!!planForToday() || !!nextTrainingDay()) || 'weder heute noch demnaechst etwas';
+  /* v0.158: kein Beispielplan mehr (Karl: „Ja, auch weg"). Der erste eigene Plan muss dafuer sofort der aktuelle sein:
+     `plans` zeigte sonst auf den losen Platzhalter, und das Training stand nie auf der Startseite. */
+  t('Aus dem leeren Bestand: der erste Plan ist sofort der aktuelle', () => {
+    const pV = programs, prV = profile.prog, vV = view, dV = obDraft, oV = profile.onboarded, tV = profile.tour;
+    try {
+      programs = []; profile.prog = null; profile.tour = true; bindPlans();
+      startOnboard(); obDraft.name = 'Erster'; obManuell = true;
+      const b = document.createElement('button'); b.dataset.act = 'ob:manuellAnlegen';
+      document.body.appendChild(b); b.click(); b.remove();
+      if (programs.length !== 1) return 'kein Plan angelegt: ' + programs.length;
+      programs[0].plans.push({id:'ep-t', name:'Tag', day:todayIdx(), exercises:[{name:'Kniebeuge', sets:3}]});
+      const h = planForToday();
+      return (!!h && h.id === 'ep-t') || 'das Training von heute wird nicht gefunden';
+    } finally {
+      programs = pV; profile.prog = prV; profile.onboarded = oV; profile.tour = tV; obDraft = dV; obManuell = false;
+      bindPlans(); save(); view = vV; render();
+    }
   });
 
   // ---- Der Assistent baut die Plaene ----
@@ -1880,6 +1887,49 @@ window.addEventListener('unhandledrejection', e => {
       return active === null || 'nach dem Ja laeuft die alte Einheit noch';
     } finally {
       closeModal(); active = aV; programs = pV; profile.prog = prV; bindPlans(); view = vV; render();
+    }
+  });
+  /* v0.158 (Karl: „habe gerade alle plaene geloescht ... aufeinmal war wieder ein plan da"). */
+  t('Letzten Plan loeschen: keiner kommt zurueck, auch nicht ueber den Abgleich, Einheiten bleiben', () => {
+    const aV = active, pV = programs, profV = JSON.parse(JSON.stringify(profile)), sV = sessions, vV = view;
+    try {
+      active = null; programs = [neuerPlan('Letzter', [{id:'lp-t1', name:'Tag', day:0, exercises:[{name:'Kniebeuge', sets:3}]}])];
+      const alt = JSON.parse(JSON.stringify(programs));
+      profile.prog = programs[0].id; bindPlans();
+      sessions = [{id:'lp-s1', date:Date.now()-864e5, planName:'Tag', exercises:[]}];
+      const b = document.createElement('button');
+      b.setAttribute('data-delprog', programs[0].id); document.body.appendChild(b);
+      b.click(); if (programs.length !== 1) return 'schon der erste Tipp hat geloescht';
+      b.click(); b.remove();
+      if (programs.length) return 'der letzte Plan laesst sich nicht loeschen';
+      view = 'home'; render(); view = 'training'; render(); view = 'plans'; render();
+      if (programs.length) return 'beim Anzeigen kam ein Plan dazu: ' + programs[0].name;
+      const leer = JSON.parse(JSON.stringify(appDataBlob()));
+      // anderes Geraet, das den Plan noch hat: der geloeschte Stand gewinnt, nichts kommt dazu
+      loadBlob(blobsZusammen(leer, {programs:alt, plans:alt[0].plans, sessions, profile:{xp:0}}).blob);
+      if (programs.length) return 'der Abgleich hat wieder einen Plan angelegt: ' + programs[0].name;
+      return sessions.some(x => x.id === 'lp-s1') || 'die Einheit ist mit dem Plan verschwunden';
+    } finally {
+      active = aV; programs = pV; profile = profV; sessions = sV; bindPlans(); save(); view = vV; render();
+    }
+  });
+  t('Aktuellen Plan loeschen bei laufender Einheit fragt erst in einem Fenster', () => {
+    const aV = active, pV = programs, prV = profile.prog, vV = view;
+    try {
+      programs = [neuerPlan('Plan A', [{id:'lw-t1', name:'Tag A', day:0, exercises:[{name:'Kniebeuge', sets:3}]}])];
+      profile.prog = programs[0].id; bindPlans();
+      active = {id:'lauf3', date: Date.now()-600000, planName:'Tag A',
+                exercises:[{name:'Kniebeuge', sets:[{weight:60, reps:5, done:true}]}]};
+      const b = document.createElement('button');
+      b.setAttribute('data-delprog', programs[0].id); document.body.appendChild(b);
+      b.click(); b.click(); b.remove();
+      if (!active || programs.length !== 1) return 'ohne Fenster geloescht';
+      const m = document.getElementById('modal'), ja = m.querySelector('[data-act="verwerfen:ja"]');
+      if (!m.classList.contains('show') || !ja) return 'kein Fenster mit der Frage';
+      ja.click();
+      return (active === null && programs.length === 0) || 'nach dem Ja nicht geloescht';
+    } finally {
+      closeModal(); active = aV; programs = pV; profile.prog = prV; bindPlans(); save(); view = vV; render();
     }
   });
   /* 🔴 v0.150: der geteilte Link traegt den Absender („von Tim"). Nur den Benutzernamen -- die Mail-Adresse darf nie
@@ -2379,6 +2429,7 @@ window.addEventListener('unhandledrejection', e => {
     const selbst = app.querySelector('[data-act="ob:manual"]');
     if (!selbst) return 'kein „Selbst anlegen"';
     selbst.click();
+    obDraft.name = 'Test'; app.querySelector('[data-act="ob:manuellAnlegen"]').click();
     return tourDa() || 'keine Einfuehrung nach „Selbst anlegen"';
   }));
   /* ⚠️ Wer den Assistenten spaeter noch einmal durchlaeuft (neuer Plan), hat die
