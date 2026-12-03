@@ -4,6 +4,23 @@ Neueste zuerst. Jede Zeile nennt den Commit, damit man zurückfindet.
 
 ## 2026-12-03
 
+### v0.157 — Volumen: Säulen fahren hoch, Empfehlung nach Erfahrung, Info zum Aufwärmsatz
+
+Karl: *„wenn mann die seite mit dem volumen aufklappt sollen die balken so animiert hochgehen und wenn mann zwischen eigen
+und was anderem zwistchet auch"*, zu „empfohlen": *„ansich eine gute idee würde ich aufgrund der erfahrung machen"*, dann
+*„empfolene stufe auswählen … das darunter nur anzeigen wenn mann den balken auswählt"*. Als Video gezeigt, Karl:
+**„So passt"**.
+
+- **Säulen fahren hoch:** beim Öffnen nacheinander, beim Wechsel zu Eigen und zurück auf die neue Höhe. Der
+  Schalter darunter bleibt dabei an seinem Platz. Bei „weniger Bewegung" im Handy steht alles sofort da.
+- **Empfohlen nach Erfahrung:** Anfänger Wenig, Fortgeschritten Mittleres, Erfahren Viel. Die Stufe ist gleich gewählt;
+  dieselbe Erfahrung nochmal antippen überschreibt eine eigene Wahl nicht. Bisher stand bei Anfängern Mittel.
+- **Beschriftung:** „Wenig / Mittleres / Viel / Eigenes Volumen". Sätze, Wdh und Übungen stehen nur auf der gewählten
+  Säule: der Name rutscht hoch, der kleine Text taucht darunter auf, beim Abwählen rückwärts.
+- **Aufwärmsatz** steht über „empfohlen", das „i" daneben öffnet ein Fenster mit dem Sinn dahinter. Die ganze Zeile
+  schaltet weiter um.
+- Zwei Prüfungen auf die neue Empfehlung umgestellt, 876 grün.
+
 ### v0.156 — Assistent: 1 bis 7 mal pro Woche, keine Tage vorausgewählt
 
 Karl: *„bei wie oft die woche gehst du ins gym sollen auch 1 oder 7 tage gehen und auf der nächsten seite sollen keine

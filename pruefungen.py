@@ -7740,21 +7740,21 @@ window.addEventListener('unhandledrejection', e => {
   }));
   const empfBei = (akt) => { const b = app.querySelector('[data-act="' + akt + '"]');
     return !!(b && b.querySelector('.ob-empf')); };
-  t('Anfaenger: Viel Volumen und Aufwaermsatz empfohlen, Aufwaermsatz vorausgewaehlt', () => mitOnboard(() => {
+  t('Anfaenger: Wenig Volumen und Aufwaermsatz empfohlen, Aufwaermsatz vorausgewaehlt', () => mitOnboard(() => {
     obDraft.warm = false;
     klick('ob:next'); klick('ob:erf:anfaenger');
     if(!obDraft.warm) return 'Aufwaermsatz nicht vorausgewaehlt';
     obStep = 4; renderOnboard();
-    if(!empfBei('ob:vol:high')) return 'Viel Volumen nicht empfohlen';
-    if(empfBei('ob:vol:low') || empfBei('ob:vol:viel')) return 'falsche Option empfohlen';
+    if(!empfBei('ob:vol:low')) return 'Wenig Volumen nicht empfohlen';
+    if(empfBei('ob:vol:high') || empfBei('ob:vol:viel')) return 'falsche Option empfohlen';
     return !!app.querySelector('.ob-warm .ob-empf') || 'Aufwaermsatz nicht empfohlen';
   }));
-  t('Andere: nur der Aufwaermsatz empfohlen, nichts vorausgewaehlt', () => mitOnboard(() => {
+  t('Erfahren: Viel Volumen empfohlen, Aufwaermsatz nicht vorausgewaehlt', () => mitOnboard(() => {
     obDraft.warm = false;
     klick('ob:next'); klick('ob:erf:erfahren');
     if(obDraft.warm) return 'Aufwaermsatz wurde vorausgewaehlt';
     obStep = 4; renderOnboard();
-    if(empfBei('ob:vol:high')) return 'Viel Volumen empfohlen, obwohl kein Anfaenger';
+    if(!empfBei('ob:vol:viel') || empfBei('ob:vol:low')) return 'falsche Stufe empfohlen';
     return !!app.querySelector('.ob-warm .ob-empf') || 'Aufwaermsatz nicht empfohlen';
   }));
   t('Ohne Namen kein Plan, das Feld wird rot', () => mitOnboard(() => {

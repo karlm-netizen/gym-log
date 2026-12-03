@@ -50,7 +50,7 @@ var SPLASH_HOECHSTENS = 5000;
 /* ---------- Wie lange der Schirm MINDESTENS steht (23.08.2026) */
 /* ⚠️ Gezaehlt wird ab dem OEFFNEN der Seite, nicht ab dem Fertigwerden. */
 /* ⚠️ Muss unter SPLASH_HOECHSTENS liegen, sonst laufen zwei Uhren gegeneinander: die Obergrenze raeumte den Schirm weg, waehrend die Mindestzeit ihn noch haelt. */
-var APP_FASSUNG = 'v0.156';
+var APP_FASSUNG = 'v0.157';
 function splashFassung(){ return 'Beta-Version · ' + APP_FASSUNG; }
 var NEUE_FASSUNG_KEY = 'gymlog:neue-fassung';
 var NEUE_FASSUNG = false;
@@ -414,16 +414,18 @@ setTimeout(function(){
   /* v0.155: „Wie trainierst du" (Säulen) und „Lieblingsübungen" (Muskel-Kacheln) */
   .mascot .bubble b.mark{color:var(--accent)}
   .ob-vol{min-height:100%; display:flex; flex-direction:column; justify-content:center; gap:14px; padding:2px 1px; box-sizing:border-box}
-  .ob-saeulen{display:flex; align-items:flex-end; gap:9px; height:316px; flex:0 0 auto}
+  .ob-saeulen{display:flex; align-items:flex-end; gap:9px; height:316px; box-sizing:border-box; padding-top:20px; flex:0 0 auto}      /* oben Platz für „empfohlen" über der höchsten Säule */
   .ob-saeulen.kurz{height:156px}
   .ob-saeulen button{position:relative; flex:1 1 0; min-width:0; border-radius:22px; display:flex; flex-direction:column; justify-content:flex-end; align-items:center;
     gap:5px; padding:0 2px 18px; color:var(--txt); background:linear-gradient(160deg,var(--card2),var(--card)); border:1px solid var(--line)}
   .ob-saeulen.kurz button{padding-bottom:14px}
-  .ob-saeulen b{font-size:17px; font-weight:800} .ob-saeulen span{font-size:12.5px; font-weight:600; line-height:1.5; color:var(--muted); text-align:center}
+  .ob-saeulen b{display:block; font-size:15px; font-weight:800; line-height:1.2; text-align:center}
+  .ob-saeule-name{display:flex; flex-direction:column; align-items:center; gap:5px}
+  .ob-saeulen span{font-size:12.5px; font-weight:600; line-height:1.5; text-align:center}
+  .ob-saeulen .geht{position:absolute; left:0; right:0; bottom:18px}      /* der alte kleine Text, während er verschwindet */
   .ob-saeulen .eigen{border-style:dashed}
   .ob-saeulen .on{color:var(--accent-ink); border-color:transparent; background:linear-gradient(180deg,color-mix(in srgb,var(--accent) 70%,#fff),var(--accent));
     box-shadow:0 10px 34px color-mix(in srgb,var(--accent) 32%,transparent)}
-  .ob-saeulen .on span{color:var(--accent-ink)}
   .ob-saeulen .ob-empf{position:absolute; bottom:calc(100% + 6px); left:50%; transform:translateX(-50%)}
   .ob-felder{display:grid; grid-template-columns:1fr 1fr; gap:10px; flex:0 0 auto}
   .ob-feld{border-radius:18px; height:68px; box-sizing:border-box; padding:9px 7px; text-align:center; display:flex; align-items:center; justify-content:space-between;
@@ -432,7 +434,11 @@ setTimeout(function(){
   .ob-feld button{width:44px; height:44px; border-radius:50%; flex:0 0 auto; font-size:24px; line-height:1; color:var(--txt); background:var(--card2); border:1px solid var(--line)}
   .ob-warm{display:flex; align-items:center; justify-content:space-between; width:100%; padding:15px 18px; border-radius:20px; font-size:16px; font-weight:700;
     text-align:left; color:var(--txt); background:linear-gradient(160deg,var(--card2),var(--card)); border:1px solid var(--line); flex:0 0 auto; box-sizing:border-box}
-  .ob-warm .ob-empf{text-align:left; margin-bottom:2px}
+  .ob-warm .ob-empf{text-align:left; margin-top:2px}
+  .ob-warm-titel{display:flex; align-items:center; gap:2px; height:24px}
+  /* Das „i" ist 22 px groß, die Tippfläche 44 px (Rand durchsichtig, zählt aber nicht zum Platz) */
+  .ob-info{background:none; width:44px; height:44px; margin:-10px 0; flex:0 0 auto; display:flex; align-items:center; justify-content:center; color:var(--accent); padding:1px 0 0}
+  .ob-saeulen.waechst button{overflow:hidden}
   .ob-reiter{display:flex; padding:4px; gap:4px; border-radius:99px; background:linear-gradient(160deg,var(--card2),var(--card)); border:1px solid var(--line)}
   .ob-reiter button{flex:1; height:44px; border-radius:99px; font-size:14px; font-weight:700; color:var(--muted); background:none}
   .ob-reiter .on{background:var(--accent); color:var(--accent-ink)}
@@ -1692,7 +1698,7 @@ function groupsOf(key){ return DAYGROUPS[key] || ['push','pull','legs']; }
    ⚠️ 'high' heißt im Speicher weiter so und ist heute „Mittel" (3 × 8–12): so ändert sich an bestehenden Plänen nichts.
    ⚠️ An der ÜBUNG steht nur der Wdh-Bereich: 'low' (6–10), 'high' (8–12) oder 'von-bis' wie '8-14'. Ältere Fassungen der
    App kennen 'von-bis' nicht und zeigen dafür 8–12. */
-const VOL={ low:{name:'Wenig',s:2,r:[6,10],u:5}, high:{name:'Mittel',s:3,r:[8,12],u:6}, viel:{name:'Viel',s:4,r:[8,14],u:6} };
+const VOL={ low:{name:'Wenig Volumen',s:2,r:[6,10],u:5}, high:{name:'Mittleres Volumen',s:3,r:[8,12],u:6}, viel:{name:'Viel Volumen',s:4,r:[8,14],u:6} };
 const VOL_GRENZEN={s:[1,8], lo:[1,30], hi:[1,40], u:[2,6]};      // u bis 6: mehr Übungen hat DAYPOOL je Training nicht
 function volEigenVon(x){ const z=(k,v)=>{ const n=x&&x[k]!=null?Math.round(+x[k]):v;
     return Math.min(VOL_GRENZEN[k][1], Math.max(VOL_GRENZEN[k][0], Number.isFinite(n)?n:v)); };
@@ -1700,7 +1706,7 @@ function volEigenVon(x){ const z=(k,v)=>{ const n=x&&x[k]!=null?Math.round(+x[k]
 function volEigenStellen(x,k,um){ const r=volEigenVon(x); if(!VOL_GRENZEN[k]) return r; r[k]+=um;
   if(k==='lo' && r.lo>r.hi) r.hi=r.lo; if(k==='hi' && r.hi<r.lo) r.lo=r.hi; return volEigenVon(r); }
 function volStufe(k,eigen){ if(k!=='eigen') return VOL[k]||VOL.high;
-  const e=volEigenVon(eigen); return {name:'Eigen', s:e.s, r:[e.lo,e.hi], u:e.u}; }
+  const e=volEigenVon(eigen); return {name:'Eigenes Volumen', s:e.s, r:[e.lo,e.hi], u:e.u}; }
 function profilStufe(){ return volStufe(profile.vol, profile.volEigen); }
 function volAusBereich(v){ const m=/^(\d{1,2})-(\d{1,2})$/.exec(String(v)); if(!m || +m[1]<1 || +m[2]<+m[1]) return 'high';
   const b=+m[1]+'-'+(+m[2]); return b==='6-10'?'low':b==='8-12'?'high':b; }
@@ -2468,7 +2474,7 @@ function obTageSpruch(d){
    drücks dann in die andere richtung"): Plus rollt nach unten, Minus nach oben. Läuft NACH renderOnboard: die neue Zahl steht schon da, die alte kommt nur für die Bewegung dazu und geht danach wieder. */
 function obRollen(alt, neu){
   const r=app.querySelector('.ob-rolle'); if(!r || alt===neu || !r.animate) return;
-  if(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  if(wenigBewegung()) return;
   const neuEl=r.firstElementChild, altEl=document.createElement('span'); altEl.textContent=alt; altEl.setAttribute('aria-hidden','true');
   r.appendChild(altEl);
   const o={duration:420, easing:'cubic-bezier(.35,.6,.2,1)', fill:'both'};
@@ -2479,6 +2485,8 @@ function obRollen(alt, neu){
 /* v0.152: obManuell = im ersten Schritt „Ich leg selbst an" gewählt, jetzt fragt Brock nach dem Namen. */
 let obManuell=false;
 const OB_REGLER='<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg>';
+/* v0.157 (Karl zu „empfohlen" über dem Volumen: „ansich eine gute idee würde ich aufgrund der erfahrung machen"). */
+const OB_EMPF={anfaenger:'low', fortgeschritten:'high', erfahren:'viel'};
 let obFavTab='push';                    // offener Reiter bei den Lieblingsübungen
 /* Der letzte Schritt des Assistenten, seit v0.152 als eigene Funktion (auch aus dem Fenster „laufende Einheit
    verwerfen?" heraus). Neuer Trainingsplan statt Ersetzen: bestehende Pläne bleiben, der neue wird der aktuelle. */
@@ -2494,10 +2502,47 @@ function obAbschliessen(){
 // Neu zeichnen im selben Schritt, ohne nach oben zu springen
 function obNeuHalten(){ const k=app.querySelector('.kob-inhalt'), y=k?k.scrollTop:0; renderOnboard();
   const n=app.querySelector('.kob-inhalt'); if(n) n.scrollTop=y; }
+/* ---------- Säulen fahren hoch (v0.157)
+   Karl: „wenn mann die seite mit dem volumen aufklappt sollen die balken so animiert hochgehen und wenn mann zwischen eigen
+   und was anderem zwistchet auch". Immer erst zeichnen, dann von der alten auf die neue Höhe fahren: was am Ende dasteht,
+   kommt aus renderOnboard, die Bewegung legt sich nur darüber. Reihe, Regler und Lücke fahren gleich schnell, darum
+   bleibt der Schalter darunter an seinem Platz. */
+function wenigBewegung(){ return !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); }
+function obVolStand(){ const r=app.querySelector('.ob-saeulen'); if(!r) return null; const k=[...r.children];
+  return {reihe:r.getBoundingClientRect().height, regler:app.querySelector('.ob-felder'),
+          hoehen:k.map(b=>b.getBoundingClientRect().height), texte:k.map(b=>b.querySelector('span:not(.geht)')),
+          tief:k.map(b=>b.getBoundingClientRect().bottom - b.querySelector('.ob-saeule-name').getBoundingClientRect().bottom)}; }
+function obSaeulenFahren(alt){
+  const r=app.querySelector('.ob-saeulen'); if(!r || !r.animate || wenigBewegung()) return;
+  const neu=obVolStand(), weich='cubic-bezier(.3,.75,.25,1)', ms=alt?380:620, umbau=!!alt && Math.abs(alt.reihe-neu.reihe)>1;
+  if(!alt || neu.hoehen.some((h,i)=>Math.abs(h-alt.hoehen[i])>1)){
+    r.classList.add('waechst');
+    const laeufe=[...r.children].map((b,i)=>b.animate([{height:(alt?alt.hoehen[i]:0)+'px'},{height:neu.hoehen[i]+'px'}],
+      {duration:ms, delay:alt?0:i*70, easing:weich, fill:'backwards'}));
+    Promise.all(laeufe.map(x=>x.finished)).then(()=>{ r.classList.remove('waechst');
+      const m=r.querySelector('.ob-empf'); if(m) m.animate([{opacity:0},{opacity:1}],{duration:220}); }).catch(()=>{});
+  }
+  if(umbau){
+    r.animate([{height:alt.reihe+'px'},{height:neu.reihe+'px'}], {duration:ms, easing:weich});
+    const zu={height:'0px', marginTop:'-14px', opacity:0}, auf={height:'146px', marginTop:'0px', opacity:1}, o={duration:ms, easing:weich, fill:'both'};
+    if(neu.regler){ neu.regler.style.overflow='hidden'; neu.regler.animate([zu,auf],{duration:ms, easing:weich}).onfinish=()=>{ neu.regler.style.overflow=''; }; }
+    else if(alt.regler){ const geist=alt.regler; geist.inert=true; geist.style.overflow='hidden'; r.after(geist);      // die alten Regler klappen noch zu, dann sind sie weg
+      geist.animate([auf,zu],o).onfinish=()=>geist.remove(); }
+  }
+  /* Karl: „wenn mann den balken dann antippt geht die schrift so nachoben und der kleine text taucht darunter auf".
+     Beim Abwählen dasselbe rückwärts. tief = Abstand Name zu Säulenfuß, also unabhängig davon, ob die Säule gerade wächst. */
+  if(alt) [...r.children].forEach((b,i)=>{ const o={duration:320, easing:weich}, weg=neu.tief[i]-alt.tief[i], da=neu.texte[i], vorher=alt.texte[i];
+    const unten={opacity:0, transform:'translateY(12px)'}, oben={opacity:1, transform:'none'};
+    if(Math.abs(weg)>1) b.querySelector('.ob-saeule-name').animate([{transform:`translateY(${weg}px)`},{transform:'none'}], o);
+    if(da && !vorher) da.animate([unten,oben], o);
+    if(!da && vorher && !umbau){ const g=vorher.cloneNode(true); g.className='geht'; b.appendChild(g);
+      g.animate([oben,unten],{...o, fill:'both'}).onfinish=()=>g.remove(); } });
+}
+function obVolNeu(){ const alt=obVolStand(); obNeuHalten(); obSaeulenFahren(alt); }
 function startOnboard(){ obStep=0; obManuell=false; obFavTab='push';
   if(view!=='onboard') obReturn=(view==='settings'||view==='plans'||view==='progs'||view==='training')?view:'home';
   obDraft={ n:obAnzahl(profile.days&&profile.days.length), days:[],
-            vol:profile.vol||'high', volE:volEigenVon(profile.volEigen), warm:!!profile.warmup, favs:(profile.favs||[]).slice(),
+            vol:OB_EMPF[profile.erfahrung]||profile.vol||'high', volE:volEigenVon(profile.volEigen), warm:!!profile.warmup, favs:(profile.favs||[]).slice(),
             erfahrung: profile.erfahrung || null, name:'' };
   view='onboard'; render(); }
 // Beim allerersten Mal (frisch registriert) gibt es keinen Ausweg — danach schon.
@@ -2557,17 +2602,19 @@ function renderOnboard(){
   /* v0.155 (Karl: „es soll mittel viel und wenig volumen geben", Wahl Säulen, „und eine kategorie wo du es selber
      einstellen kannst"). Die Höhe ist echt: Sätze × Übungen je Training. Bei „Eigen" werden die Säulen kürzer und die
      Regler stehen darunter -- zusammen gleich hoch, der Schalter bleibt an seinem Platz. */
-  else if(obStep===4){ const anf=d.erfahrung==='anfaenger', eig=d.vol==='eigen';
+  else if(obStep===4){ const eig=d.vol==='eigen';
     const feld=(k,l)=>`<div class="ob-feld"><button data-act="ob:ve:${k}:-1" aria-label="${l} weniger">−</button>
       <div><b>${d.volE[k]}</b><span>${l}</span></div><button data-act="ob:ve:${k}:1" aria-label="${l} mehr">+</button></div>`;
     h+=`<div class="ob-vol">
     <div class="ob-saeulen ${eig?'kurz':''}">${Object.keys(VOL).concat('eigen').map(k=>{ const st=volStufe(k,d.volE);
-      return `<button class="${d.vol===k?'on':''} ${k}" style="height:${Math.min(100,Math.max(48,Math.round(24+76*st.s*st.u/24)))}%" data-act="ob:vol:${k}" aria-pressed="${d.vol===k}">${
-        anf&&k==='high'?'<small class="ob-empf">empfohlen</small>':''}${k==='eigen'?OB_REGLER:''}<b>${st.name}</b>${
-        eig?'':`<span>${k==='eigen'?'selbst<br>einstellen':`${st.s} × ${st.r[0]}–${st.r[1]}<br>${st.u} Übungen`}</span>`}</button>`; }).join('')}</div>
+      return `<button class="${d.vol===k?'on':''} ${k}" style="height:${Math.min(100,Math.max(k==='eigen'?68:48,Math.round(24+76*st.s*st.u/24)))}%" data-act="ob:vol:${k}" aria-pressed="${d.vol===k}">${
+        OB_EMPF[d.erfahrung]===k?'<small class="ob-empf">empfohlen</small>':''}<div class="ob-saeule-name">${k==='eigen'?OB_REGLER:''}<b>${st.name.replace(' ','<br>')}</b></div>${
+        d.vol===k && !eig ? `<span>${st.s} × ${st.r[0]}–${st.r[1]}<br>${st.u} Übungen</span>` : ''}</button>`; }).join('')}</div>
     ${eig?`<div class="ob-felder">${feld('s','Sätze')}${feld('u','Übungen')}${feld('lo','Wdh von')}${feld('hi','Wdh bis')}</div>`:''}
-    <button class="ob-warm" data-act="ob:warm:${d.warm?0:1}" role="switch" aria-checked="${!!d.warm}">
-      <span><small class="ob-empf">empfohlen</small>Aufwärmsatz</span><span class="schalter ${d.warm?'an':''}" aria-hidden="true"><i></i></span></button>
+    <div class="ob-warm" data-act="ob:warm:${d.warm?0:1}">
+      <div><div class="ob-warm-titel">Aufwärmsatz<button class="ob-info" data-act="ob:warminfo" aria-label="Was bringt ein Aufwärmsatz?"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="12" r="10.6" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="12" cy="7.6" r="1.35" fill="currentColor"/><path d="M12 11.2v5.6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button></div>
+        <small class="ob-empf">empfohlen</small></div>
+      <button class="schalter ${d.warm?'an':''}" data-act="ob:warm:${d.warm?0:1}" role="switch" aria-checked="${!!d.warm}" aria-label="Aufwärmsatz"><i></i></button></div>
     </div>${obNav()}`; }
 
   /* v0.155 (Karls Wahl „Muskel-Kacheln"): die Frage steht bei Brock, hier nur Reiter und Kacheln. */
@@ -4268,8 +4315,8 @@ async function antwortGelesen(id){
 }
 
 let toastT; function toast(m){ const t=document.getElementById('toast'); t.textContent=m; t.classList.add('show'); clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove('show'),1800); }
-function showModal(html){ keyDialogAufloesen();      // ein offener Schluessel-Dialog wird sonst stumm weggeraeumt
-  const m=document.getElementById('modal'); m.innerHTML=`<div class="modal-box">${html}<button class="btn primary" data-act="closemodal" style="margin-top:16px">Weiter</button></div>`; m.classList.add('show'); }
+function showModal(html, knopf){ keyDialogAufloesen();      // ein offener Schluessel-Dialog wird sonst stumm weggeraeumt
+  const m=document.getElementById('modal'); m.innerHTML=`<div class="modal-box">${html}<button class="btn primary" data-act="closemodal" style="margin-top:16px">${knopf||'Weiter'}</button></div>`; m.classList.add('show'); }
 function closeModal(){ keyDialogAufloesen(); document.getElementById('modal').classList.remove('show'); }
 
 /* ---------- Plan umbenennen (v0.152) */
@@ -5349,12 +5396,15 @@ document.addEventListener('click',ev=>{
     if(!nm){ const f=document.getElementById('obName'); if(f){ f.classList.add('fehlt'); f.focus(); } }
     else { const pr=neuerPlan(nm, []); programs.push(pr); obManuell=false;
       save(); editProgId=pr.id; view='plans'; render(); toast(`„${nm}" angelegt`); } }
-  else if(a==='ob:next'){ obStep=Math.min(OB_LAST,obStep+1); renderOnboard(); }
-  else if(a==='ob:back'){ if(obStep>0){ obStep--; renderOnboard(); }
+  else if(a==='ob:next'){ obStep=Math.min(OB_LAST,obStep+1); renderOnboard(); if(obStep===4) obSaeulenFahren(null); }
+  else if(a==='ob:back'){ if(obStep>0){ obStep--; renderOnboard(); if(obStep===4) obSaeulenFahren(null); }
     else if(obCanLeave()){ view=obReturn; render(); } }                  // frisch registriert: kein Ausstieg
   else if(a==='ob:cancel'){ if(obCanLeave()){ view=obReturn; render(); toast('Nichts geändert'); } }
   /* ⚠️ "Anfänger" setzt 3 Tage / Ganzkörper nur VORAUS -- die Voreinstellung, änderbar, die Karl am 02.09.2026 wollte. */
-  else if(a&&a.startsWith('ob:erf:')){ obDraft.erfahrung=a.slice(7);
+  /* v0.157 (Karl: „empfolene stufe auswählen"): die Erfahrung wählt die passende Volumen-Stufe vor. Nochmal dieselbe
+     antippen ändert nichts, eine eigene Wahl danach bleibt also stehen. */
+  else if(a&&a.startsWith('ob:erf:')){ if(obDraft.erfahrung!==a.slice(7)) obDraft.vol=OB_EMPF[a.slice(7)]||obDraft.vol;
+    obDraft.erfahrung=a.slice(7);
     if(obDraft.erfahrung==='anfaenger'){ obDraft.n=3; obDraft.days=[]; obDraft.warm=true; }
     renderOnboard(); }
   else if(a&&a.startsWith('ob:n:')){ const alt=obDraft.n; obDraft.n=obAnzahl(a.slice(5));
@@ -5365,9 +5415,13 @@ document.addEventListener('click',ev=>{
     /* Eigen startet mit den Werten der Stufe, die gerade gewählt war -- außer es gibt schon eigene. */
     if(v==='eigen' && obDraft.vol!=='eigen' && !profile.volEigen && !obDraft.volEselbst){ const s=volStufe(obDraft.vol);
       obDraft.volE=volEigenVon({s:s.s, lo:s.r[0], hi:s.r[1], u:s.u}); }
-    obDraft.vol=v; obNeuHalten(); }
-  else if(a&&a.startsWith('ob:ve:')){ const [,,k,um]=a.split(':'); obDraft.volE=volEigenStellen(obDraft.volE,k,+um); obDraft.volEselbst=true; obNeuHalten(); }
+    obDraft.vol=v; obVolNeu(); }
+  else if(a&&a.startsWith('ob:ve:')){ const [,,k,um]=a.split(':'); obDraft.volE=volEigenStellen(obDraft.volE,k,+um); obDraft.volEselbst=true; obVolNeu(); }
   else if(a&&a.startsWith('ob:ft:')){ if(FAVTAB[a.slice(6)]) obFavTab=a.slice(6); renderOnboard(); }
+  else if(a==='ob:warminfo'){ showModal(`<b style="font-size:18px">Aufwärmsatz</b><div style="text-align:left;line-height:1.55;margin-top:12px">
+    <p>Vor jeder Übung ein lockerer Satz mit rund <b>70 %</b> von deinem Arbeitsgewicht.</p>
+    <p style="margin-top:10px">Muskeln und Gelenke werden warm, du gehst die Bewegung einmal sauber durch, und der erste schwere Satz läuft besser.</p>
+    <p style="margin-top:10px">Er zählt nicht als Arbeitssatz.</p></div>`, 'Verstanden'); }
   else if(a&&a.startsWith('ob:warm:')){ obDraft.warm=a.slice(8)==='1'; obNeuHalten(); }
   else if(a==='ob:finish' && !(obDraft.name||'').trim()){ const f=document.getElementById('obName');
     if(f){ f.classList.add('fehlt'); f.scrollIntoView({block:'center', behavior:'smooth'}); f.focus({preventScroll:true}); } }
