@@ -4,6 +4,10 @@ Neueste zuerst. Jede Zeile nennt den Commit, damit man zurückfindet.
 
 ## 2026-12-03
 
+### v0.153 — Assistent: „Abbrechen" in Rot, ohne Zusatz
+
+Karl: *„alles so lassen weg und das abbrechen rot"*. Gilt in allen Schritten des Assistenten.
+
 ### v0.152 — Nur noch „+ Neuen Plan anlegen", Umbenennen per Tipp auf den Titel
 
 Karl: *„Name des Trainingsplans raus damit"* und *„es soll nur noch neuen plan anlegen geben dann öffnet sich dieses

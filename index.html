@@ -50,7 +50,7 @@ var SPLASH_HOECHSTENS = 5000;
 /* ---------- Wie lange der Schirm MINDESTENS steht (23.08.2026) */
 /* ⚠️ Gezaehlt wird ab dem OEFFNEN der Seite, nicht ab dem Fertigwerden. */
 /* ⚠️ Muss unter SPLASH_HOECHSTENS liegen, sonst laufen zwei Uhren gegeneinander: die Obergrenze raeumte den Schirm weg, waehrend die Mindestzeit ihn noch haelt. */
-var APP_FASSUNG = 'v0.152';
+var APP_FASSUNG = 'v0.153';
 function splashFassung(){ return 'Beta-Version · ' + APP_FASSUNG; }
 var NEUE_FASSUNG_KEY = 'gymlog:neue-fassung';
 var NEUE_FASSUNG = false;
@@ -2434,7 +2434,7 @@ function renderOnboard(){
     <h2 style="margin-top:0">Leg einen Trainingsplan an</h2>
     <button class="ob-opt einzeilig" data-act="ob:next"><b>Wir bauen ihn zusammen</b></button>
     <button class="ob-opt einzeilig" data-act="ob:manual"><b>Ich leg selbst an</b></button>
-    </div>${KOB_MARKE}${obCanLeave()?`<div class="kob-nav"><button class="link" data-act="ob:cancel" style="width:100%;text-align:center">Abbrechen — alles so lassen</button></div>`:''}`; }
+    </div>${KOB_MARKE}${obCanLeave()?`<div class="kob-nav"><button class="link" data-act="ob:cancel" style="width:100%;text-align:center;color:var(--danger)">Abbrechen</button></div>`:''}`; }
 
   else if(obStep===1){ h+=`<div class="card">
     <h2 style="margin-top:0">Wie lange trainierst du schon?</h2>
@@ -2493,14 +2493,14 @@ function renderOnboard(){
     </div>${KOB_MARKE}<div class="kob-nav">
       <button class="btn primary" style="width:100%" data-act="ob:finish">Plan erstellen</button>
       <button class="link" data-act="ob:back" style="width:100%;text-align:center;margin-top:12px">Zurück</button>
-      ${obCanLeave()?`<button class="link" data-act="ob:cancel" style="width:100%;text-align:center;margin-top:8px">Abbrechen — alles so lassen</button>`:''}</div>`; }
+      ${obCanLeave()?`<button class="link" data-act="ob:cancel" style="width:100%;text-align:center;margin-top:8px;color:var(--danger)">Abbrechen</button>`:''}</div>`; }
 
   app.innerHTML=kobSchluss(h);
 }
 function obNav(disabled){ return KOB_MARKE + `<div class="kob-nav"><div class="fab-row">
   <button class="btn ghost" data-act="ob:back">Zurück</button>
   <button class="btn primary" data-act="ob:next" ${disabled?'disabled style="opacity:.45"':''}>Weiter</button></div>
-  ${obCanLeave()?`<button class="link" data-act="ob:cancel" style="width:100%;text-align:center;margin-top:12px">Abbrechen — alles so lassen</button>`:''}</div>`; }
+  ${obCanLeave()?`<button class="link" data-act="ob:cancel" style="width:100%;text-align:center;margin-top:12px;color:var(--danger)">Abbrechen</button>`:''}</div>`; }
 function splitFuer(n, anfaenger){
   if(anfaenger && n===3) return SPLITS_ANFAENGER;
   return SPLITS[Math.min(6,Math.max(2,n))]||SPLITS[3];
