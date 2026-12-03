@@ -50,7 +50,7 @@ var SPLASH_HOECHSTENS = 5000;
 /* ---------- Wie lange der Schirm MINDESTENS steht (23.08.2026) */
 /* ⚠️ Gezaehlt wird ab dem OEFFNEN der Seite, nicht ab dem Fertigwerden. */
 /* ⚠️ Muss unter SPLASH_HOECHSTENS liegen, sonst laufen zwei Uhren gegeneinander: die Obergrenze raeumte den Schirm weg, waehrend die Mindestzeit ihn noch haelt. */
-var APP_FASSUNG = 'v0.154';
+var APP_FASSUNG = 'v0.155';
 function splashFassung(){ return 'Beta-Version · ' + APP_FASSUNG; }
 var NEUE_FASSUNG_KEY = 'gymlog:neue-fassung';
 var NEUE_FASSUNG = false;
@@ -249,6 +249,7 @@ setTimeout(function(){
   .set.done .target{opacity:.5}
   .ex-name{min-width:0}
   .ex-vol{display:grid; grid-template-columns:1fr 1fr; gap:6px}
+  .ex-vol.drei{grid-template-columns:repeat(3,1fr); gap:5px}
   .ex-vol .chip{padding:11px 0; text-align:center; font-size:12.5px}
   .chip[disabled]{opacity:.35}
   .check{width:44px;height:42px; border-radius:10px; background:var(--card2); border:1px solid var(--line);
@@ -410,6 +411,37 @@ setTimeout(function(){
     -webkit-mask-image:linear-gradient(transparent,#000 16%,#000 84%,transparent); mask-image:linear-gradient(transparent,#000 16%,#000 84%,transparent)}
   .ob-rolle span{position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:148px; line-height:1;
     font-weight:800; color:var(--accent); font-variant-numeric:tabular-nums}
+  /* v0.155: „Wie trainierst du" (Säulen) und „Lieblingsübungen" (Muskel-Kacheln) */
+  .mascot .bubble b.mark{color:var(--accent)}
+  .ob-vol{min-height:100%; display:flex; flex-direction:column; justify-content:center; gap:14px; padding:2px 1px; box-sizing:border-box}
+  .ob-saeulen{display:flex; align-items:flex-end; gap:9px; height:316px; flex:0 0 auto}
+  .ob-saeulen.kurz{height:156px}
+  .ob-saeulen button{position:relative; flex:1 1 0; min-width:0; border-radius:22px; display:flex; flex-direction:column; justify-content:flex-end; align-items:center;
+    gap:5px; padding:0 2px 18px; color:var(--txt); background:linear-gradient(160deg,var(--card2),var(--card)); border:1px solid var(--line)}
+  .ob-saeulen.kurz button{padding-bottom:14px}
+  .ob-saeulen b{font-size:17px; font-weight:800} .ob-saeulen span{font-size:12.5px; font-weight:600; line-height:1.5; color:var(--muted); text-align:center}
+  .ob-saeulen .eigen{border-style:dashed}
+  .ob-saeulen .on{color:var(--accent-ink); border-color:transparent; background:linear-gradient(180deg,color-mix(in srgb,var(--accent) 70%,#fff),var(--accent));
+    box-shadow:0 10px 34px color-mix(in srgb,var(--accent) 32%,transparent)}
+  .ob-saeulen .on span{color:var(--accent-ink)}
+  .ob-saeulen .ob-empf{position:absolute; bottom:calc(100% + 6px); left:50%; transform:translateX(-50%)}
+  .ob-felder{display:grid; grid-template-columns:1fr 1fr; gap:10px; flex:0 0 auto}
+  .ob-feld{border-radius:18px; height:68px; box-sizing:border-box; padding:9px 7px; text-align:center; display:flex; align-items:center; justify-content:space-between;
+    background:linear-gradient(160deg,var(--card2),var(--card)); border:1px solid var(--line)}
+  .ob-feld b{display:block; font-size:22px; font-weight:800; line-height:1.2; font-variant-numeric:tabular-nums} .ob-feld span{font-size:12px; font-weight:600; color:var(--muted)}
+  .ob-feld button{width:44px; height:44px; border-radius:50%; flex:0 0 auto; font-size:24px; line-height:1; color:var(--txt); background:var(--card2); border:1px solid var(--line)}
+  .ob-warm{display:flex; align-items:center; justify-content:space-between; width:100%; padding:15px 18px; border-radius:20px; font-size:16px; font-weight:700;
+    text-align:left; color:var(--txt); background:linear-gradient(160deg,var(--card2),var(--card)); border:1px solid var(--line); flex:0 0 auto; box-sizing:border-box}
+  .ob-warm .ob-empf{text-align:left; margin-bottom:2px}
+  .ob-reiter{display:flex; padding:4px; gap:4px; border-radius:99px; background:linear-gradient(160deg,var(--card2),var(--card)); border:1px solid var(--line)}
+  .ob-reiter button{flex:1; height:44px; border-radius:99px; font-size:14px; font-weight:700; color:var(--muted); background:none}
+  .ob-reiter .on{background:var(--accent); color:var(--accent-ink)}
+  .ob-fav{display:flex; flex-direction:column; gap:12px; padding:2px 1px}
+  .ob-kacheln{display:grid; grid-template-columns:1fr 1fr; gap:9px}
+  .ob-kacheln button{height:103px; border-radius:20px; display:flex; align-items:center; gap:8px; padding:8px 10px 8px 8px; text-align:left; font-size:13.5px; font-weight:700;
+    line-height:1.25; color:var(--txt); background:linear-gradient(160deg,var(--card2),var(--card)); border:1px solid var(--line); min-width:0}
+  .ob-kacheln span{min-width:0; overflow-wrap:anywhere} .ob-kacheln svg.mk{flex:0 0 auto}
+  .ob-kacheln .on{border-color:var(--accent); box-shadow:inset 0 0 0 1px var(--accent)}
   .ob-oft-text{font-size:17px; font-weight:600; color:var(--muted); text-align:center}
   .ob-oft-woche{display:flex; gap:7px; width:100%; padding:0 6px; box-sizing:border-box}
   .ob-oft-woche i{flex:1; height:10px; border-radius:99px; background:var(--card2)}
@@ -418,8 +450,6 @@ setTimeout(function(){
   .zeitwahl{display:grid; grid-template-columns:repeat(4,1fr); gap:6px}
   .zeitwahl .chip{padding:10px 0; text-align:center; font-size:12.5px}
   .ob-days .chip{padding:11px 0; text-align:center}
-  .ob-favs{display:flex; flex-wrap:wrap; gap:7px}
-  .ob-favs .chip{padding:8px 11px; font-size:12.5px; font-weight:500}
   .ob-dots{display:flex; gap:6px; justify-content:center; margin:2px 0 16px}
   /* ⚠️ Ueber dem Fenster (80) und unter dem Startbildschirm (9000). */
   #tour{position:fixed; inset:0; z-index:85}
@@ -604,7 +634,6 @@ setTimeout(function(){
 
     /* Auf breiten Schirmen darf mehr nebeneinander */
     .grid3{grid-template-columns:repeat(3,1fr)}
-    .ob-favs .chip{font-size:13px}
     .theme-grid{grid-template-columns:repeat(3,1fr)}
     .modal-box{max-width:460px}
     /* Zeiger nur dort, wo wirklich geklickt werden kann */
@@ -1396,7 +1425,7 @@ let active=DB.get('active',null);
 let settings=DB.get('settings',{rest:90});
 let profile=DB.get('profile',{xp:0, theme:'system'});
 splashProz(40);                                          // Wegmarke: der Bestand ist gelesen
-if(profile.vol==null) profile.vol='high';        // 'low' = wenig Sätze/Wdh, 'high' = viel
+if(profile.vol==null) profile.vol='high';        // 'low' Wenig, 'high' Mittel, 'viel', 'eigen' -- siehe VOL
 if(profile.favs==null) profile.favs=[];          // Lieblingsübungen
 if(profile.days==null) profile.days=null;        // Trainingstage, 0=Mo … 6=So
 /* 🔴 Der Fund vom 03.09.2026: vereinige() liest eine Kennung, die auf einer Seite FEHLT, als *neu* -- nicht als *geloescht*. */
@@ -1648,22 +1677,43 @@ const FAVPOOL={
  pull:['Klimmzüge','Latzug breit','Langhantelrudern','Kabelrudern sitzend','T-Bar-Rudern','Face Pulls','Bizeps-Curls (LH)','Hammer-Curls'],
  legs:['Kniebeuge','Frontkniebeuge','Beinpresse','Kreuzheben','Rumänisches Kreuzheben','Beinstrecker','Beinbeuger','Wadenheben stehend']
 };
-const FAVLABEL={push:'Brust · Schulter · Trizeps', pull:'Rücken · Bizeps', legs:'Beine'};
+const FAVTAB={push:'Push', pull:'Pull', legs:'Beine'};
 const DAYGROUPS={ push:['push'], pushB:['push'], pull:['pull'], pullB:['pull'],
   legs:['legs'], legsB:['legs'],
   upper:['push','pull'], upperA:['push','pull'], upperB:['push','pull'],
   lower:['legs'], lowerA:['legs'], lowerB:['legs'],
   chest:['push'], back:['pull'], shoulders:['push'], arms:['push','pull'] };
 function groupsOf(key){ return DAYGROUPS[key] || ['push','pull','legs']; }
-function volSets(){ return 3; }
+/* ---------- Volumen (v0.155)
+   Karl: „viel sind 4 sätze a 8-14, mittel 3 sätze a 8-12 und wenig 2 sätze a 6-10 und eine kategorie wo du es selber
+   sinstellen kannst". Im Profil: vol = 'low' | 'high' | 'viel' | 'eigen' (dazu volEigen).
+   ⚠️ 'high' heißt im Speicher weiter so und ist heute „Mittel" (3 × 8–12): so ändert sich an bestehenden Plänen nichts.
+   ⚠️ An der ÜBUNG steht nur der Wdh-Bereich: 'low' (6–10), 'high' (8–12) oder 'von-bis' wie '8-14'. Ältere Fassungen der
+   App kennen 'von-bis' nicht und zeigen dafür 8–12. */
+const VOL={ low:{name:'Wenig',s:2,r:[6,10],u:5}, high:{name:'Mittel',s:3,r:[8,12],u:6}, viel:{name:'Viel',s:4,r:[8,14],u:6} };
+const VOL_GRENZEN={s:[1,8], lo:[1,30], hi:[1,40], u:[2,6]};      // u bis 6: mehr Übungen hat DAYPOOL je Training nicht
+function volEigenVon(x){ const z=(k,v)=>{ const n=x&&x[k]!=null?Math.round(+x[k]):v;
+    return Math.min(VOL_GRENZEN[k][1], Math.max(VOL_GRENZEN[k][0], Number.isFinite(n)?n:v)); };
+  const r={s:z('s',3), lo:z('lo',8), hi:z('hi',12), u:z('u',6)}; if(r.hi<r.lo) r.hi=r.lo; return r; }
+function volEigenStellen(x,k,um){ const r=volEigenVon(x); if(!VOL_GRENZEN[k]) return r; r[k]+=um;
+  if(k==='lo' && r.lo>r.hi) r.hi=r.lo; if(k==='hi' && r.hi<r.lo) r.lo=r.hi; return volEigenVon(r); }
+function volStufe(k,eigen){ if(k!=='eigen') return VOL[k]||VOL.high;
+  const e=volEigenVon(eigen); return {name:'Eigen', s:e.s, r:[e.lo,e.hi], u:e.u}; }
+function profilStufe(){ return volStufe(profile.vol, profile.volEigen); }
+function volAusBereich(v){ const m=/^(\d{1,2})-(\d{1,2})$/.exec(String(v)); if(!m || +m[1]<1 || +m[2]<+m[1]) return 'high';
+  const b=+m[1]+'-'+(+m[2]); return b==='6-10'?'low':b==='8-12'?'high':b; }
+function volNeu(){ return volAusBereich(profilStufe().r.join('-')); }          // was eine neue Übung bekommt
+function volSets(){ return profilStufe().s; }
 // Ziel-Wiederholungen sind ein Bereich statt einer festen Zahl — kommt aus der Volumen-Wahl
-function repRange(){ return profile.vol==='low' ? [6,10] : [8,12]; }
+function repRange(){ return profilStufe().r; }
 function volReps(){ return repRange()[0]; }
-function volOf(e){ return (e&&e.vol) || profile.vol || 'high'; }
-function exRange(e){ return volOf(e)==='low' ? [6,10] : [8,12]; }
-function exLabel(e){ const [a,b]=exRange(e); return `${a}–${b}`; }
+function volOf(e){ return (e&&e.vol) || volNeu(); }
+function bereichVon(v){ if(v==='low') return [6,10]; const m=/^(\d{1,2})-(\d{1,2})$/.exec(String(v)); return m ? [+m[1],+m[2]] : [8,12]; }
+function exRange(e){ return bereichVon(volOf(e)); }
+function bereichText(v){ const [a,b]=bereichVon(v); return a===b ? String(a) : `${a}–${b}`; }
+function exLabel(e){ return bereichText(volOf(e)); }
 function pickExercises(key){
-  const gs=groupsOf(key), pool=DAYPOOL[key]||DAYPOOL.upper, max=profile.vol==='low'?5:6;
+  const gs=groupsOf(key), pool=DAYPOOL[key]||DAYPOOL.upper, max=profilStufe().u;
   const favs=(profile.favs||[]).filter(n=>gs.some(g=>FAVPOOL[g].includes(n)));
   const out=[], seen=new Set();
   favs.concat(pool).forEach(n=>{ if(!seen.has(n)&&out.length<max){ seen.add(n); out.push(n); } });
@@ -1677,7 +1727,7 @@ function buildPlans(){
     // Aufwaermsatz aus der Wahl im Assistenten
     return { id:uid(), name:nm, day:d,
       warmup:!!profile.warmup,
-      exercises:pickExercises(key).map(n=>({id:uid(),name:n,sets:volSets(),reps:volReps(n),vol:profile.vol})) }; });
+      exercises:pickExercises(key).map(n=>({id:uid(),name:n,sets:volSets(),reps:volReps(n),vol:volNeu()})) }; });
 }
 function planForToday(){ const t=todayIdx(); return plans.find(p=>p.day===t)||null; }
 function nextTrainingDay(){ const t=todayIdx();
@@ -1983,7 +2033,7 @@ function lastEntry(name){ for(let i=sessions.length-1;i>=0;i--){
 function stepFor(name){ const n=(name||'').toLowerCase();
   return /kniebeug|squat|kreuzheb|deadlift|beinpress|hack squat|hip thrust|langhantelrudern|beinbeuger|beinstrecker/.test(n) ? 5 : 2.5; }
 function fmtKg(v){ return (Math.round(v*10)/10).toString().replace('.',','); }
-function repGoal(ex){ return volOf(ex)==='low' ? 10 : 14; }
+function repGoal(ex){ const v=volOf(ex); return v==='high' ? 14 : exRange(ex)[1]; }   // Mittel bleibt bei 14, sonst das Ende des Bereichs
 /* 🔴 Hier lag ein Schutz, der NIE greifen konnte (gefunden beim Durchsehen am 27.08.2026). */
 /* ⚠️ Aeltere Einheiten haben kein soll. */
 function suggest(name,ex){
@@ -2396,8 +2446,8 @@ const OB_SAY=[
  'Wie lange machst du das schon?',
  'Wie oft schaffst du es pro Woche ins Gym? Sei ehrlich zu mir.',
  '',   // Tage: steht in obTageSpruch(), hängt an der gewählten Anzahl
- 'Lieber kurz und schwer — oder lang und viel? Beides ist richtig.',
- 'Hast du Lieblingsübungen? Die pack ich dir nach vorn.',
+ 'Kurz und schwer, lang und viel oder genau dazwischen? Alles ist richtig.',
+ 'Hast du <b class="mark">Lieblingsübungen</b>? Die pack ich dir nach vorn.',
  'Alles klar! Schau nochmal drüber, dann leg ich los.'
 ];
 const OB_LAST=6;                       // Zusammenfassung
@@ -2423,10 +2473,12 @@ function obRollen(alt, neu){
 }
 /* v0.152: obManuell = im ersten Schritt „Ich leg selbst an" gewählt, jetzt fragt Brock nach dem Namen. */
 let obManuell=false;
+const OB_REGLER='<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg>';
+let obFavTab='push';                    // offener Reiter bei den Lieblingsübungen
 /* Der letzte Schritt des Assistenten, seit v0.152 als eigene Funktion (auch aus dem Fenster „laufende Einheit
    verwerfen?" heraus). Neuer Trainingsplan statt Ersetzen: bestehende Pläne bleiben, der neue wird der aktuelle. */
 function obAbschliessen(){
-  profile.days=obDraft.days.slice().sort((x,y)=>x-y); profile.vol=obDraft.vol;
+  profile.days=obDraft.days.slice().sort((x,y)=>x-y); profile.vol=obDraft.vol; if(obDraft.vol==='eigen') profile.volEigen=volEigenVon(obDraft.volE);
   profile.warmup=!!obDraft.warm; profile.erfahrung=obDraft.erfahrung||null;
   profile.favs=obDraft.favs.slice(); profile.onboarded=true;
   const nm=obDraft.name.trim();
@@ -2434,10 +2486,13 @@ function obAbschliessen(){
   programs.push(prog); profile.prog=prog.id; bindPlans();
   active=null; save(); view='home'; render(); toast(`„${nm}" steht — viel Erfolg!`); einfuehrungNachAssistent();
 }
-function startOnboard(){ obStep=0; obManuell=false;
+// Neu zeichnen im selben Schritt, ohne nach oben zu springen
+function obNeuHalten(){ const k=app.querySelector('.kob-inhalt'), y=k?k.scrollTop:0; renderOnboard();
+  const n=app.querySelector('.kob-inhalt'); if(n) n.scrollTop=y; }
+function startOnboard(){ obStep=0; obManuell=false; obFavTab='push';
   if(view!=='onboard') obReturn=(view==='settings'||view==='plans'||view==='progs'||view==='training')?view:'home';
   obDraft={ n:Math.min(6,Math.max(2,(profile.days&&profile.days.length)||3)), days:(profile.days||OB_DEFDAYS[3]).slice(),
-            vol:profile.vol||'high', warm:!!profile.warmup, favs:(profile.favs||[]).slice(),
+            vol:profile.vol||'high', volE:volEigenVon(profile.volEigen), warm:!!profile.warmup, favs:(profile.favs||[]).slice(),
             erfahrung: profile.erfahrung || null, name:'' };
   view='onboard'; render(); }
 // Beim allerersten Mal (frisch registriert) gibt es keinen Ausweg — danach schon.
@@ -2494,24 +2549,27 @@ function renderOnboard(){
       return `<button class="chip ${an?'on':''}" data-act="ob:day:${i}" ${!an && d.days.length>=d.n?'disabled':''}>${n}</button>`; }).join('')}</div>
     </div>${obNav(d.days.length!==d.n)}`; }
 
-  else if(obStep===4){ const anf=d.erfahrung==='anfaenger'; h+=`<div class="card">
-    <h2 style="margin-top:0">Wie trainierst du lieber?</h2>
-    <button class="ob-opt ${d.vol==='low'?'on':''}" data-act="ob:vol:low">
-      <b>Wenig Volumen — 6–10 Wdh</b><span>3 Sätze je Übung, mehr Gewicht. Kürzere Einheiten.</span></button>
-    <button class="ob-opt ${d.vol==='high'?'on':''}" data-act="ob:vol:high">
-      ${anf?'<small class="ob-empf">empfohlen</small>':''}<b>Viel Volumen — 8–12 Wdh</b><span>4 Sätze je Übung, mehr Wiederholungen. Längere Einheiten.</span></button>
-    <div class="tiny muted" style="margin:18px 0 8px">Aufwärmsatz</div>
-    <button class="ob-opt ${d.warm?'on':''}" data-act="ob:warm:1">
-      <small class="ob-empf">empfohlen</small><b>Mit Aufwärmsatz</b><span>Vor jeder Übung ein lockerer Satz mit rund 70 % des Arbeitsgewichts.</span></button>
-    <button class="ob-opt ${d.warm?'':'on'}" data-act="ob:warm:0">
-      <b>Ohne</b><span>Direkt mit dem Arbeitsgewicht anfangen.</span></button>
+  /* v0.155 (Karl: „es soll mittel viel und wenig volumen geben", Wahl Säulen, „und eine kategorie wo du es selber
+     einstellen kannst"). Die Höhe ist echt: Sätze × Übungen je Training. Bei „Eigen" werden die Säulen kürzer und die
+     Regler stehen darunter -- zusammen gleich hoch, der Schalter bleibt an seinem Platz. */
+  else if(obStep===4){ const anf=d.erfahrung==='anfaenger', eig=d.vol==='eigen';
+    const feld=(k,l)=>`<div class="ob-feld"><button data-act="ob:ve:${k}:-1" aria-label="${l} weniger">−</button>
+      <div><b>${d.volE[k]}</b><span>${l}</span></div><button data-act="ob:ve:${k}:1" aria-label="${l} mehr">+</button></div>`;
+    h+=`<div class="ob-vol">
+    <div class="ob-saeulen ${eig?'kurz':''}">${Object.keys(VOL).concat('eigen').map(k=>{ const st=volStufe(k,d.volE);
+      return `<button class="${d.vol===k?'on':''} ${k}" style="height:${Math.min(100,Math.max(48,Math.round(24+76*st.s*st.u/24)))}%" data-act="ob:vol:${k}" aria-pressed="${d.vol===k}">${
+        anf&&k==='high'?'<small class="ob-empf">empfohlen</small>':''}${k==='eigen'?OB_REGLER:''}<b>${st.name}</b>${
+        eig?'':`<span>${k==='eigen'?'selbst<br>einstellen':`${st.s} × ${st.r[0]}–${st.r[1]}<br>${st.u} Übungen`}</span>`}</button>`; }).join('')}</div>
+    ${eig?`<div class="ob-felder">${feld('s','Sätze')}${feld('u','Übungen')}${feld('lo','Wdh von')}${feld('hi','Wdh bis')}</div>`:''}
+    <button class="ob-warm" data-act="ob:warm:${d.warm?0:1}" role="switch" aria-checked="${!!d.warm}">
+      <span><small class="ob-empf">empfohlen</small>Aufwärmsatz</span><span class="schalter ${d.warm?'an':''}" aria-hidden="true"><i></i></span></button>
     </div>${obNav()}`; }
 
-  else if(obStep===5){ h+=`<div class="card">
-    <h2 style="margin-top:0">Lieblingsübungen?</h2>
-    ${Object.keys(FAVPOOL).map(g=>`<div style="margin-top:14px">
-      <div class="tiny muted" style="margin-bottom:7px">${FAVLABEL[g]}</div>
-      <div class="ob-favs">${FAVPOOL[g].map(n=>`<button class="chip ${d.favs.includes(n)?'on':''}" data-fav="${esc(n)}">${esc(n)}</button>`).join('')}</div></div>`).join('')}
+  /* v0.155 (Karls Wahl „Muskel-Kacheln"): die Frage steht bei Brock, hier nur Reiter und Kacheln. */
+  else if(obStep===5){ h+=`<div class="ob-fav">
+    <div class="ob-reiter">${Object.keys(FAVTAB).map(g=>`<button class="${obFavTab===g?'on':''}" data-act="ob:ft:${g}">${FAVTAB[g]}</button>`).join('')}</div>
+    <div class="ob-kacheln">${FAVPOOL[obFavTab].map(n=>`<button class="${d.favs.includes(n)?'on':''}" data-fav="${esc(n)}" aria-pressed="${d.favs.includes(n)}">${
+      muskelkarte(muskelnVon(n),84,'auto')}<span>${esc(n).replace(/([^\s-]{4,})(drücken|rudern|heben|beuge)/g,'$1&shy;$2')}</span></button>`).join('')}</div>
     </div>${obNav()}`; }
 
   else { const days=d.days.slice().sort((a,b)=>a-b);
@@ -2745,7 +2803,7 @@ function renderPlan(){
   p.exercises.forEach((e,i)=>{ const offen=planOffen===(e.id||'i'+i);
     h+=`<div class="plan-zeile${offen?' offen':''}">
     <button class="plan-kopf" data-planopen="${i}" aria-expanded="${offen}">${iconTile(e.name,e.icon,36)}
-      <span class="plan-name"><b>${esc(e.name)||'Neue Übung'}</b><small>${e.sets} × ${volOf(e)==='low'?'6–10':'8–12'}</small></span>
+      <span class="plan-name"><b>${esc(e.name)||'Neue Übung'}</b><small>${e.sets} × ${exLabel(e)}</small></span>
       <span class="plan-pfeil" aria-hidden="true">›</span></button>`;
     if(offen) h+=`<div class="plan-body">
       <input class="ex-name" data-i="${i}" value="${esc(e.name)}" placeholder="Übungsname"
@@ -2755,9 +2813,8 @@ function renderPlan(){
           <input type="number" inputmode="numeric" class="ex-sets" data-i="${i}" value="${e.sets}" min="1"
             style="width:100%;background:var(--card2);border:1px solid var(--line);border-radius:10px;color:var(--txt);padding:11px;font-size:16px;text-align:center"></div>
         <div style="flex:1"><label class="muted tiny">Ziel (Wdh)</label>
-          <div class="ex-vol" style="margin-top:2px">
-            <button class="chip ${volOf(e)==='low'?'on':''}" data-exvol="${i}:low">6–10</button>
-            <button class="chip ${volOf(e)==='high'?'on':''}" data-exvol="${i}:high">8–12</button>
+          <div class="ex-vol ${['low','high','8-14'].includes(volOf(e))?'drei':''}" style="margin-top:2px">
+            ${[...new Set(['low','high','8-14',volOf(e)])].map(v=>`<button class="chip ${volOf(e)===v?'on':''}" data-exvol="${i}:${esc(v)}">${bereichText(v)}</button>`).join('')}
           </div></div></div>
       <div class="row between" style="margin-top:12px">
         <div class="row" style="gap:6px">
@@ -4268,7 +4325,7 @@ function planCode(prog){
   const pr=prog||activeProg();
   return b64enc(JSON.stringify({v:2, name:String(pr.name||'Trainingsplan').slice(0,40), von:planAbsender()||undefined, p:(pr.plans||[]).map(p=>({
     n:String(p.name||'Training').slice(0,40), d:(p.day==null?null:+p.day), w:planWarm(p)?1:0,
-    e:(p.exercises||[]).filter(e=>e.name).map(e=>[String(e.name).slice(0,60), +e.sets||3, volOf(e)==='low'?'l':'h'])
+    e:(p.exercises||[]).filter(e=>e.name).map(e=>[String(e.name).slice(0,60), +e.sets||3, volCode(volOf(e))])
   })).filter(p=>p.e.length)}));
 }
 
@@ -4278,17 +4335,21 @@ function planCode(prog){
 const EXNAMEN = EXLIB.map(e=>e.name).concat(EXLIB_WGER.map(e=>e[0]));
 const EXNUMMER = (()=>{ const m=new Map(); EXNAMEN.forEach((n,i)=>{ if(!m.has(n)) m.set(n,i); }); return m; })();
 
+/* v0.155: im Link steht der Wdh-Bereich als 'l' (6–10), 'h' (8–12) oder 'von-bis'. Ältere Apps machen aus 'von-bis' 8–12.
+   🔴 Was aus einem Link kommt, hat ein Fremder geschrieben: volAusCode() lässt nur diese Formen durch. */
+function volCode(v){ return v==='low' ? 'l' : v==='high' ? 'h' : volAusBereich(v)==='high' ? 'h' : v; }
+function volAusCode(c){ return c==='l' ? 'low' : (typeof c==='string' && c.length>1) ? volAusBereich(c) : 'high'; }
 function ueNutzlast(e){
   const k = EXNUMMER.has(e.name) ? EXNUMMER.get(e.name) : String(e.name).slice(0,60);
-  const saetze = +e.sets||3, hoch = volOf(e)!=='low';
-  if(saetze===3 && hoch) return k;
-  if(hoch) return [k, saetze];
-  return [k, saetze, 0];
+  const saetze = +e.sets||3, c = volCode(volOf(e));
+  if(saetze===3 && c==='h') return k;
+  if(c==='h') return [k, saetze];
+  return [k, saetze, c==='l' ? 0 : c];
 }
 /* ⚠️ Eine Nummer, die diese Bibliothek nicht hat (Empfaenger auf einem aelteren Stand), liefert null -- die Uebung faellt dann raus, statt unter falschem Namen im Plan zu ... */
 function ueAusNutzlast(x){
   const roh = Array.isArray(x) ? x : [x, 3, 1];
-  const k = roh[0], saetze = +roh[1]||3, vol = (roh[2]===0) ? 'l' : 'h';
+  const k = roh[0], saetze = +roh[1]||3, vol = (roh[2]===0) ? 'l' : volCode(volAusCode(roh[2]));
   const name = (typeof k === 'number') ? (EXNAMEN[k] || null) : String(k);
   return name===null ? null : [name, saetze, vol];
 }
@@ -4442,7 +4503,7 @@ function importierePlan(){
     let tag=(p.d==null)?null:+p.d;
     if(tag!=null && neu.some(x=>x.day===tag)){ tag=null; ohneTag++; }
     neu.push({id:uid(), name:p.n, day:tag, warmup:!!p.w,
-      exercises:(p.e||[]).map(e=>({id:uid(), name:e[0], sets:+e[1]||3, reps:10, vol:e[2]==='l'?'low':'high'}))});
+      exercises:(p.e||[]).map(e=>({id:uid(), name:e[0], sets:+e[1]||3, reps:10, vol:volAusCode(e[2])}))});
   });
   const pr=neuerPlan(planImport.name, neu); if(planImport.von) pr.von=planImport.von; programs.push(pr);
   planImport=null; save(); closeModal(); editProgId=pr.id; view='plans'; render();
@@ -5124,7 +5185,7 @@ document.addEventListener('click',ev=>{
     profile.rankSkin = (profile.rankSkin===min) ? null : min;          // nochmal tippen = wieder der echte Rang
     save(); render(); toast(profile.rankSkin===null?'Wieder dein echter Rang':`„${r.name}" ausgerüstet`); return; }
   if(t.dataset.fav){ const n=t.dataset.fav, i=obDraft.favs.indexOf(n);
-    if(i<0) obDraft.favs.push(n); else obDraft.favs.splice(i,1); renderOnboard(); return; }
+    if(i<0) obDraft.favs.push(n); else obDraft.favs.splice(i,1); obNeuHalten(); return; }
   if(t.dataset.openex){ detailExName=t.dataset.openex; exAlle=false; view='exdetail'; render(); return; }
   if(t.dataset.planopen!=null){ syncPlanInputs(); const i=+t.dataset.planopen, p=editPlans().find(x=>x.id===editPlanId), e=p&&p.exercises[i];
     if(e){ const k=e.id||'i'+i; planOffen = planOffen===k ? null : k; } render(); return; }
@@ -5160,9 +5221,9 @@ document.addEventListener('click',ev=>{
     else if(cmd==='clearhist') sessions=[];
     save(); applyTheme(); render(); return; }
   if(t.dataset.libadd){ syncPlanInputs(); const [nm,ic,rp]=t.dataset.libadd.split('|'); const p=editPlans().find(x=>x.id===editPlanId);
-    if(p){ p.exercises.push({id:uid(),name:nm,icon:ic,sets:volSets(),reps:+rp||10,vol:profile.vol}); save(); } closeModal(); render(); return; }
+    if(p){ p.exercises.push({id:uid(),name:nm,icon:ic,sets:volSets(),reps:+rp||10,vol:volNeu()}); save(); } closeModal(); render(); return; }
   if(t.dataset.libnew){ syncPlanInputs(); const nm=t.dataset.libnew.slice(0,60); const p=editPlans().find(x=>x.id===editPlanId);
-    if(p){ p.exercises.push({id:uid(),name:nm,sets:volSets(),reps:10,vol:profile.vol,eigen:true}); save(); }
+    if(p){ p.exercises.push({id:uid(),name:nm,sets:volSets(),reps:10,vol:volNeu(),eigen:true}); save(); }
     closeModal(); render(); toast(`„${nm}" angelegt`); return; }
   /* 🔴 21.09.2026: „system" muss hier durchkommen. */
   if(t.dataset.theme){ const lvl=levelFromXP(profile.xp).level;
@@ -5296,8 +5357,14 @@ document.addEventListener('click',ev=>{
     obDraft.days=(OB_DEFDAYS[obDraft.n]||OB_DEFDAYS[3]).slice(); renderOnboard(); obRollen(alt, obDraft.n); }
   else if(a&&a.startsWith('ob:day:')){ const i=+a.slice(7), k=obDraft.days.indexOf(i);
     if(k>=0) obDraft.days.splice(k,1); else if(obDraft.days.length<obDraft.n) obDraft.days.push(i); renderOnboard(); }
-  else if(a&&a.startsWith('ob:vol:')){ obDraft.vol=a.slice(7); renderOnboard(); }
-  else if(a&&a.startsWith('ob:warm:')){ obDraft.warm=a.slice(8)==='1'; renderOnboard(); }
+  else if(a&&a.startsWith('ob:vol:')){ const v=a.slice(7);
+    /* Eigen startet mit den Werten der Stufe, die gerade gewählt war -- außer es gibt schon eigene. */
+    if(v==='eigen' && obDraft.vol!=='eigen' && !profile.volEigen && !obDraft.volEselbst){ const s=volStufe(obDraft.vol);
+      obDraft.volE=volEigenVon({s:s.s, lo:s.r[0], hi:s.r[1], u:s.u}); }
+    obDraft.vol=v; obNeuHalten(); }
+  else if(a&&a.startsWith('ob:ve:')){ const [,,k,um]=a.split(':'); obDraft.volE=volEigenStellen(obDraft.volE,k,+um); obDraft.volEselbst=true; obNeuHalten(); }
+  else if(a&&a.startsWith('ob:ft:')){ if(FAVTAB[a.slice(6)]) obFavTab=a.slice(6); renderOnboard(); }
+  else if(a&&a.startsWith('ob:warm:')){ obDraft.warm=a.slice(8)==='1'; obNeuHalten(); }
   else if(a==='ob:finish' && !(obDraft.name||'').trim()){ const f=document.getElementById('obName');
     if(f){ f.classList.add('fehlt'); f.scrollIntoView({block:'center', behavior:'smooth'}); f.focus({preventScroll:true}); } }
   /* 🔴 v0.152: der neue Plan wird der aktuelle, und dabei wurde eine laufende Einheit ohne Rückfrage verworfen
@@ -5305,9 +5372,9 @@ document.addEventListener('click',ev=>{
   else if(a==='ob:finish' && active){ laufendeVerwerfenFragen(`„${esc(obDraft.name.trim())}" anlegen und als aktuellen Plan nehmen?`,
     'Verwerfen und anlegen', {art:'assistent'}); }
   else if(a==='ob:finish'){ obAbschliessen(); }
-  else if(a==='newplan'){ const p={id:uid(),name:'Neues Training',day:null,warmup:!!profile.warmup,exercises:[{id:uid(),name:'',sets:volSets(),reps:10,vol:profile.vol}]}; editPlans().push(p); save(); editPlanId=p.id; planOffen=p.exercises[0].id; view='plan'; render(); }
+  else if(a==='newplan'){ const p={id:uid(),name:'Neues Training',day:null,warmup:!!profile.warmup,exercises:[{id:uid(),name:'',sets:volSets(),reps:10,vol:volNeu()}]}; editPlans().push(p); save(); editPlanId=p.id; planOffen=p.exercises[0].id; view='plan'; render(); }
   // sets war hier fest auf 3, waehrend der Assistent 4 gibt — jetzt beides aus volSets()
-  else if(a==='addex'){ const e={id:uid(),name:'',sets:volSets(),reps:10,vol:profile.vol};
+  else if(a==='addex'){ const e={id:uid(),name:'',sets:volSets(),reps:10,vol:volNeu()};
     editPlans().find(x=>x.id===editPlanId).exercises.push(e); planOffen=e.id; save(); render();   // neue gleich aufgeklappt
     const f=document.querySelector('.plan-zeile.offen .ex-name'); if(f) f.focus(); }
   else if(a==='library'){ openLibrary(); }

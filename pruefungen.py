@@ -3352,13 +3352,22 @@ window.addEventListener('unhandledrejection', e => {
 
   // ---- Zielbereiche und Satzzahlen ----
   t('Wenig Volumen: Ziel 6-10 Wdh', () => { profile.vol='low';  return eq(repRange().join('-'), '6-10'); });
-  t('Viel Volumen: Ziel 8-12 Wdh',  () => { profile.vol='high'; return eq(repRange().join('-'), '8-12'); });
+  t('Mittel (im Speicher high): Ziel 8-12 Wdh',  () => { profile.vol='high'; return eq(repRange().join('-'), '8-12'); });
+  t('Viel Volumen: 4 Saetze 8-14 Wdh',  () => { profile.vol='viel'; return eq(volSets()+' '+repRange().join('-'), '4 8-14'); });
+  t('Eigenes Volumen baut mit den eigenen Werten', () => {
+    const v = profile.vol, e = profile.volEigen, d = profile.days;
+    profile.vol = 'eigen'; profile.volEigen = {s:5, lo:4, hi:6, u:4}; profile.days = [0,2,4];
+    const p = buildPlans()[0], x = p.exercises[0];
+    profile.vol = v; profile.volEigen = e; profile.days = d;
+    return eq([p.exercises.length, x.sets, exLabel(x)].join(' '), '4 5 4–6');
+  });
   t('Uebung schlaegt die globale Wahl', () => {
     profile.vol = 'high';
     return eq(exRange({vol:'low'}).join('-'), '6-10');
   });
   t('Beschriftung passt zum Bereich', () => eq(exLabel({vol:'low'}), '6–10'));
-  t('Satzzahl ist immer 3', () => eq(volSets(), 3));
+  t('Wenig 2 Saetze, Mittel 3', () => { const v = profile.vol; profile.vol='low'; const a = volSets(); profile.vol='high';
+    const b = volSets(); profile.vol = v; return eq(a+' '+b, '2 3'); });
   t('Ohne Angabe gilt die globale Wahl', () => { profile.vol='low'; return eq(volOf(null), 'low'); });
   t('Ohne alles gilt viel Volumen', () => {
     const v = profile.vol; delete profile.vol;
@@ -5388,6 +5397,16 @@ window.addEventListener('unhandledrejection', e => {
   t('Abweichende Satzzahl und Volumen gehen nicht verloren', () => {
     const a = ueAusNutzlast(ueNutzlast({ name: EXNAMEN[0], sets: 5, vol: 'low' }));
     return (a[0] === EXNAMEN[0] && a[1] === 5 && a[2] === 'l') || 'kam heraus: ' + JSON.stringify(a);
+  });
+  t('Der Wdh-Bereich 8-14 und ein eigener ueberstehen das Teilen', () => {
+    const geht = v => { const a = ueAusNutzlast(ueNutzlast({ name: EXNAMEN[0], sets: 4, vol: v })); return volAusCode(a[2]); };
+    return eq([geht('8-14'), geht('5-5'), geht('low'), geht('high')].join(' '), '8-14 5-5 low high');
+  });
+  /* 🔴 Den Link schreibt ein Fremder: was kein Bereich ist, darf nicht in den Plan (und von da in die Seite). */
+  t('Ein gefaelschter Wdh-Bereich aus dem Link wird verworfen', () => {
+    const boese = ['<img src=x onerror=alert(1)>', '8-14"><b>', '12-8', '0-5', 'x', {a:1}, null, 999];
+    const durch = boese.filter(b => volAusCode(b) !== 'high' || volAusCode(ueAusNutzlast([0, 3, b])[2]) !== 'high');
+    return durch.length === 0 || 'kam durch: ' + JSON.stringify(durch);
   });
   t('Der Normalfall kommt unveraendert zurueck', () => {
     const a = ueAusNutzlast(ueNutzlast({ name: EXNAMEN[0], sets: 3, vol: 'high' }));
@@ -7720,8 +7739,8 @@ window.addEventListener('unhandledrejection', e => {
     if(!obDraft.warm) return 'Aufwaermsatz nicht vorausgewaehlt';
     obStep = 4; renderOnboard();
     if(!empfBei('ob:vol:high')) return 'Viel Volumen nicht empfohlen';
-    if(empfBei('ob:vol:low') || empfBei('ob:warm:0')) return 'falsche Option empfohlen';
-    return empfBei('ob:warm:1') || 'Aufwaermsatz nicht empfohlen';
+    if(empfBei('ob:vol:low') || empfBei('ob:vol:viel')) return 'falsche Option empfohlen';
+    return !!app.querySelector('.ob-warm .ob-empf') || 'Aufwaermsatz nicht empfohlen';
   }));
   t('Andere: nur der Aufwaermsatz empfohlen, nichts vorausgewaehlt', () => mitOnboard(() => {
     obDraft.warm = false;
@@ -7729,7 +7748,7 @@ window.addEventListener('unhandledrejection', e => {
     if(obDraft.warm) return 'Aufwaermsatz wurde vorausgewaehlt';
     obStep = 4; renderOnboard();
     if(empfBei('ob:vol:high')) return 'Viel Volumen empfohlen, obwohl kein Anfaenger';
-    return empfBei('ob:warm:1') || 'Aufwaermsatz nicht empfohlen';
+    return !!app.querySelector('.ob-warm .ob-empf') || 'Aufwaermsatz nicht empfohlen';
   }));
   t('Ohne Namen kein Plan, das Feld wird rot', () => mitOnboard(() => {
     obDraft.name = ''; obStep = OB_LAST; renderOnboard();

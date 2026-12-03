@@ -4,6 +4,29 @@ Neueste zuerst. Jede Zeile nennt den Commit, damit man zurückfindet.
 
 ## 2026-12-03
 
+### v0.155 — Volumen mit vier Stufen als Säulen, Lieblingsübungen als Muskel-Kacheln
+
+Karl: *„es soll mittel viel und wenig volumen geben und die seite gerne auch nochmal mit neuen ideen"* und
+*„Lieblingsübungen: bei brok im satz markiert. und auchnochmal neue ideen bitte"*. Je drei Entwürfe gezeigt. Zu den
+Werten: **„viel sind 4 sätze a 8-14, mittel 3 sätze a 8-12 und wenig 2 sätze a 6-10 und eine kategorie wo du es selber
+sinstellen kannst"**.
+
+- **Volumen als vier Säulen** (Karls Wahl): Wenig 2 × 6–10 (5 Übungen), Mittel 3 × 8–12 (6), Viel 4 × 8–14 (6) und
+  Eigen. Die Höhe ist echt: Sätze × Übungen. Bei Eigen klappen Regler für Sätze, Übungen und Wdh von/bis auf.
+- **Aufwärmsatz** ist nur noch ein Schalter. „Empfohlen" steht für Anfänger über Mittel (dasselbe Training, das vorher
+  „Viel" hieß).
+- 🔴 **Alter Fehler dabei gefunden:** die Seite versprach bei Viel „4 Sätze", gebaut hat die App seit der Umstellung auf
+  drei Sätze immer 3. Jetzt stimmen Seite und Plan überein.
+- **Im Speicher** heißt Mittel weiter `high`, darum ändert sich an bestehenden Plänen nichts. Neue Bereiche stehen an der
+  Übung als „von-bis" (z. B. `8-14`); ältere Fassungen zeigen dafür 8–12. Wer auf Wenig steht, bekommt für neu
+  hinzugefügte Übungen jetzt 2 statt 3 Sätze.
+- **Plan-Editor:** 8–14 als dritte Wahl, ein eigener Bereich steht als vierte daneben. Gesteigert wird bei Viel ab über
+  14 Wdh, bei Eigen ab über dem Ende des Bereichs.
+- **Teilen-Link** trägt die neuen Bereiche mit. Was kein Bereich ist, wird beim Öffnen verworfen.
+- **Lieblingsübungen:** Reiter Push, Pull, Beine, jede Übung als Kachel mit Muskel-Figur; bei Brock ist das Wort orange.
+  Antippen springt auf kleinen Handys nicht mehr nach oben.
+- Vier neue Prüfungen (Werte der Stufen, eigenes Volumen, Teilen, gefälschter Link), 875 grün.
+
 ### v0.154 — Assistent: rollende Zahl und Tage mit Limit
 
 Karl: *„mach die seite nohmal mit neuen ideen und dieses upper/lower und der ganze kram der da steht kann auch weg"*.
