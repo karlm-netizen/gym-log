@@ -4,6 +4,33 @@ Neueste zuerst. Jede Zeile nennt den Commit, damit man zurückfindet.
 
 ## 2026-12-03
 
+### v0.161 — Planseite mit Tage-Reitern, Logikfehler behoben
+
+Karl: *„hier soll mann alle auf einmal geöffnet haben und mann switched über tabs denk dir mal was aus"*, gewählt: Tage-Reiter.
+Dann: *„lass dir mal ein bbisschen zeit und durchsuche die app mal nach sowelchen logik fehlern"*. Als Bild gezeigt: **„ja passt"**.
+
+- **Planseite:** oben Mo, Di, Mi … als Leiste, die Pille wandert, das Training darunter ist direkt offen (heute zuerst). Übung
+  antippen klappt sie auf, der Name öffnet Name, Tag und Aufwärmsatz, „+" legt ein Training an. „Bearbeiten" und „Fertig" sind
+  weg, gespeichert wird beim Ändern.
+
+**Behobene Logikfehler:**
+
+1. 🔴 **„Training beenden" speicherte Übungen, die nie gemacht wurden.** Das Gewicht vom letzten Mal steht beim Start schon in
+   jedem Satz, und jeder Satz mit Gewicht galt als eingetragen. Jetzt zählt nur Abgehaktes oder Getipptes. Alte Einheiten
+   bleiben, wie sie sind.
+2. **Haken gesetzt und wieder weggenommen:** die selbst eingesetzten Wdh blieben stehen und zählten. Jetzt gehen sie mit weg.
+   Dasselbe bei „+ Satz", der den Satz davor übernimmt.
+3. **Lieblingsübungen am falschen Tag** (Butterfly bei Schultern und Armen im 5er-Split).
+4. **Lieblingsübungen verdrängten Muskeln:** schon eine am Push-Tag warf den Trizeps raus, fünf für die Brust auch die Schultern.
+   „Wenig Volumen" hatte beim Push- und Oberkörper-Tag nie Trizeps. Jetzt fällt zuerst weg, was doppelt ist.
+5. **Steigerung:** mehr Gewicht, sobald jeder Satz das Ende des Bereichs schafft (Karl: *„bei zb 6-10 bei 10 hoch"*). Bei Mittel
+   (8–12) musste man vorher über 14 liegen.
+6. **Plank in Sekunden** (30–60 s) statt 8–12 Wdh, auch seitlich. Haltezeit × Gewicht zählt nicht mehr ins Volumen.
+7. **Pausenuhr** blieb bei gesperrtem Handy stehen, jetzt zählt die Uhrzeit.
+8. **Brock sagte „gestern verpasst"**, obwohl der Plan erst heute angelegt wurde.
+9. **Getippte Sätze gingen verloren**, wenn man direkt danach „+ Eigene", „+ Aus Bibliothek" oder „Entfernen" antippte.
+10. **„letztes Mal 2 von 2 Sätzen"**, obwohl 3 geplant waren (Übungen ohne Gewicht).
+
 ### v0.160 — Plan als A4-Blatt, Lieblingsübungen in Bewegung
 
 Karl: *„wenn mann zwischen push und pull und beine switched soll das ding wandern. und die übungen sollen dann erst so

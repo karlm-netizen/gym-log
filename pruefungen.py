@@ -399,13 +399,19 @@ window.addEventListener('unhandledrejection', e => {
     const s = suggest('Bankdrücken', null);
     return (s && s.up === true) || JSON.stringify(s);
   });
-  t('Genau auf der Grenze -> noch nicht mehr', () => {
-    // repGoal ist 14 bei viel Volumen; 14 ist NICHT ueber 14.
-    profile.vol = 'high';
-    sessions = machEinheit([{warm:false,done:true,weight:60,reps:14},{warm:false,done:true,weight:60,reps:14}]);
-    const s = suggest('Bankdrücken', null);
-    return (s && s.up === false) || JSON.stringify(s);
+  /* v0.161, Karl: „bei zb 6-10 bei 10 hoch" -- am Ende des Bereichs, nicht erst darueber. */
+  t('Ende des Bereichs geschafft -> mehr Gewicht, einer darunter -> noch nicht', () => {
+    for (const [vol, oben] of [['low',10],['high',12],['8-14',14]]) {
+      const mit = n => { sessions = machEinheit([{warm:false,done:true,weight:60,reps:n},{warm:false,done:true,weight:60,reps:n}]);
+        return suggest('Bankdrücken', {name:'Bankdrücken', vol}); };
+      if (mit(oben).up !== true) return vol + ': bei ' + oben + ' kein Vorschlag';
+      if (mit(oben-1).up !== false) return vol + ': schon bei ' + (oben-1);
+    }
+    return true;
   });
+  t('Plank laeuft in Sekunden und zaehlt nicht ins Volumen', () =>
+    (exLabel({name:'Plank',vol:'high'}) === '30–60 s' && exLabel({name:'Plank Shoulder Taps',vol:'high'}) === '8–12'
+     && volume([{name:'Plank', sets:[{done:true,weight:10,reps:60}]}]) === 0) || exLabel({name:'Plank',vol:'high'}));
   t('Der schwaechste Satz entscheidet', () => {
     sessions = machEinheit([{warm:false,done:true,weight:60,reps:20},{warm:false,done:true,weight:60,reps:9}]);
     const s = suggest('Bankdrücken', null);
@@ -425,11 +431,7 @@ window.addEventListener('unhandledrejection', e => {
   t('Kleine Uebung steigt in 2,5er-Schritten', () => eq(stepFor('Bizeps-Curls (LH)'), 2.5));
   t('stepFor vertraegt leer',                  () => eq(stepFor(''), 2.5));
   t('Wenig Volumen: Grenze 10',  () => { profile.vol='low';  return eq(repGoal(null), 10); });
-  t('Viel Volumen: Grenze 14',   () => { profile.vol='high'; return eq(repGoal(null), 14); });
-  t('Grenze liegt ueber dem Zielbereich', () => {
-    profile.vol = 'high';
-    return repGoal(null) > exRange(null)[1] || 'Grenze ' + repGoal(null) + ' <= ' + exRange(null)[1];
-  });
+  t('Mittleres Volumen: Grenze 12', () => { profile.vol='high'; return eq(repGoal(null), 12); });
 
   // ================================================================ Aufwaermgewicht
   t('Aufwaermen mit 70 % von 100 kg', () => eq(warmKg(100), 70));
@@ -1423,7 +1425,7 @@ window.addEventListener('unhandledrejection', e => {
     endRest(); return r || (rest.remaining + '/' + rest.id);
   });
   t('Bei null haelt die Uhr von selbst an', () => {
-    startRest(1); tick();
+    startRest(1); tick(Date.now()+1100);
     const r = (rest.remaining <= 0 && rest.id === null);
     endRest(); return r || (rest.remaining + '/' + rest.id);
   });
@@ -1603,7 +1605,13 @@ window.addEventListener('unhandledrejection', e => {
   t('Verpasst: gestern war Trainingstag und nichts passiert', () => {
     plans = [{id:'a', name:'Gestern', day:(todayIdx()+6)%7, exercises:[]}];
     sessions = [];
-    return missedYesterday() === true || 'nicht erkannt';
+    const pr = activeProg(), alt = pr.created;
+    try {
+      pr.created = Date.now()-10*864e5;
+      if (missedYesterday() !== true) return 'nicht erkannt';
+      pr.created = Date.now();                       // heute erst angelegt
+      return missedYesterday() === false || 'ein heute angelegter Plan gilt als gestern verpasst';
+    } finally { pr.created = alt; }
   });
   t('Nicht verpasst, wenn gestern trainiert wurde', () => {
     plans = [{id:'a', name:'Gestern', day:(todayIdx()+6)%7, exercises:[]}];
@@ -1886,6 +1894,53 @@ window.addEventListener('unhandledrejection', e => {
     } finally {
       closeModal(); active = aV; programs = pV; profile.prog = prV; bindPlans(); view = vV; render();
     }
+  });
+  /* 🔴 v0.161: das Gewicht vom letzten Mal steht beim Start schon in jedem Satz. Damit galt jede Uebung als trainiert. */
+  t('Beenden zaehlt nur Gemachtes, nicht das vorbelegte Gewicht', () => {
+    const aV = active, sV = sessions, profV = JSON.parse(JSON.stringify(profile)), vV = view, pV = programs;
+    try {
+      const pl = {id:'vb', name:'VB', day:0, warmup:true, exercises:[{id:'a',name:'Bankdrücken',sets:3,vol:'high'},{id:'b',name:'Kniebeuge',sets:3,vol:'high'},{id:'c',name:'Dips (Brust)',sets:2,vol:'high'}]};
+      sessions = [{id:'vb0', date:Date.now()-5*864e5, planName:'VB', xp:0, entries:['Bankdrücken','Kniebeuge','Dips (Brust)'].map(n =>
+        ({name:n, soll:3, sets:[1,2,3].map(() => ({weight:60, reps:10, done:true}))}))}];
+      startWorkout(pl);
+      active.exercises[0].sets.forEach(x => { x.reps = 10; x.done = true; });
+      active.exercises[2].sets[1].weight = '62.5';              // getippt, Haken vergessen: zaehlt weiter (27.08.)
+      const b = document.createElement('button'); b.dataset.addset = '1'; document.body.appendChild(b); b.click(); b.remove();
+      finishWorkout(); closeModal();
+      const l = sessions[sessions.length-1], txt = l.entries.map(e => e.name + ':' + e.sets.length).join(' ');
+      if (txt !== 'Bankdrücken:4 Dips (Brust):1') return txt;
+      return !JSON.stringify(l).includes('"vor"') || 'Hilfsfeld landet im Verlauf';
+    } finally { active = aV; sessions = sV; profile = profV; programs = pV; bindPlans(); endRest(); save(); view = vV; render(); }
+  });
+  t('Lieblingsuebungen verdraengen keinen Muskel und stehen nicht am falschen Tag', () => {
+    const profV = JSON.parse(JSON.stringify(profile));
+    try {
+      profile.vol = 'high';
+      for (const f of [['Schrägbankdrücken'], FAVPOOL.push, Object.values(FAVPOOL).flat()]) { profile.favs = f;
+        for (const k of ['push','pull','legs','upper','chest','arms']) {
+          const n = pickExercises(k), hat = new Set(n.flatMap(x => muskelnVon(x).p)), soll = DAYPOOL[k].flatMap(x => muskelnVon(x).p);
+          if (n.length !== 6 || new Set(n).size !== 6) return k + ': ' + n.join(', ');
+          if (soll.some(c => !hat.has(c))) return k + ' ohne ' + soll.find(c => !hat.has(c)) + ': ' + n.join(', ');
+          if (n.some(x => !muskelnVon(x).p.some(c => soll.includes(c)))) return k + ' mit fremder Uebung: ' + n.join(', ');
+        } }
+      return true;
+    } finally { profile = profV; }
+  });
+  /* v0.161: die Seite „Training bearbeiten" mit „Fertig" ist weg, gespeichert wird beim Aendern und beim Reiterwechsel. */
+  t('Planseite: Aendern, dann Reiter wechseln, nichts geht verloren', () => {
+    const pV = programs, prV = profile.prog, vV = view, eV = editProgId, aV = active, seV = session;
+    try {
+      active = null; session = {user:{id:'test'}, expires_at: Date.now()+3600e3, access_token:'x'};
+      programs = [neuerPlan('R', [{id:'r1',name:'A',day:0,exercises:[{id:'x',name:'Kniebeuge',sets:3}]},{id:'r2',name:'B',day:1,exercises:[{id:'y',name:'Rudern',sets:3}]}])];
+      profile.prog = editProgId = programs[0].id; bindPlans(); editPlanId = 'r1'; view = 'plans'; render();
+      app.querySelector('[data-planopen="0"]').click();
+      app.querySelector('.ex-sets').value = '5';
+      app.querySelector('[data-act="addex"]').click();          // namenlose Uebung, beim Wechsel wieder weg
+      app.querySelector('[data-editplan="r2"]').click();
+      const g = DB.get('programs', [])[0].plans;
+      if (editPlanId !== 'r2') return 'Reiter nicht gewechselt';
+      return (g[0].exercises.length === 1 && g[0].exercises[0].sets === 5 && g[1].exercises[0].name === 'Rudern') || JSON.stringify(g);
+    } finally { programs = pV; profile.prog = prV; editProgId = eV; editPlanId = null; planOffen = null; planKopfOffen = false; active = aV; session = seV; bindPlans(); save(); view = vV; render(); }
   });
   /* v0.158 (Karl: „habe gerade alle plaene geloescht ... aufeinmal war wieder ein plan da"). */
   t('Letzten Plan loeschen: keiner kommt zurueck, auch nicht ueber den Abgleich, Einheiten bleiben', () => {
