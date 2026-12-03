@@ -1468,15 +1468,13 @@ window.addEventListener('unhandledrejection', e => {
     const pV = programs, prV = profile.prog, vV = view, dV = obDraft, oV = profile.onboarded, tV = profile.tour;
     try {
       programs = []; profile.prog = null; profile.tour = true; bindPlans();
-      startOnboard(); obDraft.name = 'Erster'; obManuell = true;
-      const b = document.createElement('button'); b.dataset.act = 'ob:manuellAnlegen';
-      document.body.appendChild(b); b.click(); b.remove();
+      startOnboard(); obDraft.name = 'Erster'; obDraft.n = 1; obDraft.days = [todayIdx()]; obStep = OB_LAST; renderOnboard();
+      app.querySelector('[data-act="ob:finish"]').click();
       if (programs.length !== 1) return 'kein Plan angelegt: ' + programs.length;
-      programs[0].plans.push({id:'ep-t', name:'Tag', day:todayIdx(), exercises:[{name:'Kniebeuge', sets:3}]});
       const h = planForToday();
-      return (!!h && h.id === 'ep-t') || 'das Training von heute wird nicht gefunden';
+      return (!!h && h === programs[0].plans[0]) || 'das Training von heute wird nicht gefunden';
     } finally {
-      programs = pV; profile.prog = prV; profile.onboarded = oV; profile.tour = tV; obDraft = dV; obManuell = false;
+      programs = pV; profile.prog = prV; profile.onboarded = oV; profile.tour = tV; obDraft = dV;
       bindPlans(); save(); view = vV; render();
     }
   });
@@ -2422,15 +2420,6 @@ window.addEventListener('unhandledrejection', e => {
     fertig.click();
     if (!tourDa()) return 'keine Einfuehrung nach „Bau ihn fuer mich"';
     return profile.tour === 'offen' || 'tour steht auf ' + profile.tour;
-  }));
-  t('Auch „Selbst anlegen" fuehrt in die Einfuehrung', () => tourBuehne(() => {
-    delete profile.tour; profile.onboarded = false;
-    startOnboard();
-    const selbst = app.querySelector('[data-act="ob:manual"]');
-    if (!selbst) return 'kein „Selbst anlegen"';
-    selbst.click();
-    obDraft.name = 'Test'; app.querySelector('[data-act="ob:manuellAnlegen"]').click();
-    return tourDa() || 'keine Einfuehrung nach „Selbst anlegen"';
   }));
   /* ⚠️ Wer den Assistenten spaeter noch einmal durchlaeuft (neuer Plan), hat die
      Einfuehrung laengst gesehen. Sie darf dann nicht wiederkommen. */
@@ -6593,22 +6582,12 @@ window.addEventListener('unhandledrejection', e => {
     startOnboard();
     obDraft.erfahrung = 'mittel'; obDraft.days = [1,3,5];
     const drin = [];
-    for(const s of [0, 1, 2, 3, 4]){
+    for(const s of [1, 2, 3, 4]){
       obStep = s; renderOnboard();
       const nav = app.querySelector('.kob-nav');
       if(nav && nav.closest('.card')) drin.push(s);
     }
     return drin.length === 0 ? true : 'Schritt ' + drin.join(',') + ' hat sie in der Karte';
-  });
-  /* 🔴 „Text entfernen bei Trainings-Assistent: Zwei Wege — ... Der Text unter Bau ihn
-     für mich und Ich leg ihn selbst an." */
-  t('Trainings-Assistent Schritt 0 ohne Erklaertexte', () => {
-    startOnboard(); obStep = 0; renderOnboard();
-    const txt = app.innerHTML.replace(/<[^>]*>/g, ' ');
-    if(/Zwei Wege/.test(txt)) return 'der Zwei-Wege-Satz steht noch da';
-    const opt = [...app.querySelectorAll('[data-act="ob:next"], [data-act="ob:manual"]')];
-    const mitText = opt.filter(b => b.querySelector('span'));
-    return mitText.length === 0 ? true : mitText.length + ' mit Erklaerzeile';
   });
 
 
@@ -7697,17 +7676,14 @@ window.addEventListener('unhandledrejection', e => {
   const klick = (act) => { const el=document.createElement('button'); el.dataset.act=act;
     document.body.appendChild(el); el.dispatchEvent(new MouseEvent('click',{bubbles:true})); el.remove(); };
 
-  t('Nach "Bau ihn fuer mich" kommt zuerst die Erfahrungsfrage', () => mitOnboard(() => {
-    klick('ob:next');   // obStep 0 -> 1
+  t('Der Assistent beginnt mit der Erfahrungsfrage', () => mitOnboard(() => {
     const h = app.innerHTML;
     return /Wie lange trainierst du schon/.test(h) || 'falscher Schritt: ' + h.slice(0,120);
   }));
   t('Ohne Wahl geht der Weiter-Knopf nicht auf', () => mitOnboard(() => {
-    klick('ob:next');
     return /data-act="ob:next"[^>]*disabled/.test(app.innerHTML) || 'Weiter ist nicht gesperrt';
   }));
   t('"Anfaenger" stellt auf 3 mal pro Woche, ohne Tage vorauszuwaehlen', () => mitOnboard(() => {
-    klick('ob:next');
     obDraft.n = 5; obDraft.days = [0,1,2,3,4];   // vorher etwas anderes eingestellt
     klick('ob:erf:anfaenger');
     return (obDraft.n === 3 && obDraft.days.length === 0)
@@ -7715,19 +7691,18 @@ window.addEventListener('unhandledrejection', e => {
   }));
   /* ⚠️ "aenderbar", Karls eigenes Wort -- die Vorauswahl darf kein Kaefig sein. */
   t('Nach "Anfaenger" laesst sich trotzdem auf 5 Tage umstellen', () => mitOnboard(() => {
-    klick('ob:next'); klick('ob:erf:anfaenger');
+    klick('ob:erf:anfaenger');
     klick('ob:n:5');
     return eq(obDraft.n, 5);
   }));
   t('"Fortgeschritten" aendert die Tage nicht', () => mitOnboard(() => {
-    klick('ob:next');
     obDraft.n = 4; obDraft.days = [0,1,3,4];
     klick('ob:erf:fortgeschritten');
     return (obDraft.n === 4 && JSON.stringify(obDraft.days) === JSON.stringify([0,1,3,4]))
       || ('n=' + obDraft.n + ' days=' + JSON.stringify(obDraft.days));
   }));
   await tA('Anfaenger + 3 Tage baut wirklich Ganzkoerper A/B/A, nicht Push/Pull/Legs', async () => mitOnboard(() => {
-    klick('ob:next'); klick('ob:erf:anfaenger'); obDraft.days = [0,2,4];
+    klick('ob:erf:anfaenger'); obDraft.days = [0,2,4];
     klick('ob:finish');                            // ob:finish prueft obStep nicht, direkt moeglich
     const namen = programs[0].plans.map(p=>p.name);
     return (namen.length === 3 && namen[0] === 'Ganzkörper A' && namen[1] === 'Ganzkörper B'
@@ -7737,7 +7712,7 @@ window.addEventListener('unhandledrejection', e => {
      Ansage. Wer als Anfaenger trotzdem 5 Tage waehlt, bekommt den normalen 5er-Split,
      keinen erfundenen Ganzkoerper-Fuenftage-Plan. */
   await tA('Anfaenger mit 5 Tagen bekommt KEINEN Ganzkoerper-Sonderfall', async () => mitOnboard(() => {
-    klick('ob:next'); klick('ob:erf:anfaenger'); klick('ob:n:5'); obDraft.days = [0,1,2,3,4];
+    klick('ob:erf:anfaenger'); klick('ob:n:5'); obDraft.days = [0,1,2,3,4];
     klick('ob:finish');
     const namen = programs[0].plans.map(p=>p.name);
     return namen.indexOf('Ganzkörper A') === -1 || 'Ganzkörper A steht trotzdem im 5er-Plan: ' + JSON.stringify(namen);
@@ -7754,23 +7729,23 @@ window.addEventListener('unhandledrejection', e => {
      ob:finish tatsaechlich baut -- beide rufen splitFuer() auf, nicht zwei eigene
      Rechnungen. */
   t('Die Zusammenfassung zeigt denselben Split wie das fertige Training', () => mitOnboard(() => {
-    klick('ob:next'); klick('ob:erf:anfaenger'); obDraft.days = [0,2,4];
+    klick('ob:erf:anfaenger'); obDraft.days = [0,2,4];
     for(let i=0;i<5;i++) klick('ob:next');   // Tage -> Wochentage -> Volumen -> Favoriten -> Zusammenfassung
     const h = app.innerHTML;
     return (/Ganzkörper A/.test(h) && /Ganzkörper B/.test(h)) || 'Zusammenfassung zeigt nicht Ganzkörper: ' + h.slice(0,300);
   }));
   t('profile.erfahrung bleibt nach dem Abschluss stehen', () => mitOnboard(() => {
-    klick('ob:next'); klick('ob:erf:erfahren');
+    klick('ob:erf:erfahren');
     klick('ob:finish');
     return eq(profile.erfahrung, 'erfahren');
   }));
 
   const obText = () => app.innerText || app.textContent;
   t('Die gestrichenen Saetze stehen in keinem Schritt mehr', () => mitOnboard(() => {
-    klick('ob:next'); klick('ob:erf:anfaenger'); obDraft.favs = ['Bankdrücken'];
+    klick('ob:erf:anfaenger'); obDraft.favs = ['Bankdrücken'];
     const weg = ['Danach richtet sich, wie', 'Ganzkörper A/B im Wechsel', 'Ausgewählt = Training',
       'Optional — was du hier', 'Kommt als', 'Übungen pro Einheit', 'Sätze ×'];
-    for(let st = 0; st <= OB_LAST; st++){
+    for(let st = OB_ERST; st <= OB_LAST; st++){
       obStep = st; renderOnboard();
       const txt = obText();
       const da = weg.filter(w => txt.includes(w));
@@ -7779,21 +7754,21 @@ window.addEventListener('unhandledrejection', e => {
     return true;
   }));
   t('„empfohlen" steht bei Anfaengern nur bei 3 mal pro Woche', () => mitOnboard(() => {
-    klick('ob:next'); klick('ob:erf:anfaenger'); klick('ob:next');
+    klick('ob:erf:anfaenger'); klick('ob:next');
     const da = () => { const e = app.querySelector('.ob-empf'); return !!e && getComputedStyle(e).visibility === 'visible'; };
     if(!da()) return 'fehlt bei 3';
     klick('ob:n:4');
     return !da() || 'steht auch bei 4';
   }));
   t('Fortgeschrittene bekommen kein „empfohlen" bei den Tagen', () => mitOnboard(() => {
-    klick('ob:next'); klick('ob:erf:fortgeschritten'); klick('ob:next');
+    klick('ob:erf:fortgeschritten'); klick('ob:next');
     return !app.querySelector('.ob-empf') || 'Empfehlung steht trotzdem da';
   }));
   const empfBei = (akt) => { const b = app.querySelector('[data-act="' + akt + '"]');
     return !!(b && b.querySelector('.ob-empf')); };
   t('Anfaenger: Wenig Volumen und Aufwaermsatz empfohlen, Aufwaermsatz vorausgewaehlt', () => mitOnboard(() => {
     obDraft.warm = false;
-    klick('ob:next'); klick('ob:erf:anfaenger');
+    klick('ob:erf:anfaenger');
     if(!obDraft.warm) return 'Aufwaermsatz nicht vorausgewaehlt';
     obStep = 4; renderOnboard();
     if(!empfBei('ob:vol:low')) return 'Wenig Volumen nicht empfohlen';
@@ -7802,7 +7777,7 @@ window.addEventListener('unhandledrejection', e => {
   }));
   t('Erfahren: Viel Volumen empfohlen, Aufwaermsatz nicht vorausgewaehlt', () => mitOnboard(() => {
     obDraft.warm = false;
-    klick('ob:next'); klick('ob:erf:erfahren');
+    klick('ob:erf:erfahren');
     if(obDraft.warm) return 'Aufwaermsatz wurde vorausgewaehlt';
     obStep = 4; renderOnboard();
     if(!empfBei('ob:vol:viel') || empfBei('ob:vol:low')) return 'falsche Stufe empfohlen';

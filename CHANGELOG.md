@@ -4,6 +4,16 @@ Neueste zuerst. Jede Zeile nennt den Commit, damit man zurückfindet.
 
 ## 2026-12-03
 
+### v0.159 — Neuer Plan nur noch mit Brock
+
+Karl zur Auswahlseite: *„die seite kommt komplett weg"*, dann *„es gibt nur noch mit brok"*. Als Bild gezeigt, Karl:
+**„So passt"**.
+
+- **Auswahlseite weg:** „Trainingsplan erstellen" und „+ Neuen Plan anlegen" beginnen direkt bei „Wie lange trainierst du
+  schon?". Dort steht nur „Weiter" und „Abbrechen", oben sind es sechs Striche.
+- **„Ich leg selbst an" ist weg**, samt der Frage nach dem Namen aus v0.152. Einen leeren Plan gibt es damit nicht mehr;
+  Brocks Plan lässt sich danach wie bisher ändern.
+
 ### v0.158: Ohne Trainingsplan wird keiner mehr erfunden
 - Der letzte Trainingsplan lässt sich löschen. Vorher fehlte dort der Knopf, und die App legte sonst selbst wieder „Mein Plan" an (beim Anzeigen, beim Start und beim Abgleich).
 - Ohne Plan steht auf der Startseite und im Reiter Training „Kein Trainingsplan erstellt" mit „Trainingsplan erstellen".

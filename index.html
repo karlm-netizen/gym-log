@@ -50,7 +50,7 @@ var SPLASH_HOECHSTENS = 5000;
 /* ---------- Wie lange der Schirm MINDESTENS steht (23.08.2026) */
 /* ⚠️ Gezaehlt wird ab dem OEFFNEN der Seite, nicht ab dem Fertigwerden. */
 /* ⚠️ Muss unter SPLASH_HOECHSTENS liegen, sonst laufen zwei Uhren gegeneinander: die Obergrenze raeumte den Schirm weg, waehrend die Mindestzeit ihn noch haelt. */
-var APP_FASSUNG = 'v0.158';
+var APP_FASSUNG = 'v0.159';
 function splashFassung(){ return 'Beta-Version · ' + APP_FASSUNG; }
 var NEUE_FASSUNG_KEY = 'gymlog:neue-fassung';
 var NEUE_FASSUNG = false;
@@ -2445,20 +2445,20 @@ function brockSay(){
 }
 
 /* ---------- Einrichtungs-Assistent */
-let obStep=0, obDraft=null;
+let obStep=1, obDraft=null;
 /* v0.156 (Karl: „bei wie oft die woche gehst du ins gym sollen auch 1 oder 7 tage gehen und auf der nächsten seite sollen
    keine tage vorausgewählt sein"). 7 Tage laufen den 6er-Split reihum (siehe splitFuer), der siebte ist wieder Push A. */
 function obAnzahl(n){ return Math.min(7,Math.max(1,+n||3)); }
 const OB_SAY=[
- 'Hi, ich bin <b>Brock</b>! Wie kommen wir zu deinem Plan?',
- 'Wie lange machst du das schon?',
+ '',   // Schritt 0 gibt es seit v0.159 nicht mehr (Karl: „die seite kommt komplett weg", „es gibt nur noch mit brok")
+ 'Hi, ich bin <b>Brock</b>! Wir bauen deinen Plan zusammen.',
  'Wie oft schaffst du es pro Woche ins Gym? Sei ehrlich zu mir.',
  '',   // Tage: steht in obTageSpruch(), hängt an der gewählten Anzahl
  'Kurz und schwer, lang und viel oder genau dazwischen? Alles ist richtig.',
  'Hast du <b class="mark">Lieblingsübungen</b>? Die pack ich dir nach vorn.',
  'Alles klar! Schau nochmal drüber, dann leg ich los.'
 ];
-const OB_LAST=6;                       // Zusammenfassung
+const OB_ERST=1, OB_LAST=6;            // Erfahrung … Zusammenfassung
 let obReturn='home';
 /* v0.154 (Karl: „hier soll brock sagen wieviele tage du auswählen musst aufgrund der anzahl ausgewählter tage von davor"). */
 function obTageSpruch(d){
@@ -2480,8 +2480,6 @@ function obRollen(alt, neu){
   neuEl.animate([{transform:`translateY(${von})`},{transform:'translateY(0)'}], o);
   altEl.animate([{transform:'translateY(0)'},{transform:`translateY(${nach})`}], o).onfinish=()=>altEl.remove();
 }
-/* v0.152: obManuell = im ersten Schritt „Ich leg selbst an" gewählt, jetzt fragt Brock nach dem Namen. */
-let obManuell=false;
 const OB_REGLER='<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg>';
 /* v0.157 (Karl zu „empfohlen" über dem Volumen: „ansich eine gute idee würde ich aufgrund der erfahrung machen"). */
 const OB_EMPF={anfaenger:'low', fortgeschritten:'high', erfahren:'viel'};
@@ -2537,7 +2535,7 @@ function obSaeulenFahren(alt){
       g.animate([oben,unten],{...o, fill:'both'}).onfinish=()=>g.remove(); } });
 }
 function obVolNeu(){ const alt=obVolStand(); obNeuHalten(); obSaeulenFahren(alt); }
-function startOnboard(){ obStep=0; obManuell=false; obFavTab='push';
+function startOnboard(){ obStep=OB_ERST; obFavTab='push';
   if(view!=='onboard') obReturn=(view==='settings'||view==='plans'||view==='progs'||view==='training')?view:'home';
   obDraft={ n:obAnzahl(profile.days&&profile.days.length), days:[],
             vol:OB_EMPF[profile.erfahrung]||profile.vol||'high', volE:volEigenVon(profile.volEigen), warm:!!profile.warmup, favs:(profile.favs||[]).slice(),
@@ -2548,29 +2546,11 @@ function obCanLeave(){ return !!profile.onboarded; }
 function renderOnboard(){
   const d=obDraft, last=OB_LAST;
   /* 🔴 21.09.2026, Karls Ansage: „Die Tutorials da kannst du überall das so machen das Weiter und Zurück auf der gleichen Höhe bleiben." Dasselbe Gerüst wie im ... */
-  let h=`<div class="kob-seite"><div class="ob-dots">${[0,1,2,3,4,5,6].map(i=>`<i class="${i<=obStep?'on':''}"></i>`).join('')}</div>`;
-  h+=mascot(obStep===3?obTageSpruch(d):OB_SAY[obStep], (obStep===0||obStep===last)?'happy':'', obStep===0?96:72, equippedRank());
+  let h=`<div class="kob-seite"><div class="ob-dots">${[1,2,3,4,5,6].map(i=>`<i class="${i<=obStep?'on':''}"></i>`).join('')}</div>`;
+  h+=mascot(obStep===3?obTageSpruch(d):OB_SAY[obStep], (obStep===OB_ERST||obStep===last)?'happy':'', 72, equippedRank());
   h+='<div class="kob-inhalt">';
 
-  /* v0.152 (Karl: „es soll nur noch neuen plan anlegen geben dann öffnet sich dieses fenster mit brok dort kann man ja
-     eh noch entscheiden", dann „Brock fragt + Tipp auf Titel"): „Ich leg selbst an" fragt hier nach dem Namen und legt
-     einen NEUEN leeren Plan an. Seit v0.158 auch beim allerersten Mal, weil es keinen Beispielplan mehr gibt. */
-  if(obStep===0 && obManuell){ h+=`<div class="card">
-    <h2 style="margin-top:0">Wie soll der Plan heißen?</h2>
-    <div class="field" style="margin:0"><input id="obName" placeholder="z.B. PPL 3er" value="${esc(d.name||'')}"></div>
-    </div>${KOB_MARKE}<div class="kob-nav">
-      <button class="btn primary" style="width:100%" data-act="ob:manuellAnlegen">Plan anlegen</button>
-      <button class="link" data-act="ob:manuellZurueck" style="width:100%;text-align:center;margin-top:12px">Zurück</button></div>`; }
-
-  else if(obStep===0){ h+=`<div class="card">
-    ${ ''}
-    ${ ''}
-    <h2 style="margin-top:0">Leg einen Trainingsplan an</h2>
-    <button class="ob-opt einzeilig" data-act="ob:next"><b>Wir bauen ihn zusammen</b></button>
-    <button class="ob-opt einzeilig" data-act="ob:manual"><b>Ich leg selbst an</b></button>
-    </div>${KOB_MARKE}${obCanLeave()?`<div class="kob-nav"><button class="link" data-act="ob:cancel" style="width:100%;text-align:center;color:var(--danger)">Abbrechen</button></div>`:''}`; }
-
-  else if(obStep===1){ h+=`<div class="card">
+  if(obStep===1){ h+=`<div class="card">
     <h2 style="margin-top:0">Wie lange trainierst du schon?</h2>
     <button class="ob-opt ${d.erfahrung==='anfaenger'?'on':''}" data-act="ob:erf:anfaenger">
       <b>Anfänger</b><span>Weniger als 1 Jahr dabei.</span></button>
@@ -2641,7 +2621,7 @@ function renderOnboard(){
   app.innerHTML=kobSchluss(h);
 }
 function obNav(disabled){ return KOB_MARKE + `<div class="kob-nav"><div class="fab-row">
-  <button class="btn ghost" data-act="ob:back">Zurück</button>
+  ${obStep>OB_ERST?'<button class="btn ghost" data-act="ob:back">Zurück</button>':''}
   <button class="btn primary" data-act="ob:next" ${disabled?'disabled style="opacity:.45"':''}>Weiter</button></div>
   ${obCanLeave()?`<button class="link" data-act="ob:cancel" style="width:100%;text-align:center;margin-top:12px;color:var(--danger)">Abbrechen</button>`:''}</div>`; }
 function splitFuer(n, anfaenger){
@@ -2778,7 +2758,7 @@ function renderTraining(){
   if(programs.length) h+=`<div class="row between" style="margin:22px 4px 6px"><h2>Trainingspläne</h2></div>`;
   plaeneSortiert().forEach(pr=>{ h+=planKarte(pr, pr.id===akt.id); });
   /* v0.152 (Karl: „es soll nur noch neuen plan anlegen geben dann öffnet sich dieses fenster mit brok dort kann man ja
-     eh noch entscheiden"): ein Knopf, das Brock-Fenster fragt „Wir bauen ihn zusammen" oder „Ich leg selbst an". */
+     eh noch entscheiden"): ein Knopf. v0.159: er öffnet direkt den Assistenten (Karl: „es gibt nur noch mit brok"). */
   h+=`<div class="fab-row" style="margin-top:14px">
       ${programs.length?'<button class="btn ghost sm" data-act="ob:start">+ Neuen Plan anlegen</button>':''}
       ${PDF_AN?'<button class="btn ghost sm" data-act="pdf:waehlen">+ Aus PDF</button>':''}</div>`;
@@ -5399,16 +5379,8 @@ document.addEventListener('click',ev=>{
   else if(a==='ob:start'){ startOnboard(); }
   else if(a==='tour:weiter'){ if(tourSchritt >= TOUR.length - 1) tourBeenden(); else { tourSchritt++; tourZeichnen(); } }
   else if(a==='tour:ueber'){ tourBeenden(); }
-  /* v0.152: „Ich leg selbst an" -> erst der Name, dann ein NEUER leerer Plan. */
-  else if(a==='ob:manual'){ obManuell=true; renderOnboard();
-    const f=document.getElementById('obName'); if(f) f.focus(); }
-  else if(a==='ob:manuellZurueck'){ obManuell=false; renderOnboard(); }
-  else if(a==='ob:manuellAnlegen'){ const nm=(obDraft.name||'').trim();
-    if(!nm){ const f=document.getElementById('obName'); if(f){ f.classList.add('fehlt'); f.focus(); } }
-    else { const pr=neuerPlan(nm, []); programs.push(pr); obManuell=false; profile.onboarded=true;
-      bindPlans(); save(); editProgId=pr.id; view='plans'; render(); toast(`„${nm}" angelegt`); einfuehrungNachAssistent(); } }
   else if(a==='ob:next'){ obStep=Math.min(OB_LAST,obStep+1); renderOnboard(); if(obStep===4) obSaeulenFahren(null); }
-  else if(a==='ob:back'){ if(obStep>0){ obStep--; renderOnboard(); if(obStep===4) obSaeulenFahren(null); }
+  else if(a==='ob:back'){ if(obStep>OB_ERST){ obStep--; renderOnboard(); if(obStep===4) obSaeulenFahren(null); }
     else if(obCanLeave()){ view=obReturn; render(); } }                  // frisch registriert: kein Ausstieg
   else if(a==='ob:cancel'){ if(obCanLeave()){ view=obReturn; render(); toast('Nichts geändert'); } }
   /* ⚠️ "Anfänger" setzt 3 Tage / Ganzkörper nur VORAUS -- die Voreinstellung, änderbar, die Karl am 02.09.2026 wollte. */
