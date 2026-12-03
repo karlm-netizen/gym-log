@@ -1933,13 +1933,28 @@ window.addEventListener('unhandledrejection', e => {
       active = null; session = {user:{id:'test'}, expires_at: Date.now()+3600e3, access_token:'x'};
       programs = [neuerPlan('R', [{id:'r1',name:'A',day:0,exercises:[{id:'x',name:'Kniebeuge',sets:3}]},{id:'r2',name:'B',day:1,exercises:[{id:'y',name:'Rudern',sets:3}]}])];
       profile.prog = editProgId = programs[0].id; bindPlans(); editPlanId = 'r1'; view = 'plans'; render();
+      const im = q => document.querySelector('#rangblatt ' + q);
       app.querySelector('[data-planopen="0"]').click();
-      app.querySelector('.ex-sets').value = '5';
-      app.querySelector('[data-act="addex"]').click();          // namenlose Uebung, beim Wechsel wieder weg
+      im('[data-ue="s:1"]') || im('[data-uestufe="eigen"]').click();
+      im('[data-ue="s:1"]').click(); im('[data-ue="s:1"]').click();
+      im('[data-ue="lo:-1"]').click();                          // Wdh frei: 8-12 -> 7-12
+      im('[data-act="uezu"]').click();
+      app.querySelector('[data-act="addex"]').click();          // namenlos, beim Zuklappen wieder weg
+      im('[data-act="uezu"]').click();
       app.querySelector('[data-editplan="r2"]').click();
+      /* Tauschen ersetzt genau diese Uebung, Loeschen erst beim zweiten Tipp und nur diese. */
+      const r2 = () => DB.get('programs', [])[0].plans[1].exercises;
+      app.querySelector('[data-act="library"]').click(); document.querySelector('[data-libadd^="Bankdr"]').click();
+      app.querySelector('[data-planopen="0"]').click();
+      im('[data-act="uetauschen"]').click(); document.querySelector('[data-libadd^="Schr"]').click();
+      if (r2().length !== 2 || r2()[0].id !== 'y' || r2()[0].sets !== 3 || !r2()[0].name.startsWith('Schr') || !r2()[1].name.startsWith('Bankdr')) return 'Tauschen: ' + JSON.stringify(r2());
+      im('[data-act="uetauschen"]').click(); document.querySelector('#modal [data-act="closemodal"]').click();
+      im('[data-delex]').click(); if (r2().length !== 2) return 'ein Tipp loescht schon';
+      im('[data-delex]').click(); if (r2().length !== 1 || !r2()[0].name.startsWith('Bankdr')) return 'Loeschen: ' + JSON.stringify(r2());
+      programs[0].plans[1].exercises = [{id:'y',name:'Rudern',sets:3}]; save();
       const g = DB.get('programs', [])[0].plans;
       if (editPlanId !== 'r2') return 'Reiter nicht gewechselt';
-      return (g[0].exercises.length === 1 && g[0].exercises[0].sets === 5 && g[1].exercises[0].name === 'Rudern') || JSON.stringify(g);
+      return (g[0].exercises.length === 1 && g[0].exercises[0].sets === 5 && g[0].exercises[0].vol === '7-12' && g[1].exercises[0].name === 'Rudern') || JSON.stringify(g);
     } finally { programs = pV; profile.prog = prV; editProgId = eV; editPlanId = null; planOffen = null; planKopfOffen = false; active = aV; session = seV; bindPlans(); save(); view = vV; render(); }
   });
   /* v0.158 (Karl: „habe gerade alle plaene geloescht ... aufeinmal war wieder ein plan da"). */

@@ -50,7 +50,7 @@ var SPLASH_HOECHSTENS = 5000;
 /* ---------- Wie lange der Schirm MINDESTENS steht (23.08.2026) */
 /* ⚠️ Gezaehlt wird ab dem OEFFNEN der Seite, nicht ab dem Fertigwerden. */
 /* ⚠️ Muss unter SPLASH_HOECHSTENS liegen, sonst laufen zwei Uhren gegeneinander: die Obergrenze raeumte den Schirm weg, waehrend die Mindestzeit ihn noch haelt. */
-var APP_FASSUNG = 'v0.161';
+var APP_FASSUNG = 'v0.162';
 function splashFassung(){ return 'Beta-Version · ' + APP_FASSUNG; }
 var NEUE_FASSUNG_KEY = 'gymlog:neue-fassung';
 var NEUE_FASSUNG = false;
@@ -543,9 +543,15 @@ setTimeout(function(){
   .plan-name b{display:block; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
   .plan-name small{display:block; font-size:12.5px; color:var(--muted); margin-top:2px}
   .plan-pfeil{flex:0 0 auto; color:var(--muted); font-size:22px; line-height:1; transition:transform .15s}
-  .plan-zeile.offen .plan-pfeil{transform:rotate(90deg)}
-  .plan-body{padding:0 0 14px}
-  .plan-body .chip:disabled{opacity:.3}
+  /* Übung im Blatt (v0.162) */
+  .ue-kopf{display:grid; grid-template-columns:44px 1fr 44px; align-items:center; justify-items:center; margin:8px 0 16px; text-align:center}
+  .ue-kopf .iconbtn{width:44px; height:44px} .ue-kopf .iconbtn:disabled{opacity:.3} .ue-bild{height:92px; display:grid; place-items:center}
+  .ue-name{grid-column:1/-1; width:100%; margin-top:6px}
+  .ue-kopf input{width:100%; text-align:center; box-sizing:border-box; background:none; border:none; border-bottom:1px solid var(--line); border-radius:0; color:var(--txt); font-size:21px; font-weight:800; padding:4px 0 7px}
+  .ue-kopf input:focus{outline:none; border-color:var(--accent)} .ue-kopf small{display:block; margin-top:7px; font-size:13px; color:var(--muted)}
+  #rangblatt .ob-saeulen,#rangblatt .ob-felder.allein{height:clamp(200px,32.5vh,278px); padding-top:0} #rangblatt .ob-saeulen.kurz{height:118px}
+  #rangblatt .ob-felder{margin-top:14px} #rangblatt .ob-felder.allein{margin-top:0; grid-auto-rows:1fr; align-items:stretch; align-content:stretch}
+  .ob-felder.allein .ob-feld{height:auto} .ob-felder.allein .ob-feld b{font-size:30px} .ob-felder.drei>:first-child{grid-column:1/-1}
   /* Rang-Leiter: Fortschrittsbalken am nächsten Rang (v0.141). Die kleine Reihe der erreichten Ränge ist seit v0.144 weg. */
   .rang-fortschritt{position:relative; z-index:2; height:6px; border-radius:9px; background:var(--card2); overflow:hidden; margin-top:10px}
   .rang-fortschritt i{display:block; height:100%; background:var(--rc)}
@@ -1413,7 +1419,14 @@ function renderLibList(q){ const list=document.getElementById('libList'); if(!li
   list.innerHTML=h;
   const z=document.getElementById('libZahl'); if(z) z.textContent=items.length;
 }
-function openLibrary(){
+/* v0.162 (Karl: „dort soll mann die übung auch löschn oder ändern können"): aus dem Übungs-Blatt heraus ersetzt die Wahl die
+   offene Übung, Sätze und Wdh bleiben. Nur beim Wechsel zwischen Wdh und Sekunden kommt der Bereich neu. */
+let libTauscht=null;
+function uebungTauschen(name, icon, reps, eigen){
+  const p=editPlans().find(x=>x.id===editPlanId), e=p&&p.exercises.find(x=>x.id===libTauscht); libTauscht=null; if(!e) return false;
+  if(aufZeit(e.name)!==aufZeit(name)) e.vol=volNeu();
+  e.name=name; e.icon=icon; e.reps=reps; if(eigen) e.eigen=true; else delete e.eigen; return true; }
+function openLibrary(tauscht){ libTauscht=tauscht||null;
   const m=document.getElementById('modal');
   m.innerHTML=`<div class="modal-box" style="max-width:400px;text-align:left;max-height:82vh;display:flex;flex-direction:column;padding:16px">
     <div class="row between" style="margin-bottom:10px"><b>Übung wählen · <span id="libZahl">${EXLIB.length}</span></b><button class="del-x" data-act="closemodal" style="margin:0">${ic('x')}</button></div>
@@ -1742,9 +1755,11 @@ function bereichVon(v){ if(v==='low') return [6,10]; const m=/^(\d{1,2})-(\d{1,2
 const HALTEN=new Set(['plank','planke','seitlicher plank','side plank','seitenplanke','seitenplanke rechts','hohe planke','reverse plank','unterarmstütz','unterarmstütz (plank)']);
 function aufZeit(name){ return HALTEN.has(String(name||'').trim().toLowerCase()); }
 function einheitWdh(name){ return aufZeit(name)?'s':'Wdh'; }
-function exRange(e){ return e&&aufZeit(e.name) ? [30,60] : bereichVon(volOf(e)); }
+/* Sekunden stehen im selben Feld wie Wdh ('30-60'). Was darunter liegt, ist der Wdh-Bereich aus dem Volumen: dann gilt 30–60. */
+function exRange(e){ if(!e || !aufZeit(e.name)) return bereichVon(volOf(e));
+  const b=bereichVon(volOf(e)); return b[0]>=15 ? b : [30,60]; }
 function bereichText(v){ const [a,b]=bereichVon(v); return a===b ? String(a) : `${a}–${b}`; }
-function exLabel(e){ return e&&aufZeit(e.name) ? '30–60 s' : bereichText(volOf(e)); }
+function exLabel(e){ if(!e || !aufZeit(e.name)) return bereichText(volOf(e)); const [a,b]=exRange(e); return (a===b?a:a+'–'+b)+' s'; }
 function pickExercises(key){
   const gs=groupsOf(key), pool=DAYPOOL[key]||DAYPOOL.upper, max=profilStufe().u;
   /* 🔴 v0.161: bis v0.160 zählte nur die Gruppe (Push, Pull, Beine). Beim 5er-Split sind Brust, Schultern und Arme alle
@@ -2090,7 +2105,7 @@ function suggest(name,ex){
   const w=Math.max(...done.map(s=>+s.weight||0));
   const soll=(+e.soll>0) ? +e.soll : done.length;
   const alle=done.length>=soll;                   // jeder geplante Satz auch gemacht
-  const zeit=aufZeit(name), wdh=einheitWdh(name), [lo,hi]=zeit?[30,60]:exRange(ex), grenze=hi;
+  const zeit=aufZeit(name), wdh=einheitWdh(name), [lo,hi]=exRange(zeit?{name, vol:ex&&ex.vol}:ex), grenze=hi;
   const minWdh=Math.min.apply(null,done.map(s=>+s.reps||0));
   const drueber=alle && minWdh>=grenze;
   if(w>0){
@@ -2548,13 +2563,13 @@ function obNeuHalten(){ const k=app.querySelector('.kob-inhalt'), y=k?k.scrollTo
    kommt aus renderOnboard, die Bewegung legt sich nur darüber. Reihe, Regler und Lücke fahren gleich schnell, darum
    bleibt der Schalter darunter an seinem Platz. */
 function wenigBewegung(){ return !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); }
-function obVolStand(){ const r=app.querySelector('.ob-saeulen'); if(!r) return null; const k=[...r.children];
-  return {reihe:r.getBoundingClientRect().height, regler:app.querySelector('.ob-felder'),
+function obVolStand(w=app){ const r=w.querySelector('.ob-saeulen'); if(!r) return null; const k=[...r.children];
+  return {reihe:r.getBoundingClientRect().height, regler:w.querySelector('.ob-felder'),
           hoehen:k.map(b=>b.getBoundingClientRect().height), texte:k.map(b=>b.querySelector('span:not(.geht)')),
           tief:k.map(b=>b.getBoundingClientRect().bottom - b.querySelector('.ob-saeule-name').getBoundingClientRect().bottom)}; }
-function obSaeulenFahren(alt){
-  const r=app.querySelector('.ob-saeulen'); if(!r || !r.animate || wenigBewegung()) return;
-  const neu=obVolStand(), weich='cubic-bezier(.3,.75,.25,1)', ms=alt?380:620, umbau=!!alt && Math.abs(alt.reihe-neu.reihe)>1;
+function obSaeulenFahren(alt, w=app){
+  const r=w.querySelector('.ob-saeulen'); if(!r || !r.animate || wenigBewegung()) return;
+  const neu=obVolStand(w), weich='cubic-bezier(.3,.75,.25,1)', ms=alt?380:620, umbau=!!alt && Math.abs(alt.reihe-neu.reihe)>1;
   if(!alt || neu.hoehen.some((h,i)=>Math.abs(h-alt.hoehen[i])>1)){
     r.classList.add('waechst');
     const laeufe=[...r.children].map((b,i)=>b.animate([{height:(alt?alt.hoehen[i]:0)+'px'},{height:neu.hoehen[i]+'px'}],
@@ -3001,7 +3016,7 @@ function blattLaden(){ const d=blattVon(editProg()).datei;
   const a=document.createElement('a'), u=URL.createObjectURL(d); a.href=u; a.download=d.name; document.body.appendChild(a); a.click(); a.remove();
   setTimeout(()=>URL.revokeObjectURL(u), 60000); toast('Heruntergeladen'); }
 
-let planOffen=null;   // id der aufgeklappten Übung auf der Planseite
+let planOffen=null;   // id der Übung, die im Blatt offen ist
 /* Muskeln mehrerer Übungen zusammen (Training, Einheit): Haupt = irgendwo Haupt, hilft = sonst irgendwo dabei. */
 function muskelnAus(namen){ const P=new Set(), S=new Set();
   namen.forEach(n=>{ if(!n) return; const m=muskelnVon(n); m.p.forEach(c=>P.add(c)); m.s.forEach(c=>S.add(c)); });
@@ -3027,37 +3042,66 @@ function planOffenHTML(p, alle){
         <button class="chip ${planWarm(p)?'on':''}" data-planwarm="1">Mit</button>
         <button class="chip ${planWarm(p)?'':'on'}" data-planwarm="0">Ohne</button></div></div>
     <button class="link" style="color:var(--danger);margin-top:4px" data-act="delplan">Training löschen</button></div>`;
-  /* v0.139 (01.12.2026, Karls Wahl „Bearbeiten entrümpeln"): jede Übung eine kurze Zeile, Antippen klappt sie auf.
-     Offen ist höchstens eine (planOffen = ihre id). Nur die offene trägt Eingabefelder -- syncPlanInputs liest per data-i. */
+  /* v0.139: je Übung eine kurze Zeile. Seit v0.162 öffnet Antippen das Blatt von unten (uebungBlattHTML), vorher klappte
+     die Zeile auf. */
   if(p.exercises.length) h+=`<div class="card plan-liste">`;
-  p.exercises.forEach((e,i)=>{ const offen=planOffen===(e.id||'i'+i);
-    h+=`<div class="plan-zeile${offen?' offen':''}">
-    <button class="plan-kopf" data-planopen="${i}" aria-expanded="${offen}">${iconTile(e.name,e.icon,36)}
+  p.exercises.forEach((e,i)=>{ h+=`<div class="plan-zeile">
+    <button class="plan-kopf" data-planopen="${i}">${iconTile(e.name,e.icon,36)}
       <span class="plan-name"><b>${esc(e.name)||'Neue Übung'}</b><small>${e.sets} × ${exLabel(e)}</small></span>
-      <span class="plan-pfeil" aria-hidden="true">›</span></button>`;
-    if(offen) h+=`<div class="plan-body">
-      <input class="ex-name" data-i="${i}" value="${esc(e.name)}" placeholder="Übungsname"
-        style="width:100%;background:var(--card2);border:1px solid var(--line);border-radius:10px;color:var(--txt);padding:11px;font-size:15px">
-      <div class="row" style="margin-top:10px;gap:8px">
-        <div style="flex:1"><label class="muted tiny">Sätze</label>
-          <input type="number" inputmode="numeric" class="ex-sets" data-i="${i}" value="${e.sets}" min="1"
-            style="width:100%;background:var(--card2);border:1px solid var(--line);border-radius:10px;color:var(--txt);padding:11px;font-size:16px;text-align:center"></div>
-        <div style="flex:1"><label class="muted tiny">Ziel (${einheitWdh(e.name)})</label>
-          ${aufZeit(e.name)?'<div class="ex-vol" style="margin-top:2px;grid-template-columns:1fr"><span class="chip on" style="text-align:center">30–60</span></div></div></div>':`<div class="ex-vol ${['low','high','8-14'].includes(volOf(e))?'drei':''}" style="margin-top:2px">
-            ${[...new Set(['low','high','8-14',volOf(e)])].map(v=>`<button class="chip ${volOf(e)===v?'on':''}" data-exvol="${i}:${esc(v)}">${bereichText(v)}</button>`).join('')}
-          </div></div></div>`}
-      <div class="row between" style="margin-top:12px">
-        <div class="row" style="gap:6px">
-          <button class="chip" data-moveex="${i}:-1" ${i===0?'disabled':''}>▲ hoch</button>
-          <button class="chip" data-moveex="${i}:1" ${i===p.exercises.length-1?'disabled':''}>▼ runter</button></div>
-        <button class="link" data-delex="${i}" style="color:var(--danger)">Entfernen</button></div></div>`;
-    h+=`</div>`; });
+      <span class="plan-pfeil" aria-hidden="true">›</span></button></div>`; });
   if(p.exercises.length) h+=`</div>`;
   h+=`<div class="fab-row" style="margin-top:6px">
     <button class="btn" data-act="library">+ Aus Bibliothek</button>
     <button class="btn" data-act="addex">+ Eigene</button></div>`;
   return h;
 }
+
+/* ---------- Eine Übung im Blatt (v0.162)
+   Karl: „wenn mann hier eine übung anklickt soll die nach oben komment sich öffnen wie unser level system dort soll mann
+   die wdh auch selber einstellen können ähnlicher screen wie beim erstellen das planes auch". Das Blatt ist das vom Rang,
+   die Säulen sind die aus dem Assistenten, hier mit Sätzen und Wdh nur dieser Übung. */
+let ueEigen=false;                                         // „Eigen" angetippt, auch wenn die Werte gerade zu einer Stufe passen
+function blattUebung(){ const p=editPlans().find(x=>x.id===editPlanId); return p ? p.exercises.find(e=>e.id===planOffen)||null : null; }
+function ueWerte(e){ const [lo,hi]=exRange(e); return {s:Math.max(1,+e.sets||3), lo, hi}; }
+function ueStufe(e){ const w=ueWerte(e);
+  return ueEigen ? 'eigen' : Object.keys(VOL).find(k=>VOL[k].s===w.s && VOL[k].r[0]===w.lo && VOL[k].r[1]===w.hi) || 'eigen'; }
+/* Regler: Wdh 1–40 wie im Assistenten, Sekunden in 5er-Schritten von 15 bis 95. */
+function ueStellen(e,k,um){ const w=ueWerte(e);
+  if(k==='s'){ e.sets=Math.min(VOL_GRENZEN.s[1], Math.max(1, w.s+um)); return; }
+  if(aufZeit(e.name)){ w[k]=Math.min(k==='lo'?90:95, Math.max(15, w[k]+um*5));
+    if(w.lo>w.hi) w[k==='lo'?'hi':'lo']=w[k]; e.vol=w.lo+'-'+w.hi; return; }
+  const n=volEigenStellen({...w,u:6},k,um); e.vol=volAusBereich(n.lo+'-'+n.hi); }
+function uebungBlattHTML(){ const e=blattUebung(); if(!e) return '';
+  const p=editPlans().find(x=>x.id===editPlanId), i=p.exercises.indexOf(e), mk=muskelnVon(e.name), w=ueWerte(e), zeit=aufZeit(e.name), st=ueStufe(e), eig=zeit||st==='eigen';
+  const feld=(k,l,v)=>`<div class="ob-feld"><button data-ue="${k}:-1" aria-label="${l} weniger">−</button>
+      <div><b>${v}</b><span>${l}</span></div><button data-ue="${k}:1" aria-label="${l} mehr">+</button></div>`;
+  /* Karl: „die pfeile sollen oben links und recht von der übung sein um zwischen den übungen" zu wechseln. */
+  const pfeil=(d,weg,l)=>`<button class="iconbtn" data-uezu="${d}" ${p.exercises[i+d]?'':'disabled'} aria-label="${l}"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="${weg}"/></svg></button>`;
+  return `<div class="ue-kopf">${pfeil(-1,'M15 5l-7 7 7 7','Vorige Übung')}<div class="ue-bild">${mk.p.length?muskelkarte(mk,100,'beide'):''}</div>${pfeil(1,'M9 5l7 7-7 7','Nächste Übung')}<div class="ue-name">
+      <input id="ueName" value="${esc(e.name)}" placeholder="Name der Übung" aria-label="Name der Übung" maxlength="60" autocomplete="off">
+      ${mk.p.length?`<small>${esc(mk.p.map(c=>MK_NAME[c]).join(', '))}</small>`:''}</div></div>
+    ${zeit?'':`<div class="ob-saeulen ${eig?'kurz':''}">${Object.keys(VOL).concat('eigen').map(k=>{ const v=k==='eigen'?w:{s:VOL[k].s,lo:VOL[k].r[0],hi:VOL[k].r[1]};
+      return `<button class="${st===k?'on':''} ${k}" style="height:${Math.min(100,Math.max(k==='eigen'?68:48,Math.round(20+20*v.s)))}%" data-uestufe="${k}" aria-pressed="${st===k}"><div class="ob-saeule-name">${
+        k==='eigen'?OB_REGLER:''}<b>${k==='eigen'?'Eigen':k==='high'?'Mittel':k==='low'?'Wenig':'Viel'}</b></div>${st===k&&!eig?`<span>${v.s} × ${v.lo}–${v.hi}</span>`:''}</button>`; }).join('')}</div>`}
+    ${eig?`<div class="ob-felder drei ${zeit?'allein':''}">${feld('s','Sätze',w.s)}${feld('lo',zeit?'Sek. von':'Wdh von',w.lo)}${feld('hi',zeit?'Sek. bis':'Wdh bis',w.hi)}</div>`:''}
+    <div class="fab-row" style="margin:18px 0 10px"><button class="btn" data-act="uetauschen">Übung ändern</button>
+      <button class="btn danger" data-delex="${i}">Löschen</button></div>
+    <button class="btn primary" data-act="uezu">Fertig</button>`; }
+function uebungBlattAuf(e){ if(!e.id){ e.id=uid(); save(); } planOffen=e.id; ueEigen=false;
+  blattAuf(uebungBlattHTML, 'Übung', ()=>{                 // beim Zuklappen: namenlose Übung wieder raus
+    const x=blattUebung(), p=editPlans().find(q=>q.id===editPlanId);
+    if(x && p && !(x.name||'').trim()) p.exercises=p.exercises.filter(q=>q!==x);
+    planOffen=null; save(); if(view==='plans') render(); });
+  obSaeulenFahren(null, document.getElementById('rangblatt')); }
+/* Blättern zur Nachbar-Übung: was namenlos geblieben ist, fällt dabei raus wie beim Zuklappen. */
+function uebungBlaettern(d){ const p=editPlans().find(x=>x.id===editPlanId), e=blattUebung(), z=e&&p.exercises[p.exercises.indexOf(e)+d]; if(!z) return;
+  if(!(e.name||'').trim()) p.exercises=p.exercises.filter(x=>x!==e);
+  const b=document.getElementById('rangblatt'), alt=obVolStand(b);
+  if(!z.id) z.id=uid(); planOffen=z.id; ueEigen=false; save(); render(); obSaeulenFahren(alt, b);
+  if(!wenigBewegung()) b.querySelectorAll('.ue-bild,.ue-name').forEach(x=>x.animate && x.animate([{opacity:0, transform:`translateX(${d*44}px)`},{opacity:1, transform:'none'}], {duration:300, easing:'cubic-bezier(.2,.9,.25,1)'})); }
+/* Ändern mit Bewegung: erst neu zeichnen, dann fahren die Säulen von der alten auf die neue Höhe. */
+function uebungAendern(tun){ const e=blattUebung(); if(!e) return; const b=document.getElementById('rangblatt'), alt=obVolStand(b);
+  tun(e); save(); render(); if(alt) obSaeulenFahren(alt, b); }
 
 function renderWorkout(){
   let h=`<div class="row between" style="margin:6px 4px 6px"><h2>${esc(active.planName)}</h2>
@@ -3355,7 +3399,11 @@ function seiteFreigeben(){
   document.body.style.top = '';
   window.scrollTo(0, blattScrollY);
 }
-function rangBlattAuf(){
+/* v0.162: dasselbe Blatt trägt zwei Inhalte, Rang und Übung. `blattInhalt` liefert das HTML, `blattEnde` läuft beim Schließen. */
+let blattInhalt=null, blattEnde=null;
+function rangBlattAuf(){ blattAuf(()=>rangInhaltHTML(true), 'Rang', null); }
+function blattAuf(inhalt, name, ende){
+  blattInhalt=inhalt; blattEnde=ende;
   let b = document.getElementById('rangblatt');
   if(!b){
     b = document.createElement('div'); b.id = 'rangblatt';
@@ -3370,6 +3418,7 @@ function rangBlattAuf(){
     blattWischen(b);
   }
   rangBlattOffen = true;
+  b.querySelector('.blatt-box').setAttribute('aria-label', name);
   rangBlattAuffrischen();
   b.querySelector('.blatt-inhalt').scrollTop = 0;
   seiteSperren();
@@ -3385,13 +3434,14 @@ function rangBlattZu(){
   box.style.transition = ''; box.style.transform = '';
   b.classList.remove('auf');
   seiteFreigeben();
+  const ende=blattEnde; blattEnde=null; if(ende) ende();
   setTimeout(() => { if(!rangBlattOffen) b.classList.add('zu'); }, 340);
 }
 function rangBlattAuffrischen(){
   if(!rangBlattOffen) return;
   const b = document.getElementById('rangblatt'); if(!b) return;
   const inhalt = b.querySelector('.blatt-inhalt'), y = inhalt.scrollTop;
-  inhalt.innerHTML = rangInhaltHTML(true);
+  inhalt.innerHTML = blattInhalt();
   inhalt.scrollTop = y;            // nach dem Antippen einer Kachel nicht nach oben springen
 }
 function blattWischen(b){
@@ -5410,7 +5460,7 @@ function confirmTwice(key,btn,label,run){ if(armed[key]){ clearTimeout(armed[key
 if(window.matchMedia){ window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{ if((profile.theme||'system')==='system') applyTheme(); }); }
 
 document.addEventListener('click',ev=>{
-  const t=ev.target.closest('[data-nav],[data-act],[data-editplan],[data-startplan],[data-check],[data-addset],[data-delset],[data-focusex],[data-opensess],[data-rest],[data-delex],[data-theme],[data-libadd],[data-admin],[data-fav],[data-planday],[data-exvol],[data-planwarm],[data-libnew],[data-useprog],[data-editprog],[data-delprog],[data-shareprog],[data-moveex],[data-openex],[data-skin],[data-sdel],[data-sdelex],[data-sadd],[data-testverbindung],[data-libgruppe],[data-planopen]');
+  const t=ev.target.closest('[data-nav],[data-act],[data-editplan],[data-startplan],[data-check],[data-addset],[data-delset],[data-focusex],[data-opensess],[data-rest],[data-delex],[data-theme],[data-libadd],[data-admin],[data-fav],[data-planday],[data-planwarm],[data-libnew],[data-useprog],[data-editprog],[data-delprog],[data-shareprog],[data-openex],[data-skin],[data-sdel],[data-sdelex],[data-sadd],[data-testverbindung],[data-libgruppe],[data-planopen],[data-ue],[data-uezu],[data-uestufe]');
   if(!t) return;
   if(view==='plans' && (t.dataset.nav || t.dataset.editplan || t.dataset.startplan || t.dataset.shareprog || t.dataset.useprog
      || t.dataset.act==='blatt' || t.dataset.act==='newplan')) planVerlassen();
@@ -5438,19 +5488,15 @@ document.addEventListener('click',ev=>{
   if(t.dataset.fav){ const n=t.dataset.fav, i=obDraft.favs.indexOf(n);
     if(i<0) obDraft.favs.push(n); else obDraft.favs.splice(i,1); obNeuHalten(); return; }
   if(t.dataset.openex){ detailExName=t.dataset.openex; exAlle=false; view='exdetail'; render(); return; }
-  if(t.dataset.planopen!=null){ syncPlanInputs(); const i=+t.dataset.planopen, p=editPlans().find(x=>x.id===editPlanId), e=p&&p.exercises[i];
-    if(e){ const k=e.id||'i'+i; planOffen = planOffen===k ? null : k; } render(); return; }
-  if(t.dataset.moveex){ syncPlanInputs(); const [i,d]=t.dataset.moveex.split(':').map(Number);
-    const p=editPlans().find(x=>x.id===editPlanId), j=i+d;
-    if(p && j>=0 && j<p.exercises.length){ const a=p.exercises;
-      [a[i],a[j]]=[a[j],a[i]]; save(); }
-    render(); return; }
+  if(t.dataset.planopen!=null){ syncPlanInputs(); const p=editPlans().find(x=>x.id===editPlanId), e=p&&p.exercises[+t.dataset.planopen];
+    if(e) uebungBlattAuf(e); return; }
+  if(t.dataset.uezu){ uebungBlaettern(+t.dataset.uezu); return; }
+  if(t.dataset.ue){ const [k,um]=t.dataset.ue.split(':'); uebungAendern(e=>{ ueEigen=true; ueStellen(e,k,+um); }); return; }
+  if(t.dataset.uestufe){ const k=t.dataset.uestufe; uebungAendern(e=>{ ueEigen=k==='eigen'; if(VOL[k]){ e.sets=VOL[k].s; e.vol=volAusBereich(VOL[k].r.join('-')); } }); return; }
   if(t.dataset.planday){ syncPlanInputs(); const p=editPlans().find(x=>x.id===editPlanId);
     if(p){ const v=+t.dataset.planday;
       if(editPlans().some(x=>x.id!==p.id && x.day===v)) return;   // belegter Tag, auch wenn der Knopf durchrutscht
       p.day = (p.day===v) ? null : v; save(); } render(); return; }
-  if(t.dataset.exvol){ syncPlanInputs(); const [i,v]=t.dataset.exvol.split(':'); const p=editPlans().find(x=>x.id===editPlanId);
-    if(p&&p.exercises[+i]){ p.exercises[+i].vol=v; save(); } render(); return; }
   if(t.dataset.planwarm){ syncPlanInputs(); const p=editPlans().find(x=>x.id===editPlanId);
     if(p){ p.warmup=t.dataset.planwarm==='1'; save(); } render(); return; }
   if(t.dataset.testverbindung){ adminTestVerbindung(t.dataset.testverbindung); return; }
@@ -5472,9 +5518,10 @@ document.addEventListener('click',ev=>{
     else if(cmd==='clearhist') sessions=[];
     save(); applyTheme(); render(); return; }
   if(t.dataset.libadd){ syncPlanInputs(); const [nm,ic,rp]=t.dataset.libadd.split('|'); const p=editPlans().find(x=>x.id===editPlanId);
-    if(p){ p.exercises.push({id:uid(),name:nm,icon:ic,sets:volSets(),reps:+rp||10,vol:volNeu()}); save(); } closeModal(); render(); return; }
+    if(p && !uebungTauschen(nm,ic,+rp||10,false)){ p.exercises.push({id:uid(),name:nm,icon:ic,sets:volSets(),reps:+rp||10,vol:volNeu()}); } save(); closeModal(); render(); return; }
   if(t.dataset.libnew){ syncPlanInputs(); const nm=t.dataset.libnew.slice(0,60); const p=editPlans().find(x=>x.id===editPlanId);
-    if(p){ p.exercises.push({id:uid(),name:nm,sets:volSets(),reps:10,vol:volNeu(),eigen:true}); save(); }
+    if(p && !uebungTauschen(nm,undefined,10,true)) p.exercises.push({id:uid(),name:nm,sets:volSets(),reps:10,vol:volNeu(),eigen:true});
+    save();
     closeModal(); render(); toast(`„${nm}" angelegt`); return; }
   /* 🔴 21.09.2026: „system" muss hier durchkommen. */
   if(t.dataset.theme){ const lvl=levelFromXP(profile.xp).level;
@@ -5535,7 +5582,8 @@ document.addEventListener('click',ev=>{
     if(s.done){ startRest(settings.rest); if(navigator.vibrate) navigator.vibrate(40); } render(); return; }
   if(t.dataset.addset!=null){ const e=active.exercises[+t.dataset.addset], last=e.sets[e.sets.length-1]||{}; e.sets.push(satzVorbelegt(last.weight||'',last.reps||'')); save(); render(); return; }
   if(t.dataset.delset!=null){ const e=active.exercises[+t.dataset.delset]; if(e.sets.length>1){ e.sets.pop(); save(); render(); } return; }
-  if(t.dataset.delex!=null){ syncPlanInputs(); editPlans().find(x=>x.id===editPlanId).exercises.splice(+t.dataset.delex,1); save(); render(); return; }
+  if(t.dataset.delex!=null){ const weg=planOffen;
+    confirmTwice('ue'+weg,t,'Wirklich löschen?',()=>{ const p=editPlans().find(x=>x.id===editPlanId); if(p) p.exercises=p.exercises.filter(x=>x.id!==weg); rangBlattZu(); }); return; }
   const a=t.dataset.act;
   if(!a) return;
   if(a==='fehlerbanner:weg'){
@@ -5633,8 +5681,10 @@ document.addEventListener('click',ev=>{
     const f=document.getElementById('planName'); if(f){ f.focus(); f.select(); } }
   // sets war hier fest auf 3, waehrend der Assistent 4 gibt — jetzt beides aus volSets()
   else if(a==='addex'){ syncPlanInputs(); const e={id:uid(),name:'',sets:volSets(),reps:10,vol:volNeu()};
-    editPlans().find(x=>x.id===editPlanId).exercises.push(e); planOffen=e.id; save(); render();   // neue gleich aufgeklappt
-    const f=document.querySelector('.plan-zeile.offen .ex-name'); if(f) f.focus(); }
+    editPlans().find(x=>x.id===editPlanId).exercises.push(e); save(); render(); uebungBlattAuf(e);
+    const f=document.getElementById('ueName'); if(f) f.focus({preventScroll:true}); }
+  else if(a==='uezu'){ rangBlattZu(); }
+  else if(a==='uetauschen'){ openLibrary(planOffen); }
   else if(a==='library'){ if(view==='plans'){ syncPlanInputs(); save(); } openLibrary(); }
   else if(a.startsWith('erinn:')){ const teile=a.split(':');
     erinnerungSetzen(teile[1], teile[2]==='an'); render();
@@ -5719,14 +5769,14 @@ document.addEventListener('input',ev=>{ const t=ev.target;
     const s=sessions.find(x=>x.id===detailSessionId);
     if(s&&s.entries[ei]&&s.entries[ei].sets[si]){ s.entries[ei].sets[si][t.dataset.sf]=t.value; DB.set('sessions',sessions); }
     return; }
+  if(t.id==='ueName'){ const e=blattUebung(); if(e){ e.name=t.value; DB.set('programs',programs); } }
   if(t.id==='planName'){ const p=editPlans().find(x=>x.id===editPlanId); if(p){ p.name=t.value; DB.set('programs',programs); } }
   if(t.id==='restInput'){ settings.rest=Math.max(10,+t.value||90); DB.set('settings',settings); }
 });
 function syncPlanInputs(){ const p=editPlans().find(x=>x.id===editPlanId); if(!p) return;
   const n=document.getElementById('planName'); if(n) p.name=n.value.trim()||'Training';
-  document.querySelectorAll('.ex-name').forEach(el=>p.exercises[+el.dataset.i].name=el.value);
-  document.querySelectorAll('.ex-sets').forEach(el=>p.exercises[+el.dataset.i].sets=Math.max(1,+el.value||1)); }
-document.addEventListener('change',ev=>{ if(view==='plans' && ev.target.matches('#planName,.ex-name,.ex-sets')){ syncPlanInputs(); save(); }
+}
+document.addEventListener('change',ev=>{ if(view==='plans' && ev.target.matches('#planName,#ueName')){ syncPlanInputs(); save(); if(ev.target.id==='ueName') setTimeout(()=>{ if(rangBlattOffen && view==='plans') render(); }, 250); }
   /* ⚠️ Hier bewusst KEIN render(): ein Neuzeichnen genau im Moment des Fokusverlusts frisst den Klick, der ihn ausgeloest hat (mousedown auf ✕ → blur → neues DOM → mouseup ... */
   if(view==='session'&&ev.target.dataset&&ev.target.dataset.se){
     const s=sessions.find(x=>x.id===detailSessionId); if(!s) return;

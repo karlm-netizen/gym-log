@@ -4,6 +4,17 @@ Neueste zuerst. Jede Zeile nennt den Commit, damit man zurückfindet.
 
 ## 2026-12-03
 
+### v0.162 — Übung antippen öffnet ein Blatt von unten
+
+> „wenn mann hier eine übung anklickt soll die nach oben komment sich öffnen wie unser level system dort soll mann die wdh auch selber einstellen können ähnlicher screen wie beim erstellen das planes auch"
+
+- Auf der Planseite kommt die angetippte Übung als Blatt von unten hoch, wie das Rang-Blatt. Das Aufklappen in der Liste ist weg.
+- Sätze und Wdh je Übung: Wenig, Mittel, Viel oder Eigen. Bei „Eigen" stellt man Sätze, „Wdh von" und „Wdh bis" frei ein, Plank und Co. in Sekunden.
+- Pfeile links und rechts neben der Figur blättern zur vorigen und nächsten Übung, das Blatt bleibt dabei gleich hoch.
+- „Übung ändern" öffnet die Bibliothek und tauscht die Übung aus. Sätze, Wdh und Platz im Training bleiben; nur beim Wechsel zwischen Wdh und Sekunden wird der Bereich neu gesetzt.
+- „Löschen" fragt einmal nach.
+- Das Verschieben einer Übung nach oben oder unten ist raus (Karl: „das soll weg").
+
 ### v0.161 — Planseite mit Tage-Reitern, Logikfehler behoben
 
 Karl: *„hier soll mann alle auf einmal geöffnet haben und mann switched über tabs denk dir mal was aus"*, gewählt: Tage-Reiter.
