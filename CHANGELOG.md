@@ -4,6 +4,22 @@ Neueste zuerst. Jede Zeile nennt den Commit, damit man zurückfindet.
 
 ## 2026-12-03
 
+### v0.152 — Nur noch „+ Neuen Plan anlegen", Umbenennen per Tipp auf den Titel
+
+Karl: *„Name des Trainingsplans raus damit"* und *„es soll nur noch neuen plan anlegen geben dann öffnet sich dieses
+fenster mit brok dort kann mann ja eh noch entscheiden"*. Auf die Frage, wo der Name dann herkommt: **„Brock fragt +
+Tipp auf Titel"**. Als Bild gezeigt, Karl: **„So passt"**.
+
+- **Reiter Training:** ein Knopf „+ Neuen Plan anlegen" statt „Plan bauen lassen" und „Leeren Plan anlegen". Er öffnet
+  das Brock-Fenster.
+- **„Ich leg selbst an"** fragt dort nach dem Namen und legt einen neuen, leeren Plan an. Vorher öffnete es nur den
+  zuletzt geöffneten Plan, es entstand gar keiner. Beim allerersten Einrichten bleibt es wie vorher.
+- **Umbenennen:** das Feld „Name des Trainingsplans" im Plan ist weg. Ein Tipp auf den Plannamen oben öffnet ein
+  kleines Fenster. Es speichert mit Abgleich; das alte Feld schrieb nur in den Speicher des Geräts.
+- **„Plan erstellen" im Assistenten** verwarf eine laufende Einheit ohne Rückfrage (der neue Plan wird dabei der
+  aktuelle). Jetzt fragt dasselbe Fenster wie bei „Auswählen", Abbrechen lässt alle Angaben stehen.
+- Neue Prüfung für das Fenster im Assistenten. Der Handler des weggefallenen Knopfs ist raus.
+
 ### v0.151 — Neue Fassung kommt sofort, nicht erst nach 10 Minuten
 
 Karl: *„kannst du das irgendwie schnell aktuallisieren bei der iphone version auf dem pc dauert es echt lange"*.

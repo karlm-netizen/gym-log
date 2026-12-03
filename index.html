@@ -50,7 +50,7 @@ var SPLASH_HOECHSTENS = 5000;
 /* ---------- Wie lange der Schirm MINDESTENS steht (23.08.2026) */
 /* ⚠️ Gezaehlt wird ab dem OEFFNEN der Seite, nicht ab dem Fertigwerden. */
 /* ⚠️ Muss unter SPLASH_HOECHSTENS liegen, sonst laufen zwei Uhren gegeneinander: die Obergrenze raeumte den Schirm weg, waehrend die Mindestzeit ihn noch haelt. */
-var APP_FASSUNG = 'v0.151';
+var APP_FASSUNG = 'v0.152';
 function splashFassung(){ return 'Beta-Version · ' + APP_FASSUNG; }
 var NEUE_FASSUNG_KEY = 'gymlog:neue-fassung';
 var NEUE_FASSUNG = false;
@@ -2390,7 +2390,20 @@ const OB_SAY=[
 ];
 const OB_LAST=6;                       // Zusammenfassung
 let obReturn='home';
-function startOnboard(){ obStep=0;
+/* v0.152: obManuell = im ersten Schritt „Ich leg selbst an" gewählt, jetzt fragt Brock nach dem Namen. */
+let obManuell=false;
+/* Der letzte Schritt des Assistenten, seit v0.152 als eigene Funktion (auch aus dem Fenster „laufende Einheit
+   verwerfen?" heraus). Neuer Trainingsplan statt Ersetzen: bestehende Pläne bleiben, der neue wird der aktuelle. */
+function obAbschliessen(){
+  profile.days=obDraft.days.slice().sort((x,y)=>x-y); profile.vol=obDraft.vol;
+  profile.warmup=!!obDraft.warm; profile.erfahrung=obDraft.erfahrung||null;
+  profile.favs=obDraft.favs.slice(); profile.onboarded=true;
+  const nm=obDraft.name.trim();
+  const prog=neuerPlan(nm, buildPlans());
+  programs.push(prog); profile.prog=prog.id; bindPlans();
+  active=null; save(); view='home'; render(); toast(`„${nm}" steht — viel Erfolg!`); einfuehrungNachAssistent();
+}
+function startOnboard(){ obStep=0; obManuell=false;
   if(view!=='onboard') obReturn=(view==='settings'||view==='plans'||view==='progs'||view==='training')?view:'home';
   obDraft={ n:(profile.days&&profile.days.length)||3, days:(profile.days||OB_DEFDAYS[3]).slice(),
             vol:profile.vol||'high', warm:!!profile.warmup, favs:(profile.favs||[]).slice(),
@@ -2405,7 +2418,17 @@ function renderOnboard(){
   h+=mascot(OB_SAY[obStep], (obStep===0||obStep===last)?'happy':'', obStep===0?96:72, equippedRank());
   h+='<div class="kob-inhalt">';
 
-  if(obStep===0){ h+=`<div class="card">
+  /* v0.152 (Karl: „es soll nur noch neuen plan anlegen geben dann öffnet sich dieses fenster mit brok dort kann man ja
+     eh noch entscheiden", dann „Brock fragt + Tipp auf Titel"): „Ich leg selbst an" fragt hier nach dem Namen und legt
+     einen NEUEN leeren Plan an. Beim allerersten Mal (noch nicht eingerichtet) bleibt es wie vorher. */
+  if(obStep===0 && obManuell){ h+=`<div class="card">
+    <h2 style="margin-top:0">Wie soll der Plan heißen?</h2>
+    <div class="field" style="margin:0"><input id="obName" placeholder="z.B. PPL 3er" value="${esc(d.name||'')}"></div>
+    </div>${KOB_MARKE}<div class="kob-nav">
+      <button class="btn primary" style="width:100%" data-act="ob:manuellAnlegen">Plan anlegen</button>
+      <button class="link" data-act="ob:manuellZurueck" style="width:100%;text-align:center;margin-top:12px">Zurück</button></div>`; }
+
+  else if(obStep===0){ h+=`<div class="card">
     ${ ''}
     ${ ''}
     <h2 style="margin-top:0">Leg einen Trainingsplan an</h2>
@@ -2507,7 +2530,7 @@ function renderHome(){
   h+=`<div class="row between" style="margin:2px 4px 6px"><h2>Heute noch offen</h2></div>`;
   /* v0.145 (Karl: „auf der startseite brauchen wir einen hinweis darauf wenn kein plan ausgewählt ist").
      ⚠️ Ganz ohne Plan gibt es die App nicht: activeProg() nimmt sonst den ersten oder legt einen an. „Kein Plan" heißt
-     darum: der aktuelle hat keine Trainings (z. B. nach „Leeren Plan anlegen"). Steht vor dem Wiegen, damit es den
+     darum: der aktuelle hat keine Trainings (z. B. nach „Ich leg selbst an"). Steht vor dem Wiegen, damit es den
      Hauptknopf bekommt. */
   const ohnePlan = !activeProg().plans.length;
   /* v0.147 (Karl: „Ja, Heute: Chest"): das heutige Training steht hier, bis heute eine Einheit fertig ist (dieselbe
@@ -2612,9 +2635,10 @@ function renderTraining(){
   const akt=activeProg();
   h+=`<div class="row between" style="margin:22px 4px 6px"><h2>Trainingspläne</h2></div>`;
   plaeneSortiert().forEach(pr=>{ h+=planKarte(pr, pr.id===akt.id); });
+  /* v0.152 (Karl: „es soll nur noch neuen plan anlegen geben dann öffnet sich dieses fenster mit brok dort kann man ja
+     eh noch entscheiden"): ein Knopf, das Brock-Fenster fragt „Wir bauen ihn zusammen" oder „Ich leg selbst an". */
   h+=`<div class="fab-row" style="margin-top:14px">
-      <button class="btn ghost sm" data-act="ob:start">+ Plan bauen lassen</button>
-      <button class="btn ghost sm" data-act="newprog">+ Leeren Plan anlegen</button>
+      <button class="btn ghost sm" data-act="ob:start">+ Neuen Plan anlegen</button>
       ${PDF_AN?'<button class="btn ghost sm" data-act="pdf:waehlen">+ Aus PDF</button>':''}</div>`;
   app.innerHTML=h;
 }
@@ -2640,11 +2664,10 @@ function planKarte(pr, ist){
 
 function renderPlans(){
   const pr=editProg(), ist=pr.id===activeProg().id;
-  let h=`<div class="kopfzeile">${zurueckPfeil('data-nav="training"', 'Trainieren')}<h2>${esc(pr.name)}</h2>
+  let h=`<div class="kopfzeile">${zurueckPfeil('data-nav="training"', 'Trainieren')}<h2 data-act="planname" style="cursor:pointer">${esc(pr.name)}</h2>
       <button class="iconbtn rechts" data-shareprog="${pr.id}" aria-label="Trainingsplan teilen" title="Trainingsplan teilen">${ICON_TEILEN}</button></div>
-    <div class="field" style="margin:0 0 12px"><label>Name des Trainingsplans</label>
-      <input id="progName" value="${esc(pr.name)}" placeholder="z.B. PPL 3er"></div>
 `;
+  /* v0.152 (Karl: „Name des Trainingsplans raus damit"): das Namensfeld unter dem Titel ist weg. */
   const liste=editPlans();
   if(liste.length===0){ h+=`<div class="empty">Noch keine Trainings.</div>`; }
   else liste.slice().sort((a,b)=>(a.day==null?9:a.day)-(b.day==null?9:b.day)).forEach(p=>{ h+=`<div class="card">
@@ -4159,6 +4182,32 @@ function showModal(html){ keyDialogAufloesen();      // ein offener Schluessel-D
   const m=document.getElementById('modal'); m.innerHTML=`<div class="modal-box">${html}<button class="btn primary" data-act="closemodal" style="margin-top:16px">Weiter</button></div>`; m.classList.add('show'); }
 function closeModal(){ keyDialogAufloesen(); document.getElementById('modal').classList.remove('show'); }
 
+/* ---------- Plan umbenennen (v0.152) */
+/* Karl: „Name des Trainingsplans raus damit", dann „Brock fragt + Tipp auf Titel": das Namensfeld im Plan ist weg,
+   ein Tipp auf den Plannamen oben öffnet dieses Fenster. Läuft über save(), also mit Abgleich und „bearbeitet"-Stempel
+   (das alte Feld schrieb nur in den Speicher des Geräts). */
+let umbenennenId=null;
+function planUmbenennenFragen(pr){
+  keyDialogAufloesen();
+  umbenennenId=pr.id;
+  const m=document.getElementById('modal');
+  m.innerHTML=`<div class="modal-box" style="max-width:400px;text-align:left">
+    <b>Plan umbenennen</b>
+    <div class="field" style="margin:12px 0 0"><input id="planNeuName" value="${esc(pr.name)}" placeholder="z.B. PPL 3er"></div>
+    <div class="fab-row" style="margin-top:16px">
+      <button class="btn" data-act="closemodal">Abbrechen</button>
+      <button class="btn primary" data-act="planname:speichern">Speichern</button></div></div>`;
+  m.classList.add('show');
+  const f=document.getElementById('planNeuName');
+  if(f){ f.addEventListener('keydown', e=>{ if(e.key==='Enter') planUmbenennen(); }); f.focus(); f.select(); }
+}
+function planUmbenennen(){
+  const pr=progById(umbenennenId), f=document.getElementById('planNeuName'), nm=f ? f.value.trim() : '';
+  if(!pr){ closeModal(); return; }
+  if(!nm){ if(f){ f.classList.add('fehlt'); f.focus(); } return; }
+  pr.name=nm; umbenennenId=null; closeModal(); save(); render(); toast('Umbenannt');
+}
+
 /* ---------- Laufende Einheit verwerfen? (v0.149) */
 /* Karl: „auswählen und dann nochmal ein fenster welches fragt", dann für „Nochmal starten": „Ja, auch das Fenster".
    Beide verwerfen die laufende Einheit samt Sätzen; ohne laufende Einheit fragt nichts. */
@@ -5195,8 +5244,17 @@ document.addEventListener('click',ev=>{
   else if(a==='ob:start'){ startOnboard(); }
   else if(a==='tour:weiter'){ if(tourSchritt >= TOUR.length - 1) tourBeenden(); else { tourSchritt++; tourZeichnen(); } }
   else if(a==='tour:ueber'){ tourBeenden(); }
+  /* v0.152: Schon eingerichtet (kam über „+ Neuen Plan anlegen") -> erst der Name, dann ein NEUER leerer Plan. Vorher
+     öffnete „Ich leg selbst an" nur den zuletzt geöffneten Plan, es entstand gar keiner. */
+  else if(a==='ob:manual' && profile.onboarded){ obManuell=true; renderOnboard();
+    const f=document.getElementById('obName'); if(f) f.focus(); }
   else if(a==='ob:manual'){ profile.onboarded=true;
     save(); view='plans'; render(); toast('Du legst selbst an'); einfuehrungNachAssistent(); }
+  else if(a==='ob:manuellZurueck'){ obManuell=false; renderOnboard(); }
+  else if(a==='ob:manuellAnlegen'){ const nm=(obDraft.name||'').trim();
+    if(!nm){ const f=document.getElementById('obName'); if(f){ f.classList.add('fehlt'); f.focus(); } }
+    else { const pr=neuerPlan(nm, []); programs.push(pr); obManuell=false;
+      save(); editProgId=pr.id; view='plans'; render(); toast(`„${nm}" angelegt`); } }
   else if(a==='ob:next'){ if(obStep===2&&!obDraft.days.length) obDraft.days=(OB_DEFDAYS[obDraft.n]||OB_DEFDAYS[3]).slice();
     obStep=Math.min(OB_LAST,obStep+1); renderOnboard(); }
   else if(a==='ob:back'){ if(obStep>0){ obStep--; renderOnboard(); }
@@ -5213,14 +5271,11 @@ document.addEventListener('click',ev=>{
   else if(a&&a.startsWith('ob:warm:')){ obDraft.warm=a.slice(8)==='1'; renderOnboard(); }
   else if(a==='ob:finish' && !(obDraft.name||'').trim()){ const f=document.getElementById('obName');
     if(f){ f.classList.add('fehlt'); f.scrollIntoView({block:'center', behavior:'smooth'}); f.focus({preventScroll:true}); } }
-  else if(a==='ob:finish'){ profile.days=obDraft.days.slice().sort((x,y)=>x-y); profile.vol=obDraft.vol;
-    profile.warmup=!!obDraft.warm; profile.erfahrung=obDraft.erfahrung||null;
-    profile.favs=obDraft.favs.slice(); profile.onboarded=true;
-    // Neuer Trainingsplan statt Ersetzen: bestehende Plaene bleiben, der neue wird der aktuelle.
-    const nm=obDraft.name.trim();
-    const prog=neuerPlan(nm, buildPlans());
-    programs.push(prog); profile.prog=prog.id; bindPlans();
-    active=null; save(); view='home'; render(); toast(`„${nm}" steht — viel Erfolg!`); einfuehrungNachAssistent(); }
+  /* 🔴 v0.152: der neue Plan wird der aktuelle, und dabei wurde eine laufende Einheit ohne Rückfrage verworfen
+     (active=null). Jetzt dasselbe Fenster wie bei „Auswählen"; Abbrechen lässt den Assistenten mit allen Angaben stehen. */
+  else if(a==='ob:finish' && active){ laufendeVerwerfenFragen(`„${esc(obDraft.name.trim())}" anlegen und als aktuellen Plan nehmen?`,
+    'Verwerfen und anlegen', {art:'assistent'}); }
+  else if(a==='ob:finish'){ obAbschliessen(); }
   else if(a==='newplan'){ const p={id:uid(),name:'Neues Training',day:null,warmup:!!profile.warmup,exercises:[{id:uid(),name:'',sets:volSets(),reps:10,vol:profile.vol}]}; editPlans().push(p); save(); editPlanId=p.id; planOffen=p.exercises[0].id; view='plan'; render(); }
   // sets war hier fest auf 3, waehrend der Assistent 4 gibt — jetzt beides aus volSets()
   else if(a==='addex'){ const e={id:uid(),name:'',sets:volSets(),reps:10,vol:profile.vol};
@@ -5245,14 +5300,13 @@ document.addEventListener('click',ev=>{
       .then(n => { if(n) postfachHolen().then(()=>{ if(view==='meldung') renderMeldung(); }); })
       .catch(e => toast(String(e.message||e)));
   }
-  else if(a==='newprog'){ const pr=neuerPlan('Neuer Plan',[]); programs.push(pr);
-    editProgId=pr.id; save(); view='plans'; render(); }
   else if(a==='importyes'){ importierePlan(); }
   else if(a==='importno'){ planImport=null; closeModal(); }
   else if(a==='verwerfen:ja'){ const z=verwerfenZiel; verwerfenZiel=null; closeModal();
     if(z && z.art==='plan'){ const pr=progById(z.id); if(pr){ endRest(); planWechseln(pr); } }
     else if(z && z.art==='neustart'){ const p=activeProg().plans.find(x=>x.id===z.id)||editPlans().find(x=>x.id===z.id);
-      if(p){ endRest(); startWorkout(p); } } }
+      if(p){ endRest(); startWorkout(p); } }
+    else if(z && z.art==='assistent' && view==='onboard'){ endRest(); obAbschliessen(); } }
   else if(a==='verwerfen:nein'){ verwerfenZiel=null; closeModal(); }
   /* 🔴 13.09.2026: die Bestenlisten-Schalter UEBERLEBEN das Zuruecksetzen. */
   else if(a==='resetall'){ confirmTwice('rst',t,'Wirklich alles löschen?',()=>{ programs=[neuerPlan('Mein Plan',seedPlans())]; sessions=[]; profile={xp:0,theme:profile.theme,bestenliste:profile.bestenliste,resetStand:Date.now()}; settings={rest:90}; active=null; normalizeProfile(); bindPlans(); save(); applyTheme();
@@ -5299,6 +5353,8 @@ document.addEventListener('click',ev=>{
       sessions=sessions.filter(x=>x.id!==wegId);
       grabsteinSetzen('sessions', wegId, weg && weg.xp); save(); view='history'; render(); }); }
   else if(a==='closemodal'){ closeModal(); }
+  else if(a==='planname'){ planUmbenennenFragen(editProg()); }
+  else if(a==='planname:speichern'){ planUmbenennen(); }
 });
 
 document.addEventListener('input',ev=>{ const t=ev.target;
@@ -5309,7 +5365,6 @@ document.addEventListener('input',ev=>{ const t=ev.target;
     const s=sessions.find(x=>x.id===detailSessionId);
     if(s&&s.entries[ei]&&s.entries[ei].sets[si]){ s.entries[ei].sets[si][t.dataset.sf]=t.value; DB.set('sessions',sessions); }
     return; }
-  if(t.id==='progName'){ const pr=editProg(); if(pr){ pr.name=t.value.trim()||'Plan'; DB.set('programs',programs); } }
   if(t.id==='planName'){ const p=editPlans().find(x=>x.id===editPlanId); if(p){ p.name=t.value; DB.set('programs',programs); } }
   if(t.id==='restInput'){ settings.rest=Math.max(10,+t.value||90); DB.set('settings',settings); }
 });

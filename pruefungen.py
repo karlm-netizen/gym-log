@@ -1898,6 +1898,29 @@ window.addEventListener('unhandledrejection', e => {
       return (mit + ohne).indexOf('geheim') < 0 || 'die Mail-Adresse steht im Link';
     } finally { session = sV; }
   });
+  /* 🔴 v0.152: „Plan erstellen" im Assistenten macht den neuen Plan zum aktuellen und verwarf dabei eine laufende
+     Einheit ohne Rueckfrage. Seit „+ Neuen Plan anlegen" immer ueber den Assistenten geht, liegt der Weg naeher. */
+  t('Plan erstellen im Assistenten verwirft eine laufende Einheit erst nach dem Ja im Fenster', () => {
+    const aV = active, pV = programs, vV = view, dV = obDraft, profV = JSON.parse(JSON.stringify(profile));
+    try {
+      programs = [neuerPlan('Plan A', [{id:'as-t1', name:'Tag A', day:todayIdx(), exercises:[{name:'Kniebeuge', sets:3}]}])];
+      profile.prog = programs[0].id; profile.onboarded = true; profile.tour = 'fertig'; bindPlans();
+      active = {id:'lauf3', date: Date.now()-600000, planName:'Tag A',
+                exercises:[{name:'Kniebeuge', sets:[{weight:60, reps:5, done:true}]}]};
+      startOnboard(); obDraft.name = 'Neu gebaut';
+      const b = document.createElement('button'); b.setAttribute('data-act', 'ob:finish'); b.textContent = 'x';
+      document.body.appendChild(b); b.click(); b.remove();
+      if (!active || active.id !== 'lauf3') return 'schon der Tipp auf Plan erstellen hat die Einheit verworfen';
+      if (programs.length !== 1) return 'Plan angelegt, ohne zu fragen';
+      const m = document.getElementById('modal'), ja = m.querySelector('[data-act="verwerfen:ja"]');
+      if (!m.classList.contains('show') || !ja) return 'kein Fenster mit der Frage';
+      ja.click();
+      if (programs.length !== 2) return 'nach dem Ja kein neuer Plan';
+      return active === null || 'nach dem Ja laeuft die alte Einheit noch';
+    } finally {
+      closeModal(); active = aV; programs = pV; profile = profV; obDraft = dV; bindPlans(); view = vV; render();
+    }
+  });
 
   /* ================= v0.074 · die Bestenliste ueberlebt den Kaltstart =================
      Reel @lincolndevine, Punkt 3: "Bildschirme oeffnen leer". */
