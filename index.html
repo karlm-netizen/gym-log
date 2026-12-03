@@ -50,7 +50,7 @@ var SPLASH_HOECHSTENS = 5000;
 /* ---------- Wie lange der Schirm MINDESTENS steht (23.08.2026) */
 /* ⚠️ Gezaehlt wird ab dem OEFFNEN der Seite, nicht ab dem Fertigwerden. */
 /* ⚠️ Muss unter SPLASH_HOECHSTENS liegen, sonst laufen zwei Uhren gegeneinander: die Obergrenze raeumte den Schirm weg, waehrend die Mindestzeit ihn noch haelt. */
-var APP_FASSUNG = 'v0.159';
+var APP_FASSUNG = 'v0.160';
 function splashFassung(){ return 'Beta-Version · ' + APP_FASSUNG; }
 var NEUE_FASSUNG_KEY = 'gymlog:neue-fassung';
 var NEUE_FASSUNG = false;
@@ -439,10 +439,16 @@ setTimeout(function(){
   /* Das „i" ist 22 px groß, die Tippfläche 44 px (Rand durchsichtig, zählt aber nicht zum Platz) */
   .ob-info{background:none; width:44px; height:44px; margin:-10px 0; flex:0 0 auto; display:flex; align-items:center; justify-content:center; color:var(--accent); padding:1px 0 0}
   .ob-saeulen.waechst button{overflow:hidden}
-  .ob-reiter{display:flex; padding:4px; gap:4px; border-radius:99px; background:linear-gradient(160deg,var(--card2),var(--card)); border:1px solid var(--line)}
+  .ob-reiter{position:relative; display:flex; padding:4px; gap:4px; border-radius:99px; background:linear-gradient(160deg,var(--card2),var(--card)); border:1px solid var(--line)}
   .ob-reiter button{flex:1; height:44px; border-radius:99px; font-size:14px; font-weight:700; color:var(--muted); background:none}
-  .ob-reiter .on{background:var(--accent); color:var(--accent-ink)}
+  .ob-reiter button{position:relative}
+  .ob-reiter .on{color:var(--accent-ink)}
+  .ob-pille{position:absolute; top:4px; bottom:4px; left:calc(4px + (100% - 4px)/3*var(--i)); width:calc((100% - 16px)/3); border-radius:99px; background:var(--accent)}
   .ob-fav{display:flex; flex-direction:column; gap:12px; padding:2px 1px}
+  .blatt{border-radius:10px; background:#fff; overflow:auto; max-height:66vh; -webkit-overflow-scrolling:touch; box-shadow:0 10px 30px rgba(0,0,0,.35)}
+  .blatt+.blatt{margin-top:12px}
+  .blatt img{display:block; width:100%; height:auto; cursor:zoom-in}
+  .blatt.gross img{width:240%; cursor:zoom-out}
   .ob-kacheln{display:grid; grid-template-columns:1fr 1fr; gap:9px}
   .ob-kacheln button{height:103px; border-radius:20px; display:flex; align-items:center; gap:8px; padding:8px 10px 8px 8px; text-align:left; font-size:13.5px; font-weight:700;
     line-height:1.25; color:var(--txt); background:linear-gradient(160deg,var(--card2),var(--card)); border:1px solid var(--line); min-width:0}
@@ -2104,7 +2110,7 @@ function splashAbgang(el){
 /* ---------- Rendering */
 /* 🔴 Was hier bis zum 11.09.2026 stand, stimmt nicht mehr und ist deshalb weg: „die Rang-Ansicht hat keinen eigenen Platz mehr in der Leiste, man kommt nur über die ... */
 /* 🔴 Ohne diese Zeile faende setNav() fuer diese sieben Ansichten keinen Knopf mehr und die Leiste stuende komplett unmarkiert da: man waere irgendwo in der App, und unten ... */
-function setNav(){ const map=(view==='erfolge')?'erfolge':(view==='profil'||view==='rang'||view==='koerper'||view==='history'||view==='session'||view==='exdetail'||view==='settings'||view==='xpliste'||view==='admin'||view==='privacy'||view==='meldung')?'profil':(view==='training'||view==='progs'||view==='plans'||view==='plan'||view==='workout')?'training':'home';
+function setNav(){ const map=(view==='erfolge')?'erfolge':(view==='profil'||view==='rang'||view==='koerper'||view==='history'||view==='session'||view==='exdetail'||view==='settings'||view==='xpliste'||view==='admin'||view==='privacy'||view==='meldung')?'profil':(view==='training'||view==='progs'||view==='plans'||view==='blatt'||view==='plan'||view==='workout')?'training':'home';
   document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on', b.dataset.nav===map));
   navBlaseSetzen();
   navPunktZeichnen(); }
@@ -2151,7 +2157,7 @@ function render(){
   if(view!=='meldung') meldNeuMarkiert=null;   // beim naechsten Besuch ist nichts mehr "neu"
   setNav();
   if(window.neueFassungPruefen) window.neueFassungPruefen();
-  ({home:renderHome, progs:renderTraining, plans:renderPlans, onboard:renderOnboard, plan:renderPlan, workout:renderWorkout, history:renderHistory, session:renderSession, exdetail:renderExDetail, training:renderTraining, rang:renderRang, profil:renderProfil, koerper:renderKoerper, settings:renderSettings, xpliste:renderXPListe, admin:renderAdmin, meldung:renderMeldung, erfolge:renderErfolge, comeback:renderComeback}[view]||renderHome)();
+  ({home:renderHome, progs:renderTraining, plans:renderPlans, blatt:renderBlatt, onboard:renderOnboard, plan:renderPlan, workout:renderWorkout, history:renderHistory, session:renderSession, exdetail:renderExDetail, training:renderTraining, rang:renderRang, profil:renderProfil, koerper:renderKoerper, settings:renderSettings, xpliste:renderXPListe, admin:renderAdmin, meldung:renderMeldung, erfolge:renderErfolge, comeback:renderComeback}[view]||renderHome)();
   rangBlattAuffrischen();   // v0.132: das Rang-Blatt zeigt nach jedem Antippen den neuen Stand
   syncSessionClock();
   if(view==='training'||view==='progs'||view==='plans') alleplaeneVorwaermen();   // v0.148: die Liste steht im Reiter Training
@@ -2535,6 +2541,22 @@ function obSaeulenFahren(alt){
       g.animate([oben,unten],{...o, fill:'both'}).onfinish=()=>g.remove(); } });
 }
 function obVolNeu(){ const alt=obVolStand(); obNeuHalten(); obSaeulenFahren(alt); }
+/* v0.160 (Karl: „wenn mann zwischen push und pull und beine switched soll das ding wandern. und die übungen sollen dann
+   erst so auftauschen wnen mann zwischen den tabs tauscht und wnen mann die seite öffnet"). Wie bei den Säulen: erst steht
+   alles fertig da, die Bewegung legt sich darüber. Antippen einer Übung läuft über obNeuHalten und bewegt nichts. */
+function obFavFahren(altTab, altX){
+  if(obStep!==5 || wenigBewegung()) return;
+  const pille=app.querySelector('.ob-pille'); if(!pille || !pille.animate) return;
+  const o={duration:340, easing:'cubic-bezier(.2,.9,.25,1)'};
+  if(altX!=null){
+    pille.animate([{transform:`translateX(${altX-pille.getBoundingClientRect().left}px)`},{transform:'none'}], o);
+    const tab=g=>app.querySelector(`[data-act="ob:ft:${g}"]`), neu=tab(obFavTab), alt=tab(altTab);
+    const hell=getComputedStyle(neu).color, matt=getComputedStyle(alt).color;
+    neu.animate([{color:matt},{color:hell}], o); alt.animate([{color:hell},{color:matt}], o); }
+  [...app.querySelectorAll('.ob-kacheln button')].forEach((b,i)=>b.animate(
+    [{opacity:0, transform:'translateY(18px) scale(.92)'},{opacity:1, transform:'none'}],
+    {duration:320, delay:40+i*45, easing:'cubic-bezier(.2,.9,.25,1)', fill:'backwards'}));
+}
 function startOnboard(){ obStep=OB_ERST; obFavTab='push';
   if(view!=='onboard') obReturn=(view==='settings'||view==='plans'||view==='progs'||view==='training')?view:'home';
   obDraft={ n:obAnzahl(profile.days&&profile.days.length), days:[],
@@ -2597,7 +2619,7 @@ function renderOnboard(){
 
   /* v0.155 (Karls Wahl „Muskel-Kacheln"): die Frage steht bei Brock, hier nur Reiter und Kacheln. */
   else if(obStep===5){ h+=`<div class="ob-fav">
-    <div class="ob-reiter">${Object.keys(FAVTAB).map(g=>`<button class="${obFavTab===g?'on':''}" data-act="ob:ft:${g}">${FAVTAB[g]}</button>`).join('')}</div>
+    <div class="ob-reiter"><i class="ob-pille" style="--i:${Object.keys(FAVTAB).indexOf(obFavTab)}"></i>${Object.keys(FAVTAB).map(g=>`<button class="${obFavTab===g?'on':''}" data-act="ob:ft:${g}">${FAVTAB[g]}</button>`).join('')}</div>
     <div class="ob-kacheln">${FAVPOOL[obFavTab].map(n=>`<button class="${d.favs.includes(n)?'on':''}" data-fav="${esc(n)}" aria-pressed="${d.favs.includes(n)}">${
       muskelkarte(muskelnVon(n),84,'auto')}<span>${esc(n).replace(/([^\s-]{4,})(drücken|rudern|heben|beuge)/g,'$1&shy;$2')}</span></button>`).join('')}</div>
     </div>${obNav()}`; }
@@ -2766,6 +2788,7 @@ function renderTraining(){
 }
 
 /* ---------- Trainingspläne (seit v0.148 als Liste im Reiter Training) */
+const ICON_BLATT='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg>';
 const ICON_TEILEN='<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg>';
 /* v0.145 (Karl: „das wirkt alles noch zuviel", gewählt: Karten): ohne Bearbeiten-Knopf, Teilen-Symbol und Überschrift
    „Neuer Trainingsplan". Antippen öffnet den Plan; Teilen und Löschen stehen dort, Auswählen hier und dort.
@@ -2788,7 +2811,8 @@ function renderPlans(){
   if(!programs.length){ view='training'; return render(); }   // ohne Plan gibt es keine Planseite
   const pr=editProg(), ist=pr.id===activeProg().id;
   let h=`<div class="kopfzeile">${zurueckPfeil('data-nav="training"', 'Trainieren')}<h2 data-act="planname" style="cursor:pointer">${esc(pr.name)}</h2>
-      <button class="iconbtn rechts" data-shareprog="${pr.id}" aria-label="Trainingsplan teilen" title="Trainingsplan teilen">${ICON_TEILEN}</button></div>
+      ${pr.plans.length?`<button class="iconbtn rechts" data-act="blatt" aria-label="Plan als A4-Blatt" title="Plan als A4-Blatt">${ICON_BLATT}</button>`:''}
+      <button class="iconbtn${pr.plans.length?'':' rechts'}"${pr.plans.length?' style="margin-left:8px"':''} data-shareprog="${pr.id}" aria-label="Trainingsplan teilen" title="Trainingsplan teilen">${ICON_TEILEN}</button></div>
 `;
   /* v0.152 (Karl: „Name des Trainingsplans raus damit"): das Namensfeld unter dem Titel ist weg. */
   const liste=editPlans();
@@ -2806,6 +2830,120 @@ function renderPlans(){
   h+=`<button class="btn ghost sm" style="margin-top:${ist?22:10}px;color:var(--danger)" data-delprog="${pr.id}">Plan löschen</button>`;
   app.innerHTML=h;
 }
+
+/* ---------- Plan als A4-Blatt (v0.160)
+   Karl: „mann soll eine übersicht vom plan angucken können ein a4 blatt was mann auch runter laden kann oder so von dem
+   plan". Auf eine Zeichenfläche gemalt (150 dpi × 1,6), dieselben Bilder zeigt die App und stecken im PDF: was man sieht,
+   ist was gedruckt wird. Alles auf dem Gerät, nichts geht raus. */
+const A4={b:1240, h:1754, rand:78, zoom:1.6};
+const BLATT_SCHRIFT='-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif';
+/* Karl: „der plan soll immer in dem schwarz grau weiß sein ein bisschenorange von mir aus aber wenig": feste Farben, egal
+   welches Design die App hat. Orange nur am Titelstrich und am Wochentag.
+   Die Wochenkästen: „sollen weiß und die schrift schwarz", Trainingstage mit schwarzem Rand, Ruhetage blass. */
+const BF={papier:'#ffffff', rand:'#d9dee3', linie:'#e3e7eb', text:'#14171b', grau:'#6b737d', matt:'#98a0a9',
+          haupt:'#14171b', hilft:'#8b939c', muskel:'#d7dce1', haut:'#eef0f3', umriss:'#b9c0c8', orange:'#f0782a'};
+function blattKoerper(c, m, x, y, h){
+  const k=h/MK_RAHMEN.beide[3], P=new Set(m.p.flatMap(q=>MK_CODE[q]||[])), S=new Set(m.s.flatMap(q=>MK_CODE[q]||[]));
+  c.save(); c.translate(x,y); c.scale(k,k); c.translate(-MK_RAHMEN.beide[0],-MK_RAHMEN.beide[1]);
+  ['vorn','hinten'].forEach(sk=>{
+    Object.entries(MK_DATEN[sk]).forEach(([slug,pf])=>{ const neutral=MK_NEUTRAL.includes(slug);
+      c.fillStyle=neutral?BF.haut:P.has(slug)?BF.haupt:S.has(slug)?BF.hilft:BF.muskel;
+      pf.forEach(d=>c.fill(new Path2D(d))); });
+    c.strokeStyle=BF.umriss; c.lineWidth=1.6/k; c.stroke(new Path2D(MK_DATEN['umriss_'+sk])); });
+  c.restore(); }
+function blattZeilen(c, text, breite, max){                // Umbruch an Leerzeichen, die letzte Zeile mit … gekürzt
+  const z=[]; String(text).split(/\s+/).forEach(w=>{ const l=z.length-1;
+    if(l>=0 && c.measureText(z[l]+' '+w).width<=breite) z[l]+=' '+w; else z.push(w); });
+  const aus=z.slice(0,max); if(z.length>max) aus[max-1]+=' '+z.slice(max).join(' ');
+  return aus.map(t=>{ if(c.measureText(t).width<=breite) return t;
+    while(t.length>1 && c.measureText(t+'…').width>breite) t=t.slice(0,-1); return t.trimEnd()+'…'; }); }
+function blattEcke(c,x,y,b,h,r){ c.beginPath(); c.moveTo(x+r,y); c.arcTo(x+b,y,x+b,y+h,r); c.arcTo(x+b,y+h,x,y+h,r);
+  c.arcTo(x,y+h,x,y,r); c.arcTo(x,y,x+b,y,r); c.closePath(); }
+/* Ein Training. `malen`=false misst nur die Höhe. breit = eine Spalte (Körper links, Übungen rechts), sonst Kachel. */
+function blattTraining(c, p, x, y, b, k, breit, malen){
+  const f=(g,px)=>c.font=`${g} ${px*k}px ${BLATT_SCHRIFT}`, pad=26*k, mk=planMuskeln(p), ex=p.exercises.filter(e=>e.name);
+  const t=(txt,tx,ty,farb)=>{ if(malen){ c.fillStyle=farb; c.fillText(txt,tx,ty); } };
+  const kh=(breit?196:136)*k, kb=kh*MK_RAHMEN.beide[2]/MK_RAHMEN.beide[3];
+  const links=breit?b*.36:b-pad*2-kb-14*k, lx=x+pad; let ly=y+pad+18*k;
+  if(p.day!=null){ f(800,19); t(DAYLONG[p.day].toUpperCase(),lx,ly,BF.orange); ly+=(breit?40:35)*k; } else ly+=10*k;
+  let px=breit?34:30; f(800,px); while(px>21 && c.measureText(p.name).width>links) f(800,--px);   // erst kleiner, dann umbrechen
+  blattZeilen(c,p.name,links,2).forEach((q,i)=>{ if(i) ly+=(px+4)*k; t(q,lx,ly,BF.text); });
+  f(500,18); const zahl=`${ex.length} ${ex.length===1?'Übung':'Übungen'}`, warm=planWarm(p)?'mit Aufwärmsatz':'';
+  (breit&&warm ? [zahl+' · '+warm] : [zahl,warm]).forEach((q,i)=>{ if(q){ ly+=(i?24:28)*k; t(q,lx,ly,BF.grau); } });
+  let ry, rx, rb, unten;
+  if(breit){ ly+=20*k; if(malen && mk.p.length) blattKoerper(c,mk,lx,ly,kh); unten=ly+(mk.p.length?kh:0);
+    rx=x+pad+b*.36+20*k; rb=b-pad*2-b*.36-20*k; ry=y+pad; }
+  else { if(malen && mk.p.length) blattKoerper(c,mk,x+b-pad-kb,y+pad-4*k,kh);
+    unten=Math.max(ly,y+pad-4*k+kh); rx=lx; rb=b-pad*2; ry=unten+14*k; }
+  ex.forEach((e,i)=>{ f(800,21); const ziel=`${e.sets} × ${exLabel(e)}`, zb=c.measureText(ziel).width;
+    f(600,21); const n=blattZeilen(c,e.name,rb-zb-18*k,2), h=(n.length*25+17)*k;
+    if(malen){ if(i||!breit){ c.fillStyle=BF.linie; c.fillRect(rx,ry,rb,1.4*k); }
+      n.forEach((q,j)=>t(q,rx,ry+(29+j*25)*k,BF.text));
+      f(800,21); t(ziel,rx+rb-zb,ry+29*k,BF.text); }
+    ry+=h; });
+  return Math.max(unten,ry)+pad-8*k-y; }
+function blattSeiten(pr){
+  const cv=document.createElement('canvas'), {b:B,h:H,rand:R,zoom:Z}=A4; cv.width=Math.round(B*Z); cv.height=Math.round(H*Z);
+  const c=cv.getContext('2d'); c.scale(Z,Z); c.textBaseline='alphabetic';
+  const f=(g,px)=>c.font=`${g} ${px}px ${BLATT_SCHRIFT}`;
+  const liste=pr.plans.slice().sort((a,q)=>(a.day==null?9:a.day)-(q.day==null?9:q.day)), tage=liste.filter(p=>p.day!=null);
+  const breit=liste.length<=3, sp=breit?1:2, luft=22, bb=(B-2*R-luft*(sp-1))/sp;
+  const seiten=[]; let y;
+  const neu=()=>{ c.fillStyle=BF.papier; c.fillRect(0,0,B,H); y=R; };
+  const fertig=()=>{ f(600,16); c.fillStyle=BF.matt; c.fillText('Gym-Log',R,H-40);
+    const d=`Stand ${new Date().toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit',year:'numeric'})}`; c.fillText(d,B-R-c.measureText(d).width,H-40);
+    seiten.push(cv.toDataURL('image/jpeg',.92)); };
+  neu();
+  // Kopf: Name, darunter die Woche
+  f(800,54); const name=blattZeilen(c,pr.name,B-2*R-26,2), kopf=name.length*60;
+  c.fillStyle=BF.orange; blattEcke(c,R,y,9,kopf-4,4.5); c.fill();
+  c.fillStyle=BF.text; name.forEach((q,i)=>c.fillText(q,R+26,y+45+i*60)); y+=kopf+24;
+  if(tage.length){ const w=(B-2*R-6*8)/7;
+    DAYNAME.forEach((n,i)=>{ const p=tage.find(q=>q.day===i), x=R+i*(w+8);
+      c.strokeStyle=p?BF.text:BF.rand; c.lineWidth=p?2.6:2; blattEcke(c,x,y,w,74,14); c.stroke();
+      c.fillStyle=p?BF.text:BF.matt; f(800,19); c.fillText(n,x+14,y+30);
+      f(600,17); c.fillText(blattZeilen(c,p?p.name:'Ruhetag',w-24,1)[0],x+14,y+56); });
+    y+=74+26; }
+  // So groß wie möglich auf ein Blatt; erst unter 0,72 (schlecht lesbar) kommt ein zweites
+  const reihen=[]; for(let i=0;i<liste.length;i+=sp) reihen.push(liste.slice(i,i+sp));
+  const hoehe=(q,k)=>Math.max(...q.map(p=>blattTraining(c,p,0,0,bb,k,breit,false))), ende=H-76;
+  let k=1.3; while(k>.72 && y+reihen.reduce((n,q)=>n+hoehe(q,k)+luft,-luft)>ende) k-=.02;
+  reihen.forEach(q=>{ const h=hoehe(q,k); if(y+h>ende && y>R){ fertig(); neu(); }
+    q.forEach((p,i)=>{ const x=R+i*(bb+luft); c.strokeStyle=BF.rand; c.lineWidth=2; blattEcke(c,x,y,bb,h,20); c.stroke();
+      blattTraining(c,p,x,y,bb,k,breit,true); }); y+=h+luft; });
+  fertig(); return seiten; }
+/* PDF von Hand: je Seite ein JPEG in voller A4-Größe, sonst nichts. */
+function blattPdf(seiten){
+  const enc=new TextEncoder(), teile=[], pos=[]; let lang=0;
+  const rein=x=>{ const u=typeof x==='string'?enc.encode(x):x; teile.push(u); lang+=u.length; };
+  const obj=(nr,...x)=>{ pos[nr]=lang; rein(nr+' 0 obj\n'); x.forEach(rein); rein('\nendobj\n'); };
+  rein('%PDF-1.4\n');
+  obj(1,'<</Type/Catalog/Pages 2 0 R>>');
+  obj(2,`<</Type/Pages/Count ${seiten.length}/Kids[${seiten.map((_,i)=>`${3+i*3} 0 R`).join(' ')}]>>`);
+  seiten.forEach((url,i)=>{ const n=3+i*3, roh=atob(url.split(',')[1]), bild=Uint8Array.from(roh,q=>q.charCodeAt(0));
+    const inhalt='q 595.28 0 0 841.89 0 0 cm /B Do Q';
+    obj(n,`<</Type/Page/Parent 2 0 R/MediaBox[0 0 595.28 841.89]/Resources<</XObject<</B ${n+2} 0 R>>>>/Contents ${n+1} 0 R>>`);
+    obj(n+1,`<</Length ${inhalt.length}>>\nstream\n${inhalt}\nendstream`);
+    obj(n+2,`<</Type/XObject/Subtype/Image/Width ${Math.round(A4.b*A4.zoom)}/Height ${Math.round(A4.h*A4.zoom)}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ${bild.length}>>\nstream\n`,bild,'\nendstream'); });
+  const start=lang, zahl=pos.length;
+  rein(`xref\n0 ${zahl}\n0000000000 65535 f \n`+pos.slice(1).map(q=>String(q).padStart(10,'0')+' 00000 n \n').join('')
+    +`trailer\n<</Size ${zahl}/Root 1 0 R>>\nstartxref\n${start}\n%%EOF`);
+  return new Blob(teile,{type:'application/pdf'}); }
+let blattStand=null;                                       // {schluessel, seiten, datei}: render() läuft oft, gemalt wird einmal
+function blattVon(pr){ const schluessel=planInhalt(pr)+profile.warmup+new Date().toDateString();
+  if(!blattStand || blattStand.schluessel!==schluessel){ const seiten=blattSeiten(pr);
+    blattStand={schluessel, seiten, datei:new File([blattPdf(seiten)], (pr.name.replace(/[\\/:*?"<>|]+/g,' ').trim()||'Trainingsplan')+'.pdf', {type:'application/pdf'})}; }
+  return blattStand; }
+function renderBlatt(){ const pr=editProg(); if(!pr.plans.length){ view=programs.length?'plans':'training'; return render(); }
+  app.innerHTML=`<div class="kopfzeile">${zurueckPfeil('data-nav="plans"', 'Plan')}<h2>${esc(pr.name)}</h2></div>`
+    +blattVon(pr).seiten.map((u,i)=>`<div class="blatt" data-act="blatt:zoom"><img src="${u}" alt="Trainingsplan als A4-Blatt, Seite ${i+1}"></div>`).join('')
+    +`<button class="btn primary" style="margin-top:16px" data-act="blatt:laden">Herunterladen</button>`; }
+/* Auf dem Handy öffnet das Teilen-Fenster (In Dateien sichern, Drucken, WhatsApp …): ein Download-Link tut in der
+   installierten App auf dem iPhone oft nichts. Am Rechner ein normaler Download. */
+function blattLaden(){ const d=blattVon(editProg()).datei;
+  if(matchMedia('(pointer:coarse)').matches && navigator.canShare && navigator.canShare({files:[d]})){ navigator.share({files:[d]}).catch(()=>{}); return; }
+  const a=document.createElement('a'), u=URL.createObjectURL(d); a.href=u; a.download=d.name; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(u), 60000); toast('Heruntergeladen'); }
 
 let planOffen=null;   // id der aufgeklappten Übung in „Training bearbeiten"
 /* Muskeln mehrerer Übungen zusammen (Training, Einheit): Haupt = irgendwo Haupt, hilft = sonst irgendwo dabei. */
@@ -5377,10 +5515,14 @@ document.addEventListener('click',ev=>{
   else if(a==='cb:los'){ view='home'; render(); }
   else if(a==='cb:plan'){ view='training'; render(); }
   else if(a==='ob:start'){ startOnboard(); }
+  else if(a==='blatt'){ view='blatt'; render(); window.scrollTo(0,0); }
+  else if(a==='blatt:zoom'){ const auf=!t.classList.contains('gross');      // Höhe halten, sonst rutscht der Knopf
+    t.style.height=auf?t.offsetHeight+'px':''; t.classList.toggle('gross',auf); if(!auf) t.scrollTo(0,0); }
+  else if(a==='blatt:laden'){ blattLaden(); }
   else if(a==='tour:weiter'){ if(tourSchritt >= TOUR.length - 1) tourBeenden(); else { tourSchritt++; tourZeichnen(); } }
   else if(a==='tour:ueber'){ tourBeenden(); }
-  else if(a==='ob:next'){ obStep=Math.min(OB_LAST,obStep+1); renderOnboard(); if(obStep===4) obSaeulenFahren(null); }
-  else if(a==='ob:back'){ if(obStep>OB_ERST){ obStep--; renderOnboard(); if(obStep===4) obSaeulenFahren(null); }
+  else if(a==='ob:next'){ obStep=Math.min(OB_LAST,obStep+1); renderOnboard(); if(obStep===4) obSaeulenFahren(null); else obFavFahren(); }
+  else if(a==='ob:back'){ if(obStep>OB_ERST){ obStep--; renderOnboard(); if(obStep===4) obSaeulenFahren(null); else obFavFahren(); }
     else if(obCanLeave()){ view=obReturn; render(); } }                  // frisch registriert: kein Ausstieg
   else if(a==='ob:cancel'){ if(obCanLeave()){ view=obReturn; render(); toast('Nichts geändert'); } }
   /* ⚠️ "Anfänger" setzt 3 Tage / Ganzkörper nur VORAUS -- die Voreinstellung, änderbar, die Karl am 02.09.2026 wollte. */
@@ -5400,7 +5542,8 @@ document.addEventListener('click',ev=>{
       obDraft.volE=volEigenVon({s:s.s, lo:s.r[0], hi:s.r[1], u:s.u}); }
     obDraft.vol=v; obVolNeu(); }
   else if(a&&a.startsWith('ob:ve:')){ const [,,k,um]=a.split(':'); obDraft.volE=volEigenStellen(obDraft.volE,k,+um); obDraft.volEselbst=true; obVolNeu(); }
-  else if(a&&a.startsWith('ob:ft:')){ if(FAVTAB[a.slice(6)]) obFavTab=a.slice(6); renderOnboard(); }
+  else if(a&&a.startsWith('ob:ft:')){ const neu=a.slice(6), alt=obFavTab, pl=app.querySelector('.ob-pille');
+    if(FAVTAB[neu] && neu!==alt){ const x=pl?pl.getBoundingClientRect().left:null; obFavTab=neu; renderOnboard(); obFavFahren(alt,x); } }
   else if(a==='ob:warminfo'){ showModal(`<b style="font-size:18px">Aufwärmsatz</b><div style="text-align:left;line-height:1.55;margin-top:12px">
     <p>Vor jeder Übung ein lockerer Satz mit rund <b>70 %</b> von deinem Arbeitsgewicht.</p>
     <p style="margin-top:10px">Muskeln und Gelenke werden warm, du gehst die Bewegung einmal sauber durch, und der erste schwere Satz läuft besser.</p>

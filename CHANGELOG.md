@@ -4,6 +4,20 @@ Neueste zuerst. Jede Zeile nennt den Commit, damit man zurückfindet.
 
 ## 2026-12-03
 
+### v0.160 — Plan als A4-Blatt, Lieblingsübungen in Bewegung
+
+Karl: *„wenn mann zwischen push und pull und beine switched soll das ding wandern. und die übungen sollen dann erst so
+auftauschen wnen mann zwischen den tabs tauscht und wnen mann die seite öffnet"* und *„mann soll eine übersicht vom plan
+angucken können ein a4 blatt was mann auch runter laden kann"*. Als Video und Bilder gezeigt. Farben nach Karl: *„immer in
+dem schwarz grau weiß sein ein bisschenorange … aber wenig"*, *„a aber die boxenb iben sollen weiß und die schrift schwarz"*.
+
+- **Lieblingsübungen:** die orange Pille wandert von Reiter zu Reiter, die Übungen tauchen nacheinander auf, beim Öffnen
+  der Seite und beim Reiterwechsel. Beim Antippen einer Übung bewegt sich nichts.
+- **A4-Blatt:** Symbol oben rechts im Plan. Woche, Trainings, Übungen mit Sätzen und Wdh, getroffene Muskeln. Antippen
+  zeigt es groß, „Herunterladen" macht ein PDF (am Handy über das Teilen-Fenster). Alles bleibt auf dem Gerät.
+- Bis drei Trainings untereinander, darüber zwei Spalten, so groß wie auf ein Blatt passt. Sehr lange Pläne bekommen ein
+  zweites Blatt.
+
 ### v0.159 — Neuer Plan nur noch mit Brock
 
 Karl zur Auswahlseite: *„die seite kommt komplett weg"*, dann *„es gibt nur noch mit brok"*. Als Bild gezeigt, Karl:
