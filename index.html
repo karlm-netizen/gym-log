@@ -50,7 +50,7 @@ var SPLASH_HOECHSTENS = 5000;
 /* ---------- Wie lange der Schirm MINDESTENS steht (23.08.2026) */
 /* ⚠️ Gezaehlt wird ab dem OEFFNEN der Seite, nicht ab dem Fertigwerden. */
 /* ⚠️ Muss unter SPLASH_HOECHSTENS liegen, sonst laufen zwei Uhren gegeneinander: die Obergrenze raeumte den Schirm weg, waehrend die Mindestzeit ihn noch haelt. */
-var APP_FASSUNG = 'v0.153';
+var APP_FASSUNG = 'v0.154';
 function splashFassung(){ return 'Beta-Version · ' + APP_FASSUNG; }
 var NEUE_FASSUNG_KEY = 'gymlog:neue-fassung';
 var NEUE_FASSUNG = false;
@@ -399,8 +399,21 @@ setTimeout(function(){
   .chip{background:var(--card2); border:1px solid var(--line); color:var(--txt); border-radius:11px;
     padding:9px 12px; font-size:13px; font-weight:600}
   .chip.on{background:var(--accent); color:var(--accent-ink); border-color:var(--accent)}
-  .chip.big{padding:14px 0; font-size:17px; font-weight:800}
-  .ob-grid{display:grid; grid-template-columns:repeat(5,1fr); gap:8px}
+  /* v0.154 (Karls Wahl „A" mit rollender Zahl): Seite „Wie oft pro Woche" */
+  .ob-oft{min-height:100%; display:flex; flex-direction:column; justify-content:center; align-items:center; gap:22px; padding:6px 2px; box-sizing:border-box}
+  .ob-oft-reihe{display:flex; align-items:center; justify-content:space-between; width:100%; padding:0 4px; box-sizing:border-box}
+  .ob-rund{width:66px; height:66px; border-radius:50%; font-size:34px; font-weight:500; line-height:1; color:var(--txt);
+    background:linear-gradient(160deg,var(--card2),var(--card)); border:1px solid var(--line); display:flex; align-items:center; justify-content:center}
+  .ob-rund:active{transform:scale(.94)}
+  .ob-rund:disabled{opacity:.3}
+  .ob-rolle{position:relative; width:150px; height:164px; overflow:hidden;
+    -webkit-mask-image:linear-gradient(transparent,#000 16%,#000 84%,transparent); mask-image:linear-gradient(transparent,#000 16%,#000 84%,transparent)}
+  .ob-rolle span{position:absolute; inset:0; display:flex; align-items:center; justify-content:center; font-size:148px; line-height:1;
+    font-weight:800; color:var(--accent); font-variant-numeric:tabular-nums}
+  .ob-oft-text{font-size:17px; font-weight:600; color:var(--muted); text-align:center}
+  .ob-oft-woche{display:flex; gap:7px; width:100%; padding:0 6px; box-sizing:border-box}
+  .ob-oft-woche i{flex:1; height:10px; border-radius:99px; background:var(--card2)}
+  .ob-oft-woche i.on{background:var(--accent)}
   .ob-days{display:grid; grid-template-columns:repeat(7,1fr); gap:6px}
   .zeitwahl{display:grid; grid-template-columns:repeat(4,1fr); gap:6px}
   .zeitwahl .chip{padding:10px 0; text-align:center; font-size:12.5px}
@@ -436,8 +449,7 @@ setTimeout(function(){
   html body.setup main{padding-bottom:0}
   body.setup .kob-seite{height:calc(100vh - 50px)}
   body.setup .kob-seite{height:calc(100dvh - env(safe-area-inset-top) - 18px - 16px - env(safe-area-inset-bottom))}
-  .ob-empf-zeile{margin-bottom:4px}
-  .ob-empf-zeile span, .ob-empf{display:block; text-align:center; font-size:11px; font-weight:700; color:var(--accent); letter-spacing:.02em}
+  .ob-empf{display:block; text-align:center; font-size:11px; font-weight:700; color:var(--accent); letter-spacing:.02em}
   .ob-empf{text-align:left; margin-bottom:3px}
   .field input.fehlt{border-color:var(--danger); box-shadow:0 0 0 1px var(--danger)}
   .ob-sum > div{padding:9px 0; border-bottom:1px solid var(--line); font-size:14px}
@@ -2383,13 +2395,32 @@ const OB_SAY=[
  'Hi, ich bin <b>Brock</b>! Wie kommen wir zu deinem Plan?',
  'Wie lange machst du das schon?',
  'Wie oft schaffst du es pro Woche ins Gym? Sei ehrlich zu mir.',
- 'Und an welchen Tagen genau? Der Rest sind deine Ruhetage.',
+ '',   // Tage: steht in obTageSpruch(), hängt an der gewählten Anzahl
  'Lieber kurz und schwer — oder lang und viel? Beides ist richtig.',
  'Hast du Lieblingsübungen? Die pack ich dir nach vorn.',
  'Alles klar! Schau nochmal drüber, dann leg ich los.'
 ];
 const OB_LAST=6;                       // Zusammenfassung
 let obReturn='home';
+/* v0.154 (Karl: „hier soll brock sagen wieviele tage du auswählen musst aufgrund der anzahl ausgewählter tage von davor"). */
+function obTageSpruch(d){
+  const tage=x=>`<b>${x} ${x===1?'Tag':'Tage'}</b>`, fehlt=d.n-d.days.length;
+  if(fehlt<0) return `Du wolltest ${tage(d.n)}. Nimm ${tage(-fehlt)} wieder raus.`;
+  if(fehlt===0) return `${tage(d.n)}, passt! Der Rest sind deine Ruhetage.`;
+  return d.days.length ? `Such dir ${tage(d.n)} aus. Noch ${tage(fehlt)}.` : `Such dir ${tage(d.n)} aus. Der Rest sind deine Ruhetage.`;
+}
+/* v0.154 (Karl: „die zahlen sollen von oben nach unten rollen wenn mann mehr oder weniger tippt", dann „wenn mann minus
+   drücks dann in die andere richtung"): Plus rollt nach unten, Minus nach oben. Läuft NACH renderOnboard: die neue Zahl steht schon da, die alte kommt nur für die Bewegung dazu und geht danach wieder. */
+function obRollen(alt, neu){
+  const r=app.querySelector('.ob-rolle'); if(!r || alt===neu || !r.animate) return;
+  if(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const neuEl=r.firstElementChild, altEl=document.createElement('span'); altEl.textContent=alt; altEl.setAttribute('aria-hidden','true');
+  r.appendChild(altEl);
+  const o={duration:420, easing:'cubic-bezier(.35,.6,.2,1)', fill:'both'};
+  const [von, nach] = neu>alt ? ['-100%','100%'] : ['100%','-100%'];
+  neuEl.animate([{transform:`translateY(${von})`},{transform:'translateY(0)'}], o);
+  altEl.animate([{transform:'translateY(0)'},{transform:`translateY(${nach})`}], o).onfinish=()=>altEl.remove();
+}
 /* v0.152: obManuell = im ersten Schritt „Ich leg selbst an" gewählt, jetzt fragt Brock nach dem Namen. */
 let obManuell=false;
 /* Der letzte Schritt des Assistenten, seit v0.152 als eigene Funktion (auch aus dem Fenster „laufende Einheit
@@ -2405,7 +2436,7 @@ function obAbschliessen(){
 }
 function startOnboard(){ obStep=0; obManuell=false;
   if(view!=='onboard') obReturn=(view==='settings'||view==='plans'||view==='progs'||view==='training')?view:'home';
-  obDraft={ n:(profile.days&&profile.days.length)||3, days:(profile.days||OB_DEFDAYS[3]).slice(),
+  obDraft={ n:Math.min(6,Math.max(2,(profile.days&&profile.days.length)||3)), days:(profile.days||OB_DEFDAYS[3]).slice(),
             vol:profile.vol||'high', warm:!!profile.warmup, favs:(profile.favs||[]).slice(),
             erfahrung: profile.erfahrung || null, name:'' };
   view='onboard'; render(); }
@@ -2415,7 +2446,7 @@ function renderOnboard(){
   const d=obDraft, last=OB_LAST;
   /* 🔴 21.09.2026, Karls Ansage: „Die Tutorials da kannst du überall das so machen das Weiter und Zurück auf der gleichen Höhe bleiben." Dasselbe Gerüst wie im ... */
   let h=`<div class="kob-seite"><div class="ob-dots">${[0,1,2,3,4,5,6].map(i=>`<i class="${i<=obStep?'on':''}"></i>`).join('')}</div>`;
-  h+=mascot(OB_SAY[obStep], (obStep===0||obStep===last)?'happy':'', obStep===0?96:72, equippedRank());
+  h+=mascot(obStep===3?obTageSpruch(d):OB_SAY[obStep], (obStep===0||obStep===last)?'happy':'', obStep===0?96:72, equippedRank());
   h+='<div class="kob-inhalt">';
 
   /* v0.152 (Karl: „es soll nur noch neuen plan anlegen geben dann öffnet sich dieses fenster mit brok dort kann man ja
@@ -2446,18 +2477,22 @@ function renderOnboard(){
       <b>Erfahren</b><span>Länger als 3 Jahre.</span></button>
     </div>${obNav(!d.erfahrung)}`; }
 
-  else if(obStep===2){ const anf=d.erfahrung==='anfaenger', hint=splitHint(d.n, anf); h+=`<div class="card">
-    <h2 style="margin-top:0">Wie oft pro Woche?</h2>
-    ${anf?`<div class="ob-grid ob-empf-zeile">${[2,3,4,5,6].map(n=>`<span>${n===3?'empfohlen':''}</span>`).join('')}</div>`:''}
-    <div class="ob-grid">${[2,3,4,5,6].map(n=>`<button class="chip big ${d.n===n?'on':''}" data-act="ob:n:${n}">${n}×</button>`).join('')}</div>
-    ${hint?`<div class="tiny muted" style="margin-top:12px">${hint}</div>`:''}
+  /* v0.154 (Karl: „mach die seite nohmal mit neuen ideen und dieses upper/lower und der ganze kram der da steht kann auch
+     weg", Wahl A): die Frage stellt Brock, hier steht nur die Zahl. */
+  else if(obStep===2){ const anf=d.erfahrung==='anfaenger'; h+=`<div class="ob-oft">
+    <div class="ob-oft-reihe">
+      <button class="ob-rund" data-act="ob:n:${d.n-1}" aria-label="Weniger" ${d.n<=2?'disabled':''}>−</button>
+      <div class="ob-rolle" aria-live="polite"><span>${d.n}</span></div>
+      <button class="ob-rund" data-act="ob:n:${d.n+1}" aria-label="Mehr" ${d.n>=6?'disabled':''}>+</button></div>
+    <div class="ob-oft-text">mal pro Woche${anf?`<small class="ob-empf" style="margin-top:4px;visibility:${d.n===3?'visible':'hidden'}">empfohlen</small>`:''}</div>
+    <div class="ob-oft-woche">${[0,1,2,3,4,5,6].map(i=>`<i class="${i<d.n?'on':''}"></i>`).join('')}</div>
     </div>${obNav()}`; }
 
   else if(obStep===3){ h+=`<div class="card">
     <h2 style="margin-top:0">An welchen Tagen?</h2>
-    <div class="ob-days">${DAYNAME.map((n,i)=>`<button class="chip ${d.days.includes(i)?'on':''}" data-act="ob:day:${i}">${n}</button>`).join('')}</div>
-    ${d.days.length===0?`<div class="tiny" style="color:var(--danger);margin-top:12px">Wähle mindestens einen Tag.</div>`:''}
-    </div>${obNav(d.days.length===0)}`; }
+    <div class="ob-days">${DAYNAME.map((n,i)=>{ const an=d.days.includes(i);
+      return `<button class="chip ${an?'on':''}" data-act="ob:day:${i}" ${!an && d.days.length>=d.n?'disabled':''}>${n}</button>`; }).join('')}</div>
+    </div>${obNav(d.days.length!==d.n)}`; }
 
   else if(obStep===4){ const anf=d.erfahrung==='anfaenger'; h+=`<div class="card">
     <h2 style="margin-top:0">Wie trainierst du lieber?</h2>
@@ -2505,13 +2540,6 @@ function splitFuer(n, anfaenger){
   if(anfaenger && n===3) return SPLITS_ANFAENGER;
   return SPLITS[Math.min(6,Math.max(2,n))]||SPLITS[3];
 }
-function splitHint(n, anfaenger){
-  if(anfaenger && n===3) return '';
-  return ({2:'Upper/Lower — Oberkörper und Unterkörper im Wechsel.',
-  3:'Push/Pull/Legs — der Klassiker.',
-  4:'Upper/Lower, zweimal die Woche mit anderen Übungen.',
-  5:'Der klassische 5er-Split: Brust, Rücken, Schultern, Arme, Beine.',
-  6:'Push/Pull/Legs, zweimal durch die Woche.'})[n]||''; }
 
 /* ---------- Start */
 function renderHome(){
@@ -5264,9 +5292,10 @@ document.addEventListener('click',ev=>{
   else if(a&&a.startsWith('ob:erf:')){ obDraft.erfahrung=a.slice(7);
     if(obDraft.erfahrung==='anfaenger'){ obDraft.n=3; obDraft.days=OB_DEFDAYS[3].slice(); obDraft.warm=true; }
     renderOnboard(); }
-  else if(a&&a.startsWith('ob:n:')){ obDraft.n=+a.slice(5); obDraft.days=(OB_DEFDAYS[obDraft.n]||OB_DEFDAYS[3]).slice(); renderOnboard(); }
+  else if(a&&a.startsWith('ob:n:')){ const alt=obDraft.n; obDraft.n=Math.min(6,Math.max(2,+a.slice(5)||3));
+    obDraft.days=(OB_DEFDAYS[obDraft.n]||OB_DEFDAYS[3]).slice(); renderOnboard(); obRollen(alt, obDraft.n); }
   else if(a&&a.startsWith('ob:day:')){ const i=+a.slice(7), k=obDraft.days.indexOf(i);
-    if(k<0) obDraft.days.push(i); else obDraft.days.splice(k,1); renderOnboard(); }
+    if(k>=0) obDraft.days.splice(k,1); else if(obDraft.days.length<obDraft.n) obDraft.days.push(i); renderOnboard(); }
   else if(a&&a.startsWith('ob:vol:')){ obDraft.vol=a.slice(7); renderOnboard(); }
   else if(a&&a.startsWith('ob:warm:')){ obDraft.warm=a.slice(8)==='1'; renderOnboard(); }
   else if(a==='ob:finish' && !(obDraft.name||'').trim()){ const f=document.getElementById('obName');

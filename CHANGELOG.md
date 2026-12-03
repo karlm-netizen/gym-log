@@ -4,6 +4,22 @@ Neueste zuerst. Jede Zeile nennt den Commit, damit man zurückfindet.
 
 ## 2026-12-03
 
+### v0.154 — Assistent: rollende Zahl und Tage mit Limit
+
+Karl: *„mach die seite nohmal mit neuen ideen und dieses upper/lower und der ganze kram der da steht kann auch weg"*.
+Vier Entwürfe gezeigt, Karl: **„a und die zahlen sollen von oben nach unten rollen"**, dann **„wenn mann minus drücks
+dann in die andere richtung"**.
+
+- **Wie oft pro Woche:** eine große Zahl mit Minus und Plus (2 bis 6), darunter sieben Balken. Plus rollt nach unten,
+  Minus nach oben (bei „weniger Bewegung" im Handy springt sie). Die Split-Texte sind ganz raus. „Empfohlen" steht für
+  Anfänger weiter bei 3.
+- **An welchen Tagen** (Karl: *„hier soll brock sagen wieviele tage du auswählen musst … sobald mann sein limit dort
+  erreicht hat sollen die anderen tage grau und nicht auswählbar werden"*): Brock nennt die Anzahl und wie viele noch
+  fehlen. Am Limit sind die anderen Tage grau und gesperrt, „Weiter" geht nur mit genau der gewählten Anzahl.
+  Vorausgewählte Tage bleiben wie bisher.
+- Die Prüfung für „empfohlen" misst nicht mehr den Abstand zum 3×-Knopf (den gibt es nicht mehr), nur noch, dass es
+  bei 3 steht und bei 4 nicht.
+
 ### v0.153 — Assistent: „Abbrechen" in Rot, ohne Zusatz
 
 Karl: *„alles so lassen weg und das abbrechen rot"*. Gilt in allen Schritten des Assistenten.

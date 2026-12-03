@@ -7701,20 +7701,16 @@ window.addEventListener('unhandledrejection', e => {
     }
     return true;
   }));
-  t('„empfohlen" steht bei Anfaengern genau ueber der 3', () => mitOnboard(() => {
+  t('„empfohlen" steht bei Anfaengern nur bei 3 mal pro Woche', () => mitOnboard(() => {
     klick('ob:next'); klick('ob:erf:anfaenger'); klick('ob:next');
-    const zeile = app.querySelector('.ob-empf-zeile');
-    if(!zeile) return 'keine Empfehlungszeile';
-    const knopf = app.querySelector('[data-act="ob:n:3"]');
-    const wort = [...zeile.children].find(x => x.textContent.trim() === 'empfohlen');
-    if(!wort) return 'kein „empfohlen"';
-    const a = wort.getBoundingClientRect(), b = knopf.getBoundingClientRect();
-    if(Math.abs((a.left + a.right) / 2 - (b.left + b.right) / 2) > 2) return 'nicht mittig ueber der 3';
-    return a.bottom <= b.top + 1 || 'steht nicht darueber';
+    const da = () => { const e = app.querySelector('.ob-empf'); return !!e && getComputedStyle(e).visibility === 'visible'; };
+    if(!da()) return 'fehlt bei 3';
+    klick('ob:n:4');
+    return !da() || 'steht auch bei 4';
   }));
   t('Fortgeschrittene bekommen kein „empfohlen" bei den Tagen', () => mitOnboard(() => {
     klick('ob:next'); klick('ob:erf:fortgeschritten'); klick('ob:next');
-    return !app.querySelector('.ob-empf-zeile') || 'Empfehlungszeile steht trotzdem da';
+    return !app.querySelector('.ob-empf') || 'Empfehlung steht trotzdem da';
   }));
   const empfBei = (akt) => { const b = app.querySelector('[data-act="' + akt + '"]');
     return !!(b && b.querySelector('.ob-empf')); };
