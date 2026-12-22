@@ -50,7 +50,7 @@ var SPLASH_HOECHSTENS = 5000;
 /* ---------- Wie lange der Schirm MINDESTENS steht (23.08.2026) */
 /* ⚠️ Gezaehlt wird ab dem OEFFNEN der Seite, nicht ab dem Fertigwerden. */
 /* ⚠️ Muss unter SPLASH_HOECHSTENS liegen, sonst laufen zwei Uhren gegeneinander: die Obergrenze raeumte den Schirm weg, waehrend die Mindestzeit ihn noch haelt. */
-var APP_FASSUNG = 'v0.162';
+var APP_FASSUNG = 'v0.163';
 function splashFassung(){ return 'Beta-Version · ' + APP_FASSUNG; }
 var NEUE_FASSUNG_KEY = 'gymlog:neue-fassung';
 var NEUE_FASSUNG = false;
@@ -265,15 +265,6 @@ setTimeout(function(){
   .field label{display:block; font-size:12px; color:var(--muted); margin-bottom:5px}
   .field input{width:100%; background:var(--card2); border:1px solid var(--line); border-radius:12px;
     color:var(--txt); padding:13px; font-size:16px}
-  .meld{padding:12px 14px}
-  .meld + .meld{border-top:1px solid var(--line)}
-  .meld.neu{box-shadow:inset 3px 0 0 var(--ok); cursor:pointer}
-  .meld-antwort{margin-top:8px; padding:8px 10px; border-radius:10px; background:var(--card2)}
-  .rotzahl{min-width:20px; height:20px; padding:0 6px; border-radius:99px; background:var(--danger);
-    color:#fff; font-size:12px; font-weight:700; display:inline-flex; align-items:center;
-    justify-content:center}
-  /* 🔴 Waere sie beim Zahnrad geblieben, haette navPunktZeichnen() auf ein Element gezeigt, das es nicht mehr gibt: navZahl() steigt bei !knopf still aus, und die rote Zahl ... */
-  /* ⚠️ Der Weg dahinter stimmt weiter: die Einstellungen (und damit das Postfach) sind seit v0.080 vom Profil aus erreichbar. */
   nav button{position:relative}
   /* ⚠️ .navtxt ist auf dem Handy bewusst position:static. */
   /* 🔴 font-size:0 und NICHT display:none, und das ist der ganze Trick hier: die rote/goldene Zahl haengt IM Wort-Span (siehe navZahl). */
@@ -283,7 +274,6 @@ setTimeout(function(){
     font-weight:700; display:flex; align-items:center; justify-content:center; line-height:1}
 
   /* ---------- Neue Erfolge: goldene Zahl + Zeichen, das sich bewegt (27.08.2026) */
-  /* ⚠️ Rot heisst in dieser App "da liegt etwas fuer dich" (Postfach). */
   .navpunkt.gold{background:var(--gold); color:#3a2a00; box-shadow:0 0 0 2px var(--card), 0 0 10px rgba(245,197,66,.55)}
   nav button.hat-neu{color:var(--gold-txt)}
   nav button.hat-neu svg{animation:pokal 2.2s ease-in-out infinite; transform-origin:50% 70%}
@@ -2161,7 +2151,7 @@ function splashAbgang(el){
 /* ---------- Rendering */
 /* 🔴 Was hier bis zum 11.09.2026 stand, stimmt nicht mehr und ist deshalb weg: „die Rang-Ansicht hat keinen eigenen Platz mehr in der Leiste, man kommt nur über die ... */
 /* 🔴 Ohne diese Zeile faende setNav() fuer diese sieben Ansichten keinen Knopf mehr und die Leiste stuende komplett unmarkiert da: man waere irgendwo in der App, und unten ... */
-function setNav(){ const map=(view==='erfolge')?'erfolge':(view==='profil'||view==='rang'||view==='koerper'||view==='history'||view==='session'||view==='exdetail'||view==='settings'||view==='xpliste'||view==='admin'||view==='privacy'||view==='meldung')?'profil':(view==='training'||view==='progs'||view==='plans'||view==='blatt'||view==='plan'||view==='workout')?'training':'home';
+function setNav(){ const map=(view==='erfolge')?'erfolge':(view==='profil'||view==='rang'||view==='koerper'||view==='history'||view==='session'||view==='exdetail'||view==='settings'||view==='xpliste'||view==='admin'||view==='privacy')?'profil':(view==='training'||view==='progs'||view==='plans'||view==='blatt'||view==='plan'||view==='workout')?'training':'home';
   document.querySelectorAll('#nav button').forEach(b=>b.classList.toggle('on', b.dataset.nav===map));
   navBlaseSetzen();
   navPunktZeichnen(); }
@@ -2196,7 +2186,6 @@ function navZahl(knopf, n, gold){
   knopf.classList.toggle('hat-neu', !!gold);
 }
 function navPunktZeichnen(){
-  navZahl(document.querySelector('#nav button[data-nav="profil"]'), postfachUngelesen(), false);
   /* 🔴 Golden, nicht rot. */
   navZahl(document.querySelector('#nav button[data-nav="erfolge"]'), erfolgeNeu().length, true);
 }
@@ -2205,10 +2194,9 @@ function render(){
   document.body.classList.remove('gate');
   document.body.classList.toggle('setup', view==='onboard');   // Assistent: untere Leiste ausblenden
   if(view!=='session') sessEdit=false;   // Bearbeiten-Modus gilt nur, solange man die Einheit ansieht
-  if(view!=='meldung') meldNeuMarkiert=null;   // beim naechsten Besuch ist nichts mehr "neu"
   setNav();
   if(window.neueFassungPruefen) window.neueFassungPruefen();
-  ({home:renderHome, progs:renderTraining, plans:renderPlans, blatt:renderBlatt, onboard:renderOnboard, workout:renderWorkout, history:renderHistory, session:renderSession, exdetail:renderExDetail, training:renderTraining, rang:renderRang, profil:renderProfil, koerper:renderKoerper, settings:renderSettings, xpliste:renderXPListe, admin:renderAdmin, meldung:renderMeldung, erfolge:renderErfolge, comeback:renderComeback}[view]||renderHome)();
+  ({home:renderHome, progs:renderTraining, plans:renderPlans, blatt:renderBlatt, onboard:renderOnboard, workout:renderWorkout, history:renderHistory, session:renderSession, exdetail:renderExDetail, training:renderTraining, rang:renderRang, profil:renderProfil, koerper:renderKoerper, settings:renderSettings, xpliste:renderXPListe, admin:renderAdmin, erfolge:renderErfolge, comeback:renderComeback}[view]||renderHome)();
   rangBlattAuffrischen();   // v0.132: das Rang-Blatt zeigt nach jedem Antippen den neuen Stand
   syncSessionClock();
   if(view==='training'||view==='progs'||view==='plans') alleplaeneVorwaermen();   // v0.148: die Liste steht im Reiter Training
@@ -3712,158 +3700,6 @@ function addWeight(kg){
   save(); return true;
 }
 
-/* ---------- Push-Anmeldung (23.08.2026) */
-/* ⚠️ Der oeffentliche VAPID-Schluessel darf im Quelltext stehen — dafuer ist er da. */
-const VAPID_PUB = 'BLxEeSl5L86MrjuBwAOcJxk1dEdThUaAsqKSarUpI8EN58iYQUmL2SyFUrmXFnbs3tgCfACcqaVdUjL5FsP2xcg';
-
-function urlBase64ZuBytes(x){
-  const voll = (x + '='.repeat((4 - x.length % 4) % 4)).replace(/-/g,'+').replace(/_/g,'/');
-  return Uint8Array.from(atob(voll), c => c.charCodeAt(0));
-}
-const pushMoeglich = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
-
-async function pushAnmeldungHolen(){
-  if(!pushMoeglich()) return null;
-  try{ const reg = await navigator.serviceWorker.getRegistration();
-       return reg ? await reg.pushManager.getSubscription() : null; }
-  catch{ return null; }
-}
-async function pushEinschalten(){
-  if(!session){ toast('Dafür brauchst du ein Konto'); return; }
-  if(!pushMoeglich()){ toast('Dieses Gerät kann keine Mitteilungen'); return; }
-  /* ⚠️ Erst fragen, dann anmelden. */
-  let erlaubnis = Notification.permission;
-  if(erlaubnis === 'default') erlaubnis = await Notification.requestPermission();
-  if(erlaubnis !== 'granted'){
-    toast('Ohne Erlaubnis geht es nicht — in den Geräte-Einstellungen änderbar');
-    if(view==='meldung') renderMeldung();
-    return;
-  }
-  const reg = await navigator.serviceWorker.ready;
-  let sub;
-  try{
-    sub = await reg.pushManager.subscribe({
-      userVisibleOnly: true,                 // Pflicht; "stille" Pushs sind nicht erlaubt
-      applicationServerKey: urlBase64ZuBytes(VAPID_PUB)
-    });
-  }catch(e){ toast('Anmelden fehlgeschlagen: ' + (e.message||e.name||'')); return; }
-
-  const roh = sub.toJSON();
-  let ok = false;
-  try{
-    /* ⚠️ Ohne user_id. Die App kennt ihre eigene Benutzer-id nicht — im Gerät liegt nur das Token. */
-    const r = await fetch(`${SUPA_URL}/rest/v1/gym_push`, { method:'POST',
-      headers:{...authHeaders(true), 'Prefer':'resolution=merge-duplicates,return=minimal'},
-      body: JSON.stringify({ endpoint: sub.endpoint, p256dh: roh.keys.p256dh, auth: roh.keys.auth }) });
-    ok = r.ok;
-  }catch(e){ ok = false; }
-  if(!ok){
-    /* ⚠️ Beim Fehlschlag die Anmeldung im Gerät wieder auflösen. */
-    try{ await sub.unsubscribe(); }catch{}
-    toast('Konnte nicht gespeichert werden — später nochmal');
-    return;
-  }
-  toast('Mitteilungen sind an');
-  if(view==='meldung') renderMeldung();
-}
-/* ⚠️ Zuerst im Geraet, dann auf dem Server. */
-async function pushAbmelden(){
-  const sub = await pushAnmeldungHolen();
-  if(!sub) return false;
-  const ep = sub.endpoint;
-  try{ await sub.unsubscribe(); }catch{}
-  try{
-    await fetch(`${SUPA_URL}/rest/v1/gym_push?endpoint=eq.${encodeURIComponent(ep)}`,
-      { method:'DELETE', headers: authHeaders(true) });
-  }catch(e){}
-  return true;
-}
-async function pushAusschalten(){
-  await pushAbmelden();
-  toast('Mitteilungen sind aus');
-  if(view==='meldung') renderMeldung();
-}
-
-/* ---------- Die Melde-Ansicht (23.08.2026) */
-let meldTexte = '';            // haelt den Tippstand ueber ein Neuzeichnen hinweg
-async function pushStandZeichnen(){
-  const stand = document.getElementById('pushStand'), knopf = document.getElementById('pushKnopf');
-  if(!stand || !knopf) return;
-  if(!pushMoeglich()){
-    stand.textContent = 'Dieses Gerät kann keine Mitteilungen.';
-    knopf.innerHTML = ''; return;
-  }
-  if(Notification.permission === 'denied'){
-    stand.textContent = 'In den Geräte-Einstellungen abgelehnt — nur dort wieder einschaltbar.';
-    knopf.innerHTML = ''; return;
-  }
-  const an = !!(await pushAnmeldungHolen());
-  stand.textContent = an ? 'An' : 'Aus';
-  knopf.innerHTML = `<button class="btn sm ${an?'ghost':'primary'}" data-act="push:${an?'aus':'an'}">${an?'Ausschalten':'Einschalten'}</button>`;
-}
-/* ⚠️ Wird beim Zeichnen sofort als gelesen verbucht, bleibt aber bis zum Verlassen der Seite hervorgehoben -- sonst verschwindet die Markierung im selben Moment, in dem ... */
-let meldNeuMarkiert = null;
-function renderMeldung(){
-  const wartend = meldungenLesen(), post = postfachLesen();
-  /* 🔴 Hier wird abgehakt, nicht erst beim Tippen auf die einzelne Meldung. */
-  if(meldNeuMarkiert === null) meldNeuMarkiert = [];
-  const jetztNeu = post.filter(m => m.antwort && !m.gelesen_am).map(m => m.id);
-  jetztNeu.forEach(id => { if(meldNeuMarkiert.indexOf(id) === -1) meldNeuMarkiert.push(id); });
-  jetztNeu.forEach(id => { antwortGelesen(id); });   // oertlich sofort, beim Server nebenher
-  let h = `<div class="row between" style="margin:2px 4px 10px">
-      <h2>Problem melden</h2>
-      <button class="btn sm ghost" data-nav="settings">Zurück</button></div>`;
-
-  h += `<div class="card">
-    <div class="field" style="margin:0">
-      <label>Was ist passiert?</label>
-      <textarea id="meldText" rows="5" placeholder="Was hast du gemacht, und was ist stattdessen passiert?"
-        style="width:100%;background:var(--card2);border:1px solid var(--line);border-radius:12px;
-               color:var(--txt);padding:12px;font-size:16px;font-family:inherit;resize:vertical">${esc(meldTexte)}</textarea>
-    </div>
-    <button class="btn primary" style="margin-top:12px" data-act="meld:senden">Abschicken</button>
-    ${wartend.length?`<div class="tiny muted" style="margin-top:10px">${ic('sanduhr')} ${wartend.length}
-      ${wartend.length===1?'Meldung wartet':'Meldungen warten'} auf Verbindung — sie
-      ${wartend.length===1?'geht':'gehen'} automatisch raus, sobald du wieder online bist.</div>`:''}
-    </div>`;
-
-  /* ⚠️ Der Stand wird ASYNCHRON nachgetragen (pushStand), weil getSubscription() ein Versprechen ist — beim Zeichnen ist er noch nicht bekannt. */
-  h += `<div class="card" id="pushKarte">
-      <div class="row between" style="align-items:center;gap:10px">
-        <div style="min-width:0"><b>Mitteilung bei einer Antwort</b>
-          <div class="tiny muted" id="pushStand">wird geprüft …</div></div>
-        <div id="pushKnopf"></div></div></div>`;
-
-  h += `<div class="row between" style="margin:20px 4px 6px"><h2>Deine Meldungen</h2>
-      <span class="tiny muted">letzte 30 Tage</span></div>`;
-  if(!post.length){
-    h += `<div class="empty">Noch nichts gemeldet.</div>`;
-  } else {
-    h += `<div class="card">`;
-    post.forEach(m => {
-      const neu_ = m.antwort && meldNeuMarkiert.indexOf(m.id) !== -1;
-      h += `<div class="meld${neu_?' neu':''}">
-        <div class="row between" style="align-items:baseline;gap:8px">
-          <b>#${m.nummer||'–'}</b>
-          <span class="tiny muted">${fmtDate(new Date(m.erstellt).getTime())}</span></div>
-        <div class="tiny" style="margin:4px 0 0;white-space:pre-wrap">${esc(m.text||'')}</div>
-        ${m.antwort?`<div class="meld-antwort">
-            <div class="tiny" style="color:var(--ok);font-weight:700;margin-bottom:3px">
-              Antwort${neu_?' · neu':''}</div>
-            <div class="tiny" style="white-space:pre-wrap">${esc(m.antwort)}</div></div>`
-          :`<div class="tiny muted" style="margin-top:6px">Noch keine Antwort.</div>`}
-      </div>`;
-    });
-    h += `</div>`;
-  }
-  app.innerHTML = h;
-  /* ⚠️ setNav() laeuft in render() VOR dieser Funktion -- die rote Zahl waere sonst noch die alte. */
-  navPunktZeichnen();
-  pushStandZeichnen();
-  /* ⚠️ Verglichen wird der INHALT, nicht die Anzahl. */
-  postfachHolen().then(rows => { if(view==='meldung' && postfachGeaendert(post, rows)) renderMeldung(); });
-}
-
 /* ---------- Erfolge */
 /* ⚠️ Die Reihenfolge ist Absicht: die Aufgaben sind das Einzige auf dieser Seite, das man sofort tun kann. */
 function renderErfolge(){
@@ -4056,12 +3892,6 @@ function renderSettings(){
   /* 🔴 21.09.2026: HIER stand eine zweite Designs-Karte (16.09.2026, „die disings die man freigeschaltet hat sollen auch in den Einstellungen zusehen sein"). */
   /* ⚠️ Karls Ansage war „alles zusammenschmeißen", nicht „die Designs raus" — auf der Rang-Seite bleiben sie unverändert stehen, und anklickbar sind sie hier wie dort. */
 
-  const offen = postfachUngelesen(), wartend = meldungenLesen().length;
-  h+=`<div class="card" data-nav="meldung" style="cursor:pointer">
-      <div class="row between"><div class="row" style="gap:10px">
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="var(--danger)" stroke-width="2"><path d="M12 9v4"/><path d="M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>
-        <div><b style="color:var(--danger)">Problem melden</b>${wartend?`<div class="tiny muted">${wartend} wartet auf Verbindung</div>`:''}</div></div>
-        <span class="row" style="gap:8px">${offen?`<span class="rotzahl">${offen}</span>`:''}<span class="muted">›</span></span></div></div>`;
   h+=`<div class="card">
       <label class="tiny muted" style="display:block;margin-bottom:10px">Konto</label>
       <div class="row between" style="margin-bottom:14px">
@@ -4108,14 +3938,12 @@ function renderProfil(){
           <b>Gewicht &amp; Schritte</b></div>
         <span class="muted">›</span>
       </div></div>`;
-  const offeneAntworten = postfachUngelesen();
   h += `<div class="card" data-nav="settings" style="cursor:pointer">
       <div class="row between">
         <div class="row" style="gap:10px;align-items:center">
           <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
           <b>Einstellungen</b></div>
         <div class="row" style="gap:8px;align-items:center">
-          ${offeneAntworten?`<span class="pill" style="background:var(--danger);color:#fff">${offeneAntworten>9?'9+':offeneAntworten}</span>`:''}
           <span class="muted">›</span></div>
       </div></div>`;
   app.innerHTML = h;
@@ -4213,25 +4041,6 @@ function paintTimer(){ if(rest.remaining<=0&&!rest.id){ tb.classList.remove('sho
     <button class="t-btn" data-rest="-15">−15</button><button class="t-btn" data-rest="15">+15</button><button class="t-btn" data-rest="skip" aria-label="Pause überspringen">${ic('haken')}</button></div>`; }
 
 /* ---------- Toast + Modal */
-/* ⚠️ Die Meldung wird ZUERST im Geraet abgelegt und erst danach verschickt. */
-/* ⚠️ Verschickt wird EINZELN, nicht als Stapel. */
-const MELD_KEY = 'gymlog:meldungen';
-const POST_KEY = 'gymlog:postfach';
-
-function umfeldSammeln(){
-  const n = navigator;
-  return {
-    fassung: APP_FASSUNG,
-    netz: n.onLine ? 'online' : 'offline',
-    bildschirm: window.innerWidth + '×' + window.innerHeight,
-    einheiten: (sessions||[]).length,
-    letzterAbgleich: DB.get('lastSync', '') || 'nie',
-    geraet: (n.userAgent||'').slice(0, 180)
-  };
-}
-function meldungenLesen(){ try{ return JSON.parse(localStorage.getItem(MELD_KEY)||'[]'); }catch{ return []; } }
-function meldungenSchreiben(l){ try{ localStorage.setItem(MELD_KEY, JSON.stringify(l)); }catch{} }
-
 /* ---------- = */
 /* 🔴 Bis heute gab es in der ganzen App KEIN window.onerror und KEIN unhandledrejection — nachgesehen, null Treffer in 6600 Zeilen. */
 /* ⚠️ Bewusst KEIN allzu eifriger Fänger. */
@@ -4268,7 +4077,7 @@ function fehlerbannerText(){
     + 'background:var(--card2);border-radius:8px;padding:10px">'
     + esc(letzterFehler.text) + (letzterFehler.ort ? '\n' + esc(letzterFehler.ort) : '') + '</p>'
     + '<p style="font-size:13px;line-height:1.5">Nichts ist verloren gegangen — das hier ist nur'
-    + ' eine Aufzeichnung. Magst du sie schicken, damit ich nachsehen kann?</p>';
+    + ' eine Aufzeichnung. Kommt es öfter, mach ein Bildschirmfoto davon.</p>';
 }
 document.addEventListener('click', e => {
   if(e.target && e.target.id === 'fehlerbanner'){
@@ -4276,121 +4085,12 @@ document.addEventListener('click', e => {
     m.innerHTML = `<div class="modal-box" style="max-width:400px;text-align:center">
         ${fehlerbannerText()}
         <div class="fab-row" style="margin-top:16px">
-          <button class="btn ghost" data-act="fehlerbanner:weg">Verwerfen</button>
-          <button class="btn primary" data-act="fehlerbanner:melden">Schicken</button>
+          <button class="btn primary" data-act="fehlerbanner:weg">Schließen</button>
         </div></div>`;
     m.classList.add('show');
   }
 });
 
-/* Legt die Meldung ins Geraet. Das Verschicken ist ein zweiter, eigener Schritt. */
-function meldungAnlegen(text){
-  const l = meldungenLesen();
-  l.push({ id: uid()+uid(), text: String(text).slice(0,4000), umfeld: umfeldSammeln(),
-           erstellt: new Date().toISOString() });
-  meldungenSchreiben(l);
-  return l.length;
-}
-/* 🔴 Die Zeichenkette muss WOERTLICH mit supabase-meldungen.sql uebereinstimmen (raise exception 'GYM_BREMSE:%'). */
-const GYM_BREMSE = 'GYM_BREMSE';
-const MELD_ABGELEHNT = 'meldungen-abgelehnt';
-function abgelehnteLesen(){ const l = DB.get(MELD_ABGELEHNT, []); return Array.isArray(l) ? l : []; }
-
-async function meldungenNachreichen(){
-  if(!session || !(await ensureToken())) return 0;
-  const l = meldungenLesen();
-  if(!l.length) return 0;
-  let durch = 0;                 // wie viele vorn in der Schlange erledigt sind
-  const abgelehnt = [];          // was der Server nie annehmen wird
-  for(const m of l){
-    let r;
-    try{
-      r = await fetch(`${SUPA_URL}/rest/v1/gym_meldungen`, { method:'POST',
-        headers:{...authHeaders(true), 'Prefer':'resolution=merge-duplicates,return=minimal'},
-        body: JSON.stringify({ id:m.id, text:m.text, umfeld:m.umfeld }) });
-    }catch(e){ break; }                       // kein Netz: alles bleibt liegen
-    if(r.ok){ durch++; continue; }
-    const txt = await r.text().catch(()=>'');
-    if(txt.indexOf(GYM_BREMSE) !== -1) break;
-    /* 🔴 Gefunden am 01.09.2026. Vorher stand hier ein throw -- und die fehlgeschlagene Meldung blieb auf Platz durch in der Schlange stehen. */
-    /* ⚠️ Ein 5xx ist etwas anderes als ein 4xx: der Server ist nur gerade ueberlastet. */
-    if(r.status >= 500) break;
-    abgelehnt.push({ id:m.id, text:m.text, erstellt:m.erstellt,
-                     status:r.status, grund:String(txt).slice(0,200),
-                     abgelehnt_am:new Date().toISOString() });
-    durch++;                     // raus aus der Schlange, damit der Rest durchkommt
-  }
-  meldungenSchreiben(l.slice(durch));
-  if(abgelehnt.length){
-    DB.set(MELD_ABGELEHNT, abgelehnteLesen().concat(abgelehnt).slice(-20));
-    /* ⚠️ Der Fehler wird GEWORFEN, aber erst hier: die uebrigen Meldungen sind da schon raus. */
-    throw new Error(abgelehnt.length === 1
-      ? 'Eine Meldung wurde abgewiesen (Fehler ' + abgelehnt[0].status + ') und liegt beiseite.'
-      : abgelehnt.length + ' Meldungen wurden abgewiesen und liegen beiseite.');
-  }
-  return durch;
-}
-
-/* ---------- Das Postfach */
-/* ⚠️ Der Bestand wird lokal gespiegelt. */
-function postfachLesen(){ try{ return JSON.parse(localStorage.getItem(POST_KEY)||'[]'); }catch{ return []; } }
-function postfachSchreiben(l){ try{ localStorage.setItem(POST_KEY, JSON.stringify(l)); }catch{} }
-async function postfachHolen(){
-  if(!session || !(await ensureToken())) return postfachLesen();
-  try{
-    const seit = new Date(Date.now()-30*864e5).toISOString();
-    const r = await fetch(`${SUPA_URL}/rest/v1/gym_meldungen`
-      + `?select=id,nummer,text,antwort,antwort_am,gelesen_am,erstellt`
-      + `&erstellt=gte.${seit}&order=erstellt.desc`, { headers: authHeaders(true) });
-    if(!r.ok) return postfachLesen();
-    const rows = gelesenLokalAnwenden(await r.json());
-    postfachSchreiben(rows);
-    return rows;
-  }catch(e){ return postfachLesen(); }
-}
-/* ---------- Gelesen bleibt gelesen (27.08.2026) */
-/* 🔴 Karls Meldung: "die rote Zahl bei den Einstellungen geht nicht weg, wenn ich den Postkasten oeffne." Dahinter steckten ZWEI Fehler uebereinander, und der zweite haette ... */
-function gelesenLokal(){ const l = DB.get('postfach-gelesen', []); return Array.isArray(l) ? l : []; }
-function gelesenLokalMerken(id){
-  const l = gelesenLokal();
-  if(l.indexOf(id) === -1){ l.push(id); DB.set('postfach-gelesen', l.slice(-200)); }
-}
-/* ⚠️ Aendert rows an Ort und Stelle -- genau das ist der Zweck: was hier als gelesen gilt, soll auch in der Spiegelung stehen, sonst haengt die rote Zahl am Server. */
-function gelesenLokalAnwenden(rows){
-  const l = gelesenLokal(); if(!l.length) return rows;
-  const behalten = [];
-  l.forEach(id => {
-    const m = (rows||[]).find(x => x.id === id);
-    if(!m) return;                                  // Zeile weg (aelter als 30 Tage): Kennung kann weg
-    if(m.gelesen_am) return;                        // Server weiss es selbst: Kennung kann weg
-    m.gelesen_am = new Date().toISOString();        // Server hinkt hinterher: hier gilt gelesen
-    behalten.push(id);
-  });
-  if(behalten.length !== l.length) DB.set('postfach-gelesen', behalten);
-  return rows;
-}
-/* Wie viele ungelesene Antworten? Das ist die rote Zahl am Zahnrad. */
-function postfachUngelesen(){
-  return postfachLesen().filter(m => m.antwort && !m.gelesen_am).length;
-}
-function postfachSignatur(l){
-  return (l||[]).map(m => `${m.id}|${m.antwort||''}|${m.gelesen_am||''}`).join('~');
-}
-function postfachGeaendert(vorher, nachher){
-  return postfachSignatur(vorher) !== postfachSignatur(nachher);
-}
-/* ⚠️ Ohne das erfaehrt die App NIE von einer Antwort, solange man nicht von Hand ins Postfach geht. */
-let postfachZuletzt = 0;
-/* 🔴 Ausser es laeuft gerade ein Training. */
-async function postfachOeffnen(){
-  await postfachAuffrischen();
-  return postfachSpringen();
-}
-function postfachSpringen(){
-  if(active){ navPunktZeichnen(); return false; }   // Training laeuft -- nicht wegreissen
-  view = 'meldung'; render();
-  return true;
-}
 /* ---------- XP-Bestenliste (29.08.2026) */
 /* ⚠️ XP und Name anderer Nutzer stehen NICHT in gymlog_data -- der Block ist per Zeilensperre auf den Eigentuemer beschraenkt und bleibt es. */
 /* ⚠️ Solange dieses SQL nicht ausgefuehrt ist, antwortet Supabase mit einem Fehler. */
@@ -4518,28 +4218,6 @@ async function bestenlisteAuffrischen(erzwingen){
     else if(rows === false){ try{ localStorage.removeItem('gymlog:' + BESTEN_KEY); localStorage.removeItem('gymlog:' + BESTEN_STAND_KEY); }catch(e){} bestenlisteStand = 0; }
     if(view === 'erfolge') render();
   } finally { bestenlisteLaeuft = false; }
-}
-
-async function postfachAuffrischen(){
-  if(!session) return false;
-  postfachZuletzt = Date.now();
-  const vorher = postfachLesen();
-  const rows = await postfachHolen();
-  if(!postfachGeaendert(vorher, rows)) return false;
-  render();          // zeichnet die aktuelle Ansicht neu -- inkl. der roten Zahl
-  return true;
-}
-async function antwortGelesen(id){
-  const l = postfachLesen();
-  const m = l.find(x => x.id === id);
-  if(m) { m.gelesen_am = new Date().toISOString(); postfachSchreiben(l); }
-  gelesenLokalMerken(id);   // damit die naechste Antwort vom Server sie nicht wieder aufmacht
-  if(!session || !(await ensureToken())) return;
-  /* ⚠️ Ueber die Funktion, nicht per PATCH: eine abgeschickte Meldung soll sich nicht nachtraeglich aendern lassen. */
-  try{
-    await fetch(`${SUPA_URL}/rest/v1/rpc/gym_meldung_gelesen`, { method:'POST',
-      headers: authHeaders(true), body: JSON.stringify({ mid: id }) });
-  }catch(e){}
 }
 
 let toastT; function toast(m){ const t=document.getElementById('toast'); t.textContent=m; t.classList.add('show'); clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove('show'),1800); }
@@ -5273,19 +4951,15 @@ async function authSignIn(idOrEmail,password){ idOrEmail=(idOrEmail||'').trim();
 /* 🔴 Gefunden beim Durchsehen: Abmelden und Konto-Loeschen haben Plaene, Einheiten, Profil und Einstellungen zurueckgesetzt -- die kontogebundenen Sachen daneben aber nicht. */
 /* ⚠️ Der KI-Schluessel bleibt beim Abmelden liegen, und das ist Absicht. */
 function kontoDatenRaeumen(auchSchluessel){
-  try{ localStorage.removeItem(MELD_KEY); }catch(e){}
-  try{ localStorage.removeItem(POST_KEY); }catch(e){}
-  DB.set('postfach-gelesen', []);
+  /* Reste von „Problem melden" (raus seit v0.163) -- was noch im Geraet liegt, geht beim Abmelden mit weg. */
+  ['meldungen','postfach','postfach-gelesen','meldungen-abgelehnt'].forEach(k => { try{ localStorage.removeItem('gymlog:'+k); }catch(e){} });
   if(auchSchluessel) DB.set('aikey', '');
 }
 async function authSignOut(){
   if(dirty && !await cloudPush()) return false;
-  /* 🔴 Gefunden beim Durchsehen am 30.08.2026 — die Push-Anmeldung war der vierte Posten in der Liste oben, und der einzige, der nicht im Browser-Speicher liegt. */
-  /* ⚠️ Vor clearSession() und vor dem logout-Aufruf: das DELETE braucht das Token. */
-  if(session){ try{ await pushAbmelden(); }catch(e){} }
   if(session){ try{ await fetch(`${SUPA_URL}/auth/v1/logout`,{method:'POST',headers:authHeaders(true)}); }catch(e){} }
   clearSession();
-  kontoDatenRaeumen(false);          // Postfach und offene Meldungen gehoeren zum Konto
+  kontoDatenRaeumen(false);
   geraetLeeren();
   setDirty(false); authMode='login'; view='home'; return true; }
 /* ⚠️ Der Besitzer geht mit auf null: auf diesem Geraet liegt danach niemandes Stand. */
@@ -5299,8 +4973,6 @@ async function deleteAccount(){
   const uidNow=session.user.id;
   let dataGone=false, accountGone=false, bestenlisteWeg=false;
   if(await ensureToken()){
-    /* ⚠️ Zuerst die Mitteilungen, dann die Daten. */
-    try{ await pushAbmelden(); }catch(e){}
     /* 🔴 Die eigene Bestenlisten-Zeile ausdruecklich mitloeschen (10.09.2026, Karls Entscheidung nach dem Fund-Sucher-Nachlauf). */
     /* ⚠️ Sie haengt NICHT verlaesslich per on delete cascade am Konto: das greift nur, wenn delete_own_account das Konto wirklich entfernt. */
     bestenlisteWeg = (await bestenlisteZeileLoeschen(uidNow)) === true;
@@ -5589,15 +5261,6 @@ document.addEventListener('click',ev=>{
   if(a==='fehlerbanner:weg'){
     letzterFehler=null; document.getElementById('fehlerbanner').classList.remove('show');
     closeModal(); return; }
-  if(a==='fehlerbanner:melden'){
-    if(letzterFehler){
-      const text = 'Automatisch erkannt: ' + letzterFehler.text
-        + (letzterFehler.ort ? ' (' + letzterFehler.ort + ')' : '');
-      meldungAnlegen(text);
-      meldungenNachreichen().catch(()=>{});   // wie beim normalen Melde-Weg: nicht blockierend
-    }
-    letzterFehler=null; document.getElementById('fehlerbanner').classList.remove('show');
-    closeModal(); toast('Danke! Meldung ist raus.'); return; }
   if(a==='resume'){ view='workout'; render(); }
   else if(a==='teile-app' || a==='teile-discord' || a==='teile-reich' || a==='teile-roh'){
     const m=document.getElementById('modal');
@@ -5691,19 +5354,6 @@ document.addEventListener('click',ev=>{
     toast(teile[2]==='an' ? 'Erinnerung eingeschaltet' : 'Erinnerung ausgeschaltet'); }
   else if(a==='addweight'){ const el=document.getElementById('wInput'); const v=el?el.value.replace(',','.'):'';
     if(addWeight(v)){ render(); toast('Eingetragen'); } else toast('Bitte ein Gewicht in kg eingeben'); }
-  else if(a==='push:an'){ pushEinschalten(); }
-  else if(a==='push:aus'){ pushAusschalten(); }
-  else if(a==='meld:senden'){
-    const el=document.getElementById('meldText'), txt=(el?el.value:'').trim();
-    if(txt.length<5){ meldTexte = txt; toast('Bitte schreib kurz, was passiert ist.'); return; }
-    meldungAnlegen(txt); meldTexte='';
-    /* ⚠️ Erst ablegen, dann verschicken — und die Ansicht sofort neu zeichnen. */
-    toast('Danke! Meldung ist raus.');
-    render();
-    meldungenNachreichen()
-      .then(n => { if(n) postfachHolen().then(()=>{ if(view==='meldung') renderMeldung(); }); })
-      .catch(e => toast(String(e.message||e)));
-  }
   else if(a==='importyes'){ importierePlan(); }
   else if(a==='importno'){ planImport=null; closeModal(); }
   else if(a==='verwerfen:ja'){ const z=verwerfenZiel; verwerfenZiel=null; closeModal();
@@ -5816,19 +5466,8 @@ if(startFehler) renderAuthGate(startFehler); else render();   // ohne Anmeldung 
 splashProz(90);           // Wegmarke: die erste Ansicht ist da
 splashWeg();              // die Ansicht steht — der Schirm hat seine Aufgabe erfuellt
 cloudSyncStart();         // im Hintergrund; ohne Netz startet die App trotzdem normal
-postfachAuffrischen();    // ist waehrend der Abwesenheit eine Antwort gekommen?
 /* ⚠️ Nicht im Assistenten und nicht auf dem Wiederkommen-Schirm -- dort ist die Leiste weg. */
 if(session && profile.tour === 'offen' && view !== 'onboard' && view !== 'comeback') tourStarten(false);
-if('serviceWorker' in navigator){
-  navigator.serviceWorker.addEventListener('message', e => {
-    if(e.data && e.data.typ === 'postfach') postfachOeffnen();
-  });
-}
-if(location.hash === '#postfach'){
-  // Die Raute wieder wegnehmen, sonst landet ein spaeteres Neuladen erneut im Postfach.
-  history.replaceState(null, '', location.pathname + location.search);
-  postfachOeffnen();
-}
 window.addEventListener('online',()=>{ if(session&&dirty) cloudPush(); });
 
 /* ---------- "Ohne Netz" sichtbar machen (06.09.2026) */
@@ -5844,7 +5483,6 @@ offlineBandSetzen();
 document.addEventListener('visibilitychange',()=>{
   if(document.visibilityState==='hidden'){ flushSync(); return; }
   if(session && Date.now()-letzterAbgleich>30000) cloudSyncStart();
-  if(session && Date.now()-postfachZuletzt>5000) postfachAuffrischen();
   /* 🔴 Mit der Aufgabe faellt auch das weg -- und mit ihm ein render() bei jedem Wechsel in die App, das laufende Eingaben wegreissen konnte. */
 });
 window.addEventListener('pagehide',flushSync);

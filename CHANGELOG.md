@@ -2,6 +2,17 @@
 
 Neueste zuerst. Jede Zeile nennt den Commit, damit man zurückfindet.
 
+## 2026-12-22
+
+### v0.163 — „Problem melden" ist raus
+
+> „Nee, Gymlog kannst du auch entfernen, beides. Der Bot soll komplett abgeschaltet werden."
+
+- „Problem melden", die Seite „Deine Meldungen", die rote Zahl und die Mitteilung bei einer Antwort sind weg, samt Push im Service Worker. Der Discord-Bot dahinter ist abgeschaltet.
+- Die Leiste „Etwas ist schiefgelaufen" bleibt und zeigt weiter, was passiert ist. Statt „Schicken" gibt es nur noch „Schließen".
+- Die goldene Zahl am Pokal bleibt.
+- In der Datenbank ist nichts gelöscht: `gym_meldungen`, `gym_push` und `supabase-meldungen.sql` bleiben liegen.
+
 ## 2026-12-03
 
 ### v0.162 — Übung antippen öffnet ein Blatt von unten

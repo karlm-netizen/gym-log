@@ -3508,22 +3508,6 @@ window.addEventListener('unhandledrejection', e => {
 
 
 
-  // ================================================================ Problem melden (23.08.2026)
-  t('Eine Meldung landet zuerst im Geraet', () => {
-    localStorage.removeItem(MELD_KEY);
-    meldungAnlegen('Der Timer bleibt stehen');
-    const l = meldungenLesen();
-    return (l.length === 1 && l[0].text === 'Der Timer bleibt stehen') || JSON.stringify(l);
-  });
-  // ⚠️ Die Felder muessen GENAU die sein, die der Trigger in supabase-meldungen.sql
-  // ausliest. Fehlt eines, steht in Discord ein "?" - und niemand merkt es, weil
-  // die Meldung ja ankommt.
-  t('Das Umfeld hat die Felder, die der Trigger liest', () => {
-    const u = umfeldSammeln();
-    const muss = ['fassung','netz','bildschirm','einheiten','letzterAbgleich','geraet'];
-    const fehlt = muss.filter(k => u[k] === undefined);
-    return fehlt.length === 0 || 'fehlt: ' + fehlt.join(', ');
-  });
   // ➡️ 14.09.2026: Karls Erfolgs-Werte, jede Zahl einzeln -- eine vertauschte faellt sonst nicht auf.
   t('Erfolgs-Werte nach Karls Liste vom 14.09.', () => {
     const soll = {e1:50, e2:250, e3:800, e4:1600, v2:180, v3:600, v4:1000, v5:2000, k1:20, k4:1000};
@@ -3558,174 +3542,31 @@ window.addEventListener('unhandledrejection', e => {
     const txt = f.textContent;
     return (txt.includes('Beta') && txt.includes(APP_FASSUNG)) || 'steht dort: ' + txt;
   });
-  t('Sehr langer Text wird gekuerzt', () => {
-    localStorage.removeItem(MELD_KEY);
-    meldungAnlegen('x'.repeat(9000));
-    return eq(meldungenLesen()[0].text.length, 4000);
-  });
-  t('Zwei Meldungen bekommen verschiedene Kennungen', () => {
-    localStorage.removeItem(MELD_KEY);
-    meldungAnlegen('eins'); meldungAnlegen('zwei');
-    const l = meldungenLesen();
-    return (l[0].id !== l[1].id) || 'gleiche id: ' + l[0].id;
-  });
-  t('Ungelesene Antworten werden gezaehlt', () => {
-    localStorage.setItem(POST_KEY, JSON.stringify([
-      {id:'a', antwort:'passt', gelesen_am:null},
-      {id:'b', antwort:'auch', gelesen_am:'2026-08-23T10:00:00Z'},
-      {id:'c', antwort:null, gelesen_am:null}]));
-    return eq(postfachUngelesen(), 1);
-  });
-  t('Ohne Antwort keine rote Zahl', () => {
-    localStorage.setItem(POST_KEY, JSON.stringify([{id:'a', antwort:null, gelesen_am:null}]));
-    return eq(postfachUngelesen(), 0);
-  });
-  // ---- Der Fehler vom 25.08.2026: Antwort kam an, Ansicht zeichnete sich nie neu ----
-  // Verglichen wurde die ANZAHL der Zeilen. Eine Antwort legt keine Zeile an, sie fuellt
-  // `antwort` in einer bestehenden -- die Anzahl blieb gleich, also passierte nichts.
-  // Sichtbar wurde sie erst nach einem Neustart, weil dann der Spiegel gezeichnet wurde.
-  t('Eine Antwort loest ein Neuzeichnen aus, obwohl die Anzahl gleich bleibt', () => {
-    const vorher = [{id:'a', antwort:null, gelesen_am:null}];
-    const nachher= [{id:'a', antwort:'Hi', gelesen_am:null}];
-    if (vorher.length !== nachher.length) return 'Aufbau falsch: Anzahl unterscheidet sich';
-    return postfachGeaendert(vorher, nachher)
-      || 'kein Neuzeichnen - genau der Fehler vom 25.08.';
-  });
-  t('Ohne Aenderung wird NICHT neu gezeichnet', () => {
-    const l = [{id:'a', antwort:'Hi', gelesen_am:null}];
-    return !postfachGeaendert(l, l.map(m => ({...m}))) || 'zeichnet grundlos neu';
-  });
-  t('Gleicher Bestand ergibt gleiche Signatur', () => {
-    const l = [{id:'a', antwort:'Hi', gelesen_am:null}, {id:'b', antwort:null, gelesen_am:null}];
-    return eq(postfachSignatur(l), postfachSignatur(l.map(m => ({...m}))));
-  });
-  t('Gelesen-Markieren aendert die Signatur', () => {
-    const vorher = [{id:'a', antwort:'Hi', gelesen_am:null}];
-    const nachher= [{id:'a', antwort:'Hi', gelesen_am:'2026-08-25T05:00:00Z'}];
-    return (postfachSignatur(vorher) !== postfachSignatur(nachher)) || 'unveraendert';
-  });
-  t('Ein leeres Postfach hat eine Signatur, keine Ausnahme', () =>
-    eq(postfachSignatur([]), '') && eq(postfachSignatur(null), ''));
-  // ⚠️ Der Meldetext gehoert NICHT in die Signatur: er liegt fest, sobald die Meldung
-  // raus ist. Waere er drin, kaeme kein Fehler dabei heraus - nur eine Signatur, die
-  // mehr beobachtet als sich aendern kann.
-  t('Der Meldetext geht nicht in die Signatur ein', () => {
-    const a = [{id:'a', text:'eins', antwort:'Hi', gelesen_am:null}];
-    const b = [{id:'a', text:'zwei', antwort:'Hi', gelesen_am:null}];
-    return eq(postfachSignatur(a), postfachSignatur(b));
-  });
-
-  // ---- Die rote Zahl an der unteren Leiste (25.08.2026, v30) ----
-  t('Die untere Leiste bekommt die rote Zahl', () => {
-    localStorage.setItem(POST_KEY, JSON.stringify([
-      {id:'a', antwort:'Hi', gelesen_am:null},
-      {id:'b', antwort:'Auch', gelesen_am:null}]));
-    setNav();
-    const p = document.querySelector('#nav button[data-nav="profil"] .navpunkt');
-    return (p && p.textContent === '2') || 'gefunden: ' + (p ? p.textContent : 'nichts');
-  });
-  t('Ohne ungelesene Antwort verschwindet sie wieder', () => {
-    localStorage.setItem(POST_KEY, JSON.stringify([
-      {id:'a', antwort:'Hi', gelesen_am:'2026-08-25T05:00:00Z'}]));
-    setNav();
-    return !document.querySelector('#nav button[data-nav="profil"] .navpunkt') || 'steht noch da';
-  });
-  /* ⚠️ Sie sitzt da, wo der Weg ins Postfach anfaengt -- an 'Trainieren' waere sie eine
-     Zahl, hinter der nichts steckt.
-     ✅ 11.09.2026: das ist ab jetzt der PROFIL-Knopf. Bis heute war es das Zahnrad; das
-     ist an diesem Tag aus der Leiste gefallen (Karls Ansage), und die Einstellungen samt
-     Postfach sind seither vom Profil aus erreichbar.
-     ⚠️ Seit dem 27.08.2026 gibt es an der Leiste ZWEI Zahlen: die rote und die goldene
-     am Pokal. Die Pruefung fragt deshalb gezielt nach der roten -- vorher stand hier
-     `#nav .navpunkt` und traf ploetzlich die goldene mit. */
-  t('Sie sitzt am Profil, nicht woanders', () => {
-    localStorage.setItem(POST_KEY, JSON.stringify([{id:'a', antwort:'Hi', gelesen_am:null}]));
-    setNav();
-    const rote = [...document.querySelectorAll('#nav .navpunkt')].filter(p => !p.classList.contains('gold'));
-    if (rote.length !== 1) return rote.length + ' rote Punkte statt einem';
-    return rote[0].closest('button').dataset.nav === 'profil'
-      || 'sitzt an: ' + rote[0].closest('button').dataset.nav;
-  });
+  // ---- Die Zahl an der unteren Leiste (25.08.2026; seit v0.163 nur noch die goldene am Pokal) ----
+  const pokal = () => document.querySelector('#nav button[data-nav="erfolge"]');
   t('Mehr als neun werden zu 9+', () => {
-    localStorage.setItem(POST_KEY, JSON.stringify(
-      Array.from({length:12}, (_,i) => ({id:'x'+i, antwort:'Hi', gelesen_am:null}))));
-    setNav();
-    return eq(document.querySelector('#nav button[data-nav="profil"] .navpunkt').textContent, '9+');
-  });
-  // 🔴 Die rote Zahl ist eine Anforderung ("da liegt etwas fuer dich"), die goldene eine
-  // Belohnung. Saehen sie gleich aus, waere die Unterscheidung nur in meinem Kopf.
-  t('Rote und goldene Zahl sind unterscheidbar', () => {
-    localStorage.setItem(POST_KEY, JSON.stringify([{id:'a', antwort:'Hi', gelesen_am:null}]));
-    const merkG = profile.erfolgeGesehen, merkS = sessions;
-    // Eine Einheit genuegt -- "Angefangen" (e1) ist damit erfuellt und noch nicht gesehen.
-    // (Ohne Uebungen, `einheitMit` steht in dieser Datei erst weiter unten.)
-    sessions = [{ id:'a1', date:Date.now(), entries:[], xp:0, pr:0 }];
-    profile.erfolgeGesehen = {};
-    setNav();
-    const rot  = document.querySelector('#nav button[data-nav="profil"] .navpunkt');
-    const gold = document.querySelector('#nav button[data-nav="erfolge"] .navpunkt');
-    const ok = !!rot && !!gold && !rot.classList.contains('gold') && gold.classList.contains('gold');
-    profile.erfolgeGesehen = merkG; sessions = merkS;
-    return ok || 'rot=' + (rot && rot.className) + ' gold=' + (gold && gold.className);
+    navZahl(pokal(), 12, true);
+    const txt = pokal().querySelector('.navpunkt').textContent; setNav();
+    return eq(txt, '9+');
   });
   // ⚠️ Karls Meldung: auf dem PC stand die Zahl in der Mitte der Seitenleiste statt am
   // Wort. Die Ursache war der Bezugsrahmen -- sie hing am Knopf, nicht an der Beschriftung.
   t('Die Zahl haengt an der Beschriftung, nicht am Knopf', () => {
-    localStorage.setItem(POST_KEY, JSON.stringify([{id:'a', antwort:'Hi', gelesen_am:null}]));
-    setNav();
-    const p = document.querySelector('#nav button[data-nav="profil"] .navpunkt');
-    return (!!p && !!p.parentElement && p.parentElement.classList.contains('navtxt'))
-      || 'haengt an: ' + (p ? p.parentElement.className || p.parentElement.tagName : 'nichts');
+    navZahl(pokal(), 1, true);
+    const p = pokal().querySelector('.navpunkt'), ok = p.parentElement.classList.contains('navtxt'); setNav();
+    return ok || 'haengt nicht im .navtxt';
+  });
+  /* 22.12.2026: Problem melden, Postfach und Mitteilungen sind raus (v0.163). */
+  t('Problem melden ist ganz raus: kein Weg, kein Aufruf, kein Push', () => {
+    const q = (window.APP_QUELLE || '') + (window.SW_QUELLE || ''); if(!q) return 'Quelltext fehlt';
+    const da = ['gym_meldungen', 'gym_push', 'pushManager', 'data-nav="meldung"', "addEventListener('push'"]
+      .filter(x => q.indexOf(x) !== -1);
+    return da.length === 0 || 'noch da: ' + da.join(', ');
   });
   t('Jeder Leisten-Knopf hat eine Beschriftung im eigenen Span', () => {
     const knoepfe = [...document.querySelectorAll('#nav button')];
     const ohne = knoepfe.filter(b => !b.querySelector('.navtxt'));
     return ohne.length === 0 || 'ohne .navtxt: ' + ohne.map(b => b.dataset.nav).join(', ');
-  });
-
-  // ---- Der Sprung ins Postfach reisst kein Training auseinander ----
-  // 🔴 Das ist der einzige Nachteil, den das Direktspringen hat: wer zwischen zwei Saetzen
-  // aufs Handy schaut, waere mitten aus seiner Einheit gerissen worden.
-  t('Waehrend eines Trainings wird NICHT ins Postfach gesprungen', () => {
-    localStorage.setItem(POST_KEY, JSON.stringify([{id:'a', antwort:'Hi', gelesen_am:null}]));
-    const vorherActive = active, vorherView = view;
-    active = { start: Date.now(), ex: [] };      // ein laufendes Training vortaeuschen
-    view = 'home';
-    const gesprungen = postfachSpringen();
-    const wo = view;
-    active = vorherActive; view = vorherView;
-    if (gesprungen) return 'ist gesprungen, obwohl ein Training laeuft';
-    return eq(wo, 'home');
-  });
-  // ⚠️ Und die rote Zahl muss trotzdem erscheinen -- sonst waere das Nicht-Springen ein
-  // stilles Verschlucken der Antwort statt eines Aufschubs.
-  t('Bei laufendem Training bleibt die rote Zahl stehen', () => {
-    localStorage.setItem(POST_KEY, JSON.stringify([{id:'a', antwort:'Hi', gelesen_am:null}]));
-    const vorherActive = active, vorherView = view;
-    active = { start: Date.now(), ex: [] }; view = 'home';
-    postfachSpringen();
-    const p = document.querySelector('#nav button[data-nav="profil"] .navpunkt');
-    const txt = p ? p.textContent : null;
-    active = vorherActive; view = vorherView;
-    return eq(txt, '1');
-  });
-  t('Ohne laufendes Training wird gesprungen', () => {
-    localStorage.setItem(POST_KEY, JSON.stringify([{id:'a', antwort:'Hi', gelesen_am:null}]));
-    const vorherActive = active, vorherView = view;
-    active = null; view = 'home';
-    const gesprungen = postfachSpringen();
-    const wo = view;
-    active = vorherActive; view = vorherView; render();
-    return (gesprungen && wo === 'meldung') || 'gelandet auf: ' + wo;
-  });
-  // Der Weg von der Mitteilung ins offene Fenster: der Service Worker schickt eine
-  // Nachricht, die App hoert darauf. Fehlt eines von beidem, passiert gar nichts.
-  t('Der Service Worker schickt die Nachricht ins offene Fenster', () => {
-    const sw = SW_QUELLE;
-    return (/postMessage\(\s*\{\s*typ:\s*'postfach'/.test(sw)) || 'kein postMessage im notificationclick';
-  });
-  t('Bei geschlossener App wird mit #postfach geoeffnet', () => {
-    return (/openWindow\(ziel \+ '#postfach'\)/.test(SW_QUELLE)) || 'oeffnet ohne #postfach';
   });
 
   // ================================================ XP-Umbau (26.08.2026, v31)
@@ -4719,28 +4560,16 @@ window.addEventListener('unhandledrejection', e => {
   });
 
   // ================================================ Aus dem Durchsehen, 2. Runde (v43)
-  /* 🔴 Abmelden und Loeschen haben Plaene, Einheiten und Profil zurueckgesetzt -- die
-     kontogebundenen Sachen daneben aber nicht. Der schaerfste Fall: eine abgeschickte, noch
-     nicht zugestellte Meldung haengt an der Verbindung, nicht am Konto. Die naechste
-     Anmeldung haette sie mit IHREM Token rausgeschickt. */
   const raeumProbe = (auchSchluessel) => {
-    localStorage.setItem(MELD_KEY, JSON.stringify([{id:'m1', text:'offen', umfeld:{}}]));
-    localStorage.setItem(POST_KEY, JSON.stringify([{id:'p1', antwort:'Hi', gelesen_am:null}]));
-    DB.set('postfach-gelesen', ['p9']);
+    ['meldungen','postfach','postfach-gelesen'].forEach(k => localStorage.setItem('gymlog:'+k, '[1]'));
     DB.set('aikey', 'AIzaTEST');
     kontoDatenRaeumen(auchSchluessel);
-    return { meld: (localStorage.getItem(MELD_KEY)||'').length,
-             post: (localStorage.getItem(POST_KEY)||'').length,
-             gel:  (DB.get('postfach-gelesen', []) || []).length,
+    return { rest: ['meldungen','postfach','postfach-gelesen'].filter(k => localStorage.getItem('gymlog:'+k) !== null),
              key:  DB.get('aikey','') };
   };
-  t('Abmelden nimmt offene Meldungen mit', () => {
+  t('Abmelden nimmt alte Meldungen und Antworten mit', () => {
     const r = raeumProbe(false); DB.set('aikey','');
-    return r.meld === 0 || 'es liegt noch etwas im Ausgang';
-  });
-  t('Abmelden raeumt das Postfach', () => {
-    const r = raeumProbe(false); DB.set('aikey','');
-    return (r.post === 0 && r.gel === 0) || 'post=' + r.post + ' gelesen=' + r.gel;
+    return r.rest.length === 0 || 'liegt noch da: ' + r.rest.join(', ');
   });
   /* ⚠️ Der Schluessel gehoert zum GERAET, nicht zum Konto -- steht so in den
      Einstellungen. Ihn beim Abmelden wegzunehmen waere eine Schikane. */
@@ -4763,59 +4592,12 @@ window.addEventListener('unhandledrejection', e => {
     const q = window.APP_QUELLE || ''; if(!q) return 'APP_QUELLE fehlt';
     return q.indexOf('kontoDatenRaeumen(true)') > -1 || 'deleteAccount raeumt den Schluessel nicht mit';
   });
-  /* 🔴 Der vierte Posten, der beim Abmelden liegenblieb (30.08.2026) -- und der einzige, den
-     `kontoDatenRaeumen()` gar nicht erreichen kann: die Push-Anmeldung liegt nicht im
-     Browser-Speicher, sondern im Geraet und in `gym_push`. Folge 1: das Handy brummte
-     weiter fuer ein Konto, das hier niemand mehr hat. Folge 2, die schlimmere: `subscribe()`
-     gibt bei gleichem Schluessel DIESELBE endpoint zurueck -- der Primaerschluessel von
-     `gym_push`. Das Anlegen des Naechsten wurde damit ein Aendern an einer fremden Zeile,
-     was die Zeilensperre verbietet. Er sah „spaeter nochmal", und spaeter ging es genauso
-     wenig.
-     ⚠️ Der Service Worker laeuft in den Pruefungen nie (siehe Merkposten oben), also ist
-     hier nur der Quelltext nachzulesen. Das ist Lesen, kein Ausfuehren -- und genau deshalb
-     wird die REIHENFOLGE mitgeprueft: sie ist der Teil, den ein Blick uebersieht. */
-  /* ⚠️ Kommentare RAUS, bevor gesucht wird. Sonst prueft die Reihenfolge sich an dem Text,
-     der die Reihenfolge erklaert: in `authSignOut` steht „vor `clearSession()`" als Hinweis
-     ueber dem Aufruf -- und der Hinweis stuende vor `pushAbmelden()`, der echte Aufruf
-     dahinter. Die Pruefung waere gruen geworden, waere der Aufruf ganz unten gelandet. */
+  /* Eine Funktion aus dem Quelltext, OHNE Kommentare -- sonst prueft sich eine Reihenfolge an
+     dem Text, der sie erklaert. */
   const rumpf = (q, name) => { const a = q.indexOf('function ' + name);
     if (a < 0) return ''; const b = q.indexOf('\nasync function ', a + 10);
     return q.slice(a, b < 0 ? a + 3000 : b)
             .replace(/\/\*[\s\S]*?\*\//g, '').replace(/^[ \t]*\/\/.*$/gm, ''); };
-  t('Abmelden loest auch die Push-Anmeldung auf', () => {
-    const q = window.APP_QUELLE || ''; if(!q) return 'APP_QUELLE fehlt';
-    return rumpf(q, 'authSignOut').indexOf('pushAbmelden()') > -1
-      || 'authSignOut meldet Push nicht ab';
-  });
-  t('Push wird abgemeldet, SOLANGE das Token noch gilt', () => {
-    const q = window.APP_QUELLE || ''; if(!q) return 'APP_QUELLE fehlt';
-    const r = rumpf(q, 'authSignOut');
-    const p = r.indexOf('pushAbmelden()'), c = r.indexOf('clearSession()');
-    if (p < 0 || c < 0) return 'einer der beiden Aufrufe fehlt';
-    // Danach ist das Token weg und das DELETE auf gym_push kaeme nie durch.
-    return p < c || 'pushAbmelden() steht hinter clearSession()';
-  });
-  t('Konto loeschen meldet Push mit ab', () => {
-    const q = window.APP_QUELLE || ''; if(!q) return 'APP_QUELLE fehlt';
-    return rumpf(q, 'deleteAccount').indexOf('pushAbmelden()') > -1
-      || 'deleteAccount laesst die Push-Anmeldung stehen';
-  });
-  t('Push abmelden loest erst im Geraet, dann auf dem Server', () => {
-    const q = window.APP_QUELLE || ''; if(!q) return 'APP_QUELLE fehlt';
-    const r = rumpf(q, 'pushAbmelden');
-    const u = r.indexOf('.unsubscribe()'), d = r.indexOf('method:\'DELETE\'');
-    if (u < 0 || d < 0) return 'einer der beiden Schritte fehlt';
-    /* Andersherum bliebe bei einem Netzfehler eine Anmeldung im Geraet ohne Zeile auf
-       dem Server: der Schalter stuende auf „an" und es kaeme nie etwas. */
-    return u < d || 'der Server wird vor dem Geraet geraeumt';
-  });
-  t('Nach dem Abmelden steht keine rote Zahl mehr', () => {
-    localStorage.setItem(POST_KEY, JSON.stringify([{id:'p1', antwort:'Hi', gelesen_am:null}]));
-    const vorher = postfachUngelesen();
-    kontoDatenRaeumen(false);
-    const nachher = postfachUngelesen();
-    return (vorher === 1 && nachher === 0) || 'vorher=' + vorher + ' nachher=' + nachher;
-  });
 
   // ================================================ Aus dem Durchsehen (v42)
   /* 🔴 Der Fund, der beim Durchsehen am peinlichsten war: das Wiederkommen stand ganz
@@ -4865,8 +4647,7 @@ window.addEventListener('unhandledrejection', e => {
 
   /* 🔴 Zwei gleichzeitige Aufrufe duerfen den refresh_token nicht doppelt verbrauchen.
      Supabase gibt bei jedem Auffrischen einen neuen aus; der zweite Aufruf bekaeme 400, und
-     der 4xx-Zweig wirft die Anmeldung weg. Beim Start laufen cloudSyncStart() und
-     postfachAuffrischen() nebeneinander -- genau dieser Fall. */
+     der 4xx-Zweig wirft die Anmeldung weg. */
   await tA('Zwei gleichzeitige Aufrufe frischen nur einmal auf', async () => {
     const mF = window.fetch, mS = session;
     let rufe = 0;
@@ -5009,7 +4790,7 @@ window.addEventListener('unhandledrejection', e => {
     return REITER.indexOf('workout') === -1 || 'die Einheit steht in der Wisch-Liste';
   });
   t('Auch Assistent und Wiederkommen sind ausgenommen', () => {
-    const drin = ['onboard', 'comeback', 'meldung', 'privacy'].filter(v => REITER.indexOf(v) !== -1);
+    const drin = ['onboard', 'comeback', 'privacy'].filter(v => REITER.indexOf(v) !== -1);
     return drin.length === 0 || 'wischbar, obwohl es nicht sollte: ' + drin.join(', ');
   });
 
@@ -5090,13 +4871,6 @@ window.addEventListener('unhandledrejection', e => {
     profile.weights = mW; if(mK !== 'null') profile.kcal = JSON.parse(mK); view = mV;
     return txt.indexOf('Waage und Essen im Abgleich') === -1 || 'die Ueberschrift steht noch da';
   });
-  /* ⚠️ Der Push-Stand darf nicht ersatzlos verschwinden -- gestrichen war die
-     Erklaerung, nicht der Zustand. Sonst steht dort dauerhaft "wird geprueft ...". */
-  t('Der Push-Stand nennt weiterhin An oder Aus', () => {
-    const quelle = document.documentElement.innerHTML;
-    return /stand\.textContent = an \? 'An' : 'Aus'/.test(quelle)
-      || 'der Zustand wird nicht mehr gesetzt';
-  });
   /* ➡️ Umgedreht am 03.09.2026 (Karls Ansage: den Zaehler entfernen). Bis dahin verlangte
      diese Pruefung genau den Satz, der jetzt weg soll -- sie haette den Umbau rot gemeldet.
      ⚠️ Geprueft wird jetzt beides: der Satz ist weg UND der Stand ist trotzdem ablesbar
@@ -5108,128 +4882,6 @@ window.addEventListener('unhandledrejection', e => {
     view = mV;
     if(/Aufgaben? offen/.test(txt)) return 'der Zaehler steht noch da';
     return /von \d+ XP/.test(txt) || 'der Tagesstand ist gar nicht mehr ablesbar';
-  });
-
-  // ================================================ Postfach: gelesen bleibt gelesen (v37)
-  /* \U0001f534 Karls Meldung: "die rote Zahl bei den Einstellungen geht nicht weg, wenn ich den
-     Postkasten oeffne." Dahinter lagen ZWEI Fehler uebereinander -- und der zweite haette den
-     ersten ueberlebt, deshalb steht fuer jeden eine eigene Pruefung hier. */
-
-  const GEL_KEY = 'gymlog:postfach-gelesen';
-  const postfachSetzen = (l) => { localStorage.setItem(POST_KEY, JSON.stringify(l));
-                                  localStorage.removeItem(GEL_KEY); };
-
-  // ---- Fehler 1: das Oeffnen hat nichts abgehakt ----
-  t('Das Oeffnen des Postfachs nimmt die rote Zahl weg', () => {
-    const mV = view;
-    postfachSetzen([{id:'a', nummer:1, text:'x', antwort:'Hi', gelesen_am:null, erstellt:new Date().toISOString()}]);
-    const vorher = postfachUngelesen();
-    view = 'meldung'; renderMeldung();
-    const nachher = postfachUngelesen();
-    view = mV; postfachSetzen([]);
-    return (vorher === 1 && nachher === 0) || 'vorher=' + vorher + ' nachher=' + nachher;
-  });
-  /* 🔴 Nachgebessert, weil die Gegenprobe nicht gebissen hat: ohne das setNav() vorweg
-     war nie eine Zahl da, die haette verschwinden koennen -- die Pruefung war gruen, egal ob
-     renderMeldung() die Leiste nachzieht oder nicht. Erst wird die Zahl also GEZEICHNET. */
-  t('Auch die Zahl an der Leiste ist danach weg', () => {
-    const mV = view;
-    postfachSetzen([{id:'a', nummer:1, text:'x', antwort:'Hi', gelesen_am:null, erstellt:new Date().toISOString()}]);
-    setNav();
-    const stand = document.querySelector('#nav button[data-nav="profil"] .navpunkt');
-    if(!stand) return 'die Zahl stand vorher schon nicht da - Pruefung sagt nichts aus';
-    view = 'meldung'; renderMeldung();
-    const punkt = document.querySelector('#nav button[data-nav="profil"] .navpunkt');
-    view = mV; postfachSetzen([]);
-    return punkt === null || 'die Zahl steht noch da: ' + punkt.textContent;
-  });
-  /* \u26a0\ufe0f Sie darf aber nicht in dem Moment verschwinden, in dem man hinsieht -- sonst
-     erfaehrt man nie, WELCHE Antwort neu war. */
-  t('Die neue Antwort bleibt beim Besuch hervorgehoben', () => {
-    const mV = view;
-    postfachSetzen([{id:'a', nummer:1, text:'x', antwort:'Hi', gelesen_am:null, erstellt:new Date().toISOString()}]);
-    view = 'meldung'; renderMeldung();
-    const ersteAnsicht = document.querySelectorAll('#app .meld.neu').length;
-    renderMeldung();                       // zweites Zeichnen im selben Besuch
-    const nochDa = document.querySelectorAll('#app .meld.neu').length;
-    view = mV; postfachSetzen([]);
-    return (ersteAnsicht === 1 && nochDa === 1) || 'erst=' + ersteAnsicht + ' dann=' + nochDa;
-  });
-  t('Beim naechsten Besuch ist nichts mehr neu', () => {
-    const mV = view, mS = session;
-    postfachSetzen([{id:'a', nummer:1, text:'x', antwort:'Hi', gelesen_am:null, erstellt:new Date().toISOString()}]);
-    if(!session) session = { access_token:'test' };
-    view = 'meldung'; render();            // hin
-    view = 'home';    render();            // weg -- hier wird die Besuchsliste geleert
-    view = 'meldung'; render();            // und wieder hin
-    const neu = document.querySelectorAll('#app .meld.neu').length;
-    view = mV; session = mS; postfachSetzen([]); render();
-    return eq(neu, 0);
-  });
-  t('Eine Meldung ohne Antwort wird nicht abgehakt', () => {
-    const mV = view;
-    postfachSetzen([{id:'a', nummer:1, text:'x', antwort:null, gelesen_am:null, erstellt:new Date().toISOString()}]);
-    view = 'meldung'; renderMeldung();
-    const l = JSON.parse(localStorage.getItem(POST_KEY));
-    view = mV; postfachSetzen([]);
-    return l[0].gelesen_am == null || 'wurde abgehakt, obwohl keine Antwort da ist';
-  });
-
-  // ---- Fehler 2: der Server hat die Marke wieder ueberschrieben ----
-  /* \U0001f534 Das ist der Fehler, der den ersten ueberlebt haette. postfachHolen() legt die
-     Serverzeilen ueber die Spiegelung -- solange dort noch `gelesen_am: null` steht, waere die
-     rote Zahl sofort wieder da. Ohne Netz sogar dauerhaft. */
-  t('Eine Serverzeile macht eine gelesene Antwort nicht wieder auf', () => {
-    localStorage.removeItem(GEL_KEY);
-    gelesenLokalMerken('a');
-    const vomServer = [{id:'a', antwort:'Hi', gelesen_am:null}];
-    gelesenLokalAnwenden(vomServer);
-    localStorage.removeItem(GEL_KEY);
-    return vomServer[0].gelesen_am != null || 'der Server hat die Marke ueberschrieben';
-  });
-  /* 🔴 Und derselbe Fall einmal durch den ECHTEN Weg, nicht nur durch den Baustein.
-     Die Gegenprobe (Aufruf aus postfachHolen entfernen) liess vorher nichts umfallen -- genau
-     die Luecke, die heute schon zweimal aufgetreten ist: geprueft war das Teil, nicht sein
-     Einbau. Server und Anmeldung sind dafuer hier vorgetaeuscht. */
-  await tA('Auch der echte Abruf laesst die gelesene Antwort zu', async () => {
-    const mF = window.fetch, mE = window.ensureToken, mS = session;
-    localStorage.removeItem(GEL_KEY);
-    postfachSetzen([]);
-    gelesenLokalMerken('a');
-    session = { access_token:'test' };
-    window.ensureToken = async () => true;
-    window.fetch = async () => ({ ok:true, json: async () => [{id:'a', nummer:1, text:'x',
-      antwort:'Hi', gelesen_am:null, erstellt:new Date().toISOString()}] });
-    let offen = -1;
-    try { await postfachHolen(); offen = postfachUngelesen(); }
-    finally { window.fetch = mF; window.ensureToken = mE; session = mS;
-              localStorage.removeItem(GEL_KEY); postfachSetzen([]); }
-    return offen === 0 || 'nach dem Abruf standen wieder ' + offen + ' ungelesene da';
-  });
-  t('Weiss der Server es selbst, wird die Kennung wieder vergessen', () => {
-    localStorage.removeItem(GEL_KEY);
-    gelesenLokalMerken('a');
-    gelesenLokalAnwenden([{id:'a', antwort:'Hi', gelesen_am:'2026-08-27T10:00:00Z'}]);
-    const rest = gelesenLokal();
-    localStorage.removeItem(GEL_KEY);
-    return eq(rest.length, 0);
-  });
-  // \u26a0\ufe0f Sonst waechst die Liste mit jeder je gelesenen Antwort weiter.
-  t('Faellt die Zeile aus den 30 Tagen, geht die Kennung mit', () => {
-    localStorage.removeItem(GEL_KEY);
-    gelesenLokalMerken('uralt');
-    gelesenLokalAnwenden([{id:'b', antwort:'Hi', gelesen_am:null}]);
-    const rest = gelesenLokal();
-    localStorage.removeItem(GEL_KEY);
-    return eq(rest.length, 0);
-  });
-  t('Eine fremde Antwort wird nicht mitabgehakt', () => {
-    localStorage.removeItem(GEL_KEY);
-    gelesenLokalMerken('a');
-    const rows = [{id:'a', antwort:'Hi', gelesen_am:null}, {id:'b', antwort:'Auch', gelesen_am:null}];
-    gelesenLokalAnwenden(rows);
-    localStorage.removeItem(GEL_KEY);
-    return rows[1].gelesen_am == null || 'auch b wurde abgehakt';
   });
 
   // ================================================ Erfolgs-Symbole (v36)
@@ -5651,11 +5303,9 @@ window.addEventListener('unhandledrejection', e => {
     const reihe = [...document.querySelectorAll('#nav button')].map(b => b.dataset.nav);
     return eq(reihe[reihe.length - 1], 'profil');
   });
-  /* \U0001f534 DIE Pruefung an dieser Aenderung, und der Grund, warum sie misst statt liest:
-     der Text ist weg -- aber die rote Zahl haengt IM Wort-Span (siehe `navZahl`). Waere
-     der Span `display:none` statt `font-size:0`, verschwaende die Zahl lautlos mit ihm:
-     eine Antwort im Postfach, die niemand sehen kann, und nirgends wird etwas rot.
-     Genau die Bauform, die hier schon mehrfach Geld gekostet hat. */
+  /* DIE Pruefung an dieser Aenderung, und der Grund, warum sie misst statt liest: der Text
+     ist weg -- aber die Zahl haengt IM Wort-Span (siehe `navZahl`). Waere der Span
+     `display:none` statt `font-size:0`, verschwaende die Zahl lautlos mit ihm. */
   t('Die Zahl an der Leiste ist trotz fehlendem Text noch zu sehen', () => {
     /* ⚠️ Im Pruefrahmen ist niemand angemeldet, und `body.gate #nav{display:none}`
        blendet die ganze Leiste aus -- gemessen haette man 0 x 0, egal wie richtig das CSS
@@ -5664,11 +5314,10 @@ window.addEventListener('unhandledrejection', e => {
        Pruefung mass die Anmeldemaske, nicht die Leiste.) */
     const b = document.body, warGate = b.classList.contains('gate');
     b.classList.remove('gate');
-    localStorage.setItem(POST_KEY, JSON.stringify([{id:'a', antwort:'Hi', gelesen_am:null}]));
-    setNav();
-    const p = document.querySelector('#nav button[data-nav="profil"] .navpunkt');
+    navZahl(pokal(), 1, true);
+    const p = pokal().querySelector('.navpunkt');
     const r = p ? p.getBoundingClientRect() : null;
-    localStorage.removeItem(POST_KEY); setNav();
+    setNav();
     if (warGate) b.classList.add('gate');
     if (!r) return 'gar keine Zahl da';
     return (r.width > 8 && r.height > 8)
@@ -5722,33 +5371,14 @@ window.addEventListener('unhandledrejection', e => {
   // ---------------------------------------------------------------- Die Profil-Ansicht
   /* ============ Was am Zahnrad hing und mit umziehen musste (11.09.2026) ============
      Karls Ansage: "Also Einstellungen koennen unten damit aus der Leiste raus und der
-     Leiste soll so rund und schweben sein und ein bisschen transparent."
-
-     \U0001f534 Die rote Zahl aus dem Postfach hing am Einstellungen-Knopf. `navZahl()` steigt
-     bei `!knopf` STILL aus -- waere der Selektor stehengeblieben, waere die Zahl ersatzlos
-     verschwunden: eine Antwort, die es gibt und die niemand sieht, und nirgends wird etwas
-     rot. Zum zweiten Mal in zwei Tagen dieselbe Bauform an derselben Leiste. */
-  t('Die rote Zahl sitzt am Profil-Knopf, nicht mehr am Zahnrad', () => {
-    const b = document.body, warGate = b.classList.contains('gate');
-    b.classList.remove('gate');
-    localStorage.setItem(POST_KEY, JSON.stringify([{id:'a', antwort:'Hi', gelesen_am:null}]));
-    setNav();
-    const p = document.querySelector('#nav button[data-nav="profil"] .navpunkt');
-    const r = p ? p.getBoundingClientRect() : null;
-    const text = p ? p.textContent : '';
-    localStorage.removeItem(POST_KEY); setNav();
-    if (warGate) b.classList.add('gate');
-    if (!r) return 'am Profil-Knopf haengt gar keine Zahl';
-    if (!(r.width > 8 && r.height > 8)) return 'die Zahl ist ' + Math.round(r.width) + ' x ' + Math.round(r.height);
-    return eq(text, '1');
-  });
+     Leiste soll so rund und schweben sein und ein bisschen transparent." */
   /* \u26a0\ufe0f Sieben Ansichten haben ihre Markierung verloren, als `settings` aus der Leiste
      fiel. Ohne den neuen Ast in `setNav()` faende die Funktion fuer sie keinen Knopf und
      die Leiste stuende komplett unmarkiert da -- kein Absturz, nur Orientierungslosigkeit. */
   t('Einstellungen, Verlauf und Datenschutz markieren Profil', () => {
     const merk = view;
     const schlecht = [];
-    ['settings','history','session','exdetail','admin','privacy','meldung'].forEach(v => {
+    ['settings','history','session','exdetail','admin','privacy'].forEach(v => {
       view = v; setNav();
       const an = [...document.querySelectorAll('#nav button.on')].map(b => b.dataset.nav);
       if (an.join(',') !== 'profil') schlecht.push(v + '->' + (an.join(',') || 'nichts'));
@@ -6382,29 +6012,6 @@ window.addEventListener('unhandledrejection', e => {
     const h = document.getElementById('app').innerHTML;
     return h.indexOf('data-nav="settings"') >= 0 || 'kein Weg in die Einstellungen';
   });
-  /* \U0001f534 Die rote Zahl muss mit. Sie haengt sonst nur am Reiter unten -- wer im Profil
-     steht und von dort in die Einstellungen geht, saehe ohne sie nicht, dass eine Antwort
-     auf seine Meldung wartet. Dieselbe Bauform wie gestern bei der Leiste: eine
-     Benachrichtigung, die es gibt und die niemand sieht.
-     \u26a0\ufe0f Gemessen wird am Inhalt, nicht am Vorhandensein eines Elements: eine Zahl, die
-     da ist, aber leer bleibt, waere genauso nutzlos. */
-  t('Eine ungelesene Antwort steht auch im Profil', () => {
-    localStorage.setItem(POST_KEY, JSON.stringify([{id:'a', antwort:'Hi', gelesen_am:null}]));
-    renderProfil();
-    const h = document.getElementById('app').innerHTML;
-    localStorage.removeItem(POST_KEY);
-    const schnitt = h.indexOf('data-nav="settings"');
-    if (schnitt < 0) return 'die Einstellungen fehlen im Profil';
-    return />1</.test(h.slice(schnitt)) || 'keine Zahl an der Einstellungen-Zeile';
-  });
-  t('Ohne offene Antwort steht keine Zahl im Profil', () => {
-    localStorage.removeItem(POST_KEY);
-    renderProfil();
-    const h = document.getElementById('app').innerHTML;
-    const schnitt = h.indexOf('data-nav="settings"');
-    if (schnitt < 0) return 'die Einstellungen fehlen im Profil';
-    return !/background:var\(--danger\)/.test(h.slice(schnitt)) || 'eine rote Zahl ohne Anlass';
-  });
   /* \ud83d\udd01 01.12.2026 (v0.141): Der Verlauf haengt jetzt auch am Profil (\u201eAlle Einheiten", Karls Wahl
      \u201eProfil: letzte Einheiten"). Der Grund der alten Pruefung bleibt: der Zurueck-Pfeil darf nicht
      \u201eEinstellungen" sagen, wenn man aus dem Profil kam. Deshalb merkt sich histVon die Herkunft. */
@@ -6416,26 +6023,6 @@ window.addEventListener('unhandledrejection', e => {
     if (ausProfil.indexOf('data-nav="profil"') < 0) return 'der Pfeil fuehrt nicht ins Profil';
     return ausSet.indexOf('data-nav="settings"') >= 0 || 'aus den Einstellungen fuehrt er nicht mehr zurueck';
   });
-
-  // Aufraeumen, damit die Reihenfolge der Pruefungen egal bleibt.
-  t('Melde-Speicher laesst sich leeren', () => {
-    localStorage.removeItem(MELD_KEY); localStorage.removeItem(POST_KEY);
-    return eq(meldungenLesen().length, 0) && eq(postfachUngelesen(), 0);
-  });
-
-  // ================================================================ Push (23.08.2026)
-  t('Der VAPID-Schluessel ist gesetzt und hat die richtige Laenge', () =>
-    (typeof VAPID_PUB === 'string' && VAPID_PUB.length === 87) || `Laenge ${VAPID_PUB && VAPID_PUB.length}`);
-  // ⚠️ base64url: '-' und '_' statt '+' und '/', ohne Auffuellen. atob() kennt das nicht -
-  // ohne die Umrechnung wirft subscribe() einen nichtssagenden InvalidCharacterError.
-  t('base64url wird zu Bytes umgerechnet', () => {
-    const b = urlBase64ZuBytes(VAPID_PUB);
-    return (b instanceof Uint8Array && b.length === 65) || `${b && b.length} Bytes`;
-  });
-  t('Der Schluessel faengt mit 0x04 an (unkomprimierter Punkt)', () =>
-    eq(urlBase64ZuBytes(VAPID_PUB)[0], 4));
-  t('pushMoeglich() sagt hier ehrlich nein oder ja', () =>
-    typeof pushMoeglich() === 'boolean' || 'kein Wahrheitswert');
 
   // ================================================================ Uebungsliste (23.08.2026)
   t('Die Uebungsliste ist deutlich gewachsen', () =>
@@ -7365,85 +6952,6 @@ window.addEventListener('unhandledrejection', e => {
       async () => { const r = await bestenlisteHolen();
         return (Array.isArray(r) && r.length === 1) || JSON.stringify(r); }));
 
-  /* ================================ Die Melde-Schlange (Fund 5, 01.09.2026)
-     🔴 Eine dauerhaft abgewiesene Meldung blieb vorn stehen und alles dahinter kam
-     nie mehr los. Genau die Sackgasse, vor der der Kommentar beim Stapelversand warnt --
-     der Umbau auf Einzelversand hat die Nachbarn befreit, den Kopf nicht.
-     Fuer Karl sah es so aus: "Danke! Meldung ist raus.", ein Fehler-Toast fuer 1,8
-     Sekunden, und danach kam nie wieder etwas in Discord an. */
-  const mitSchlange = async (eintraege, antwort, fn) => {
-    const mF = window.fetch, mE = window.ensureToken, mS = session;
-    const mL = localStorage.getItem(MELD_KEY);
-    session = { access_token:'test', user:{id:'u1'} };
-    window.ensureToken = async () => true;
-    meldungenSchreiben(eintraege);
-    DB.set(MELD_ABGELEHNT, []);
-    window.fetch = antwort;
-    try { return await fn(); }
-    finally { window.fetch = mF; window.ensureToken = mE; session = mS;
-              DB.set(MELD_ABGELEHNT, []);
-              if(mL === null) localStorage.removeItem(MELD_KEY);
-              else localStorage.setItem(MELD_KEY, mL); }
-  };
-  const meld = (id) => ({ id, text:'x'+id, umfeld:{}, erstellt:new Date().toISOString() });
-
-  await tA('Eine abgewiesene Meldung blockiert die naechsten nicht', async () =>
-    mitSchlange([meld('a'), meld('b'), meld('c')],
-      async (u, o) => { const koerper = JSON.parse(o.body);
-        return koerper.id === 'a' ? { ok:false, status:400, text: async () => 'kaputt' }
-                                  : { ok:true, status:201, text: async () => '' }; },
-      async () => {
-        try { await meldungenNachreichen(); } catch(e) {}
-        const rest = meldungenLesen();
-        return rest.length === 0 || ('es liegen noch ' + rest.length + ' in der Schlange: '
-          + rest.map(x=>x.id).join(','));
-      }));
-  await tA('Die abgewiesene Meldung geht nicht verloren', async () =>
-    mitSchlange([meld('a'), meld('b')],
-      async (u, o) => JSON.parse(o.body).id === 'a'
-        ? { ok:false, status:400, text: async () => 'kaputt' }
-        : { ok:true, status:201, text: async () => '' },
-      async () => {
-        try { await meldungenNachreichen(); } catch(e) {}
-        const w = abgelehnteLesen();
-        return (w.length === 1 && w[0].id === 'a' && w[0].status === 400) || JSON.stringify(w);
-      }));
-  await tA('Der Fehler wird gesagt, nicht verschluckt', async () =>
-    mitSchlange([meld('a')],
-      async () => ({ ok:false, status:400, text: async () => 'kaputt' }),
-      async () => {
-        try { await meldungenNachreichen(); return 'es kam kein Fehler heraus'; }
-        catch(e) { return /abgewiesen/.test(String(e.message||e))
-          || ('unerwarteter Text: ' + e.message); }
-      }));
-  /* ⚠️ Ein 5xx ist etwas anderes: der Server ist nur gerade ueberlastet. Da MUSS
-     alles liegenbleiben -- sonst wuerfe eine Wartung die ganze Schlange weg. */
-  await tA('Eine Serverwartung wirft die Schlange nicht weg', async () =>
-    mitSchlange([meld('a'), meld('b')],
-      async () => ({ ok:false, status:503, text: async () => 'wartung' }),
-      async () => {
-        try { await meldungenNachreichen(); } catch(e) {}
-        return eq(meldungenLesen().length, 2);
-      }));
-  await tA('Die Bremse laesst die Meldung liegen', async () =>
-    mitSchlange([meld('a')],
-      async () => ({ ok:false, status:400, text: async () => 'GYM_BREMSE:7' }),
-      async () => {
-        try { await meldungenNachreichen(); } catch(e) { return 'die Bremse kam als Fehler'; }
-        return (meldungenLesen().length === 1 && abgelehnteLesen().length === 0)
-          || 'die gebremste Meldung wurde beiseitegelegt';
-      }));
-  /* 🔴 Die zweite Haelfte von Fund 5, und sie ist eine Handregel: das Wort muss
-     woertlich mit supabase-meldungen.sql uebereinstimmen. Wird es dort umformuliert,
-     gilt die Drosselung hier als harter Fehler -- und die Schlange steht.
-     Gebaut wie die APP_FASSUNG-Pruefung: Quelltext gegen Quelltext. */
-  t('GYM_BREMSE steht wortgleich in der Datenbank', () => {
-    const sql = (window.SQL_QUELLEN || {})['supabase-meldungen.sql'];
-    if(!sql) return 'supabase-meldungen.sql nicht hereingereicht';
-    return sql.indexOf(GYM_BREMSE) !== -1
-      || ('die App sucht nach "' + GYM_BREMSE + '", im SQL steht das nicht');
-  });
-
   /* ⚠️ Bewusst KEIN Abbruch: die Funktion koennte in der Datenbank schlicht
      fehlen, und dann kaeme niemand mehr ins Konto. Geprueft wird deshalb, dass die
      Registrierung weiterlaeuft -- und dass sie es nicht STILL tut. */
@@ -7695,28 +7203,13 @@ window.addEventListener('unhandledrejection', e => {
     fehlerFangen('Zweiter, anderer Fehler', 'b.js:2');
     return (letzterFehler && /Zweiter/.test(letzterFehler.text)) || 'die zweite Meldung kam nicht durch';
   }));
-  t('"Schicken" legt eine Meldung in die Schlange', () => mitFehlerfang(() => {
-    const mL = localStorage.getItem(MELD_KEY); meldungenSchreiben([]);
-    fehlerFangen('Meldbarer Fehler', 'x.js:9');
-    const el = document.createElement('button'); el.dataset.act = 'fehlerbanner:melden';
-    document.body.appendChild(el);
-    el.dispatchEvent(new MouseEvent('click', {bubbles:true}));
-    el.remove();
-    const l = meldungenLesen();
-    const ok = l.length === 1 && /Meldbarer Fehler/.test(l[0].text);
-    if(mL === null) localStorage.removeItem(MELD_KEY); else localStorage.setItem(MELD_KEY, mL);
-    return ok || ('Schlange: ' + JSON.stringify(l));
-  }));
-  t('"Verwerfen" legt nichts in die Schlange und raeumt die Leiste weg', () => mitFehlerfang(() => {
-    const mL = localStorage.getItem(MELD_KEY); meldungenSchreiben([]);
-    fehlerFangen('Nicht gemeldeter Fehler', 'y.js:3');
+  t('"Schließen" raeumt die Leiste weg', () => mitFehlerfang(() => {
+    fehlerFangen('Irgendein Fehler', 'y.js:3');
     const el = document.createElement('button'); el.dataset.act = 'fehlerbanner:weg';
     document.body.appendChild(el);
     el.dispatchEvent(new MouseEvent('click', {bubbles:true}));
     el.remove();
-    const l = meldungenLesen(), zeigt = document.getElementById('fehlerbanner').classList.contains('show');
-    if(mL === null) localStorage.removeItem(MELD_KEY); else localStorage.setItem(MELD_KEY, mL);
-    return (l.length === 0 && !zeigt) || ('Schlange: ' + l.length + ' Leiste sichtbar: ' + zeigt);
+    return !document.getElementById('fehlerbanner').classList.contains('show') || 'die Leiste steht noch';
   }));
   /* 🔴 Und der Einbau, nicht nur der Baustein: haengen die beiden Erkenner wirklich am
      Fenster, oder gibt es sie nur als Funktion, die niemand aufruft? Textprobe wie bei
